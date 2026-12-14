@@ -1,4 +1,9 @@
-from groundtruth_review.context_engine.chunker import enclosing_chunks, find_by_name, parse_file
+from groundtruth_review.context_engine.chunker import (
+    enclosing_chunks,
+    find_by_name,
+    parse_file,
+    parse_type_chunks,
+)
 
 PY_SRC = """class Bar:
     def method(self, x):
@@ -61,3 +66,31 @@ def test_unparseable_source_degrades_gracefully():
     # tree rather than raising, and worst case we just get fewer/no chunks.
     result = parse_file("def (((( not valid python at all", "broken.py")
     assert isinstance(result, list)
+
+
+def test_parse_type_chunks_extracts_classes_interfaces_and_structs():
+    py_types = parse_type_chunks(PY_SRC, "sample.py")
+    assert [(c.name, c.start_line, c.end_line) for c in py_types] == [("Bar", 1, 3)]
+
+    ts_src = (
+        "export interface RateConfig {\n  rate: number;\n}\n"
+        "export type Mode = 'fast' | 'slow';\n"
+        "export class Runner {\n  run() {}\n}\n"
+    )
+    ts_types = parse_type_chunks(ts_src, "types.ts")
+    assert {c.name for c in ts_types} == {"RateConfig", "Mode", "Runner"}
+
+    go_src = (
+        "package cfg\n"
+        "type Config struct {\n\tTimeout int\n}\n"
+        "type Handler interface {\n\tHandle() error\n}\n"
+    )
+    go_types = parse_type_chunks(go_src, "cfg.go")
+    assert {c.name for c in go_types} == {"Config", "Handler"}
+
+
+def test_ts_arrow_function_chunk_keeps_variable_name():
+    ts_src = "export const computeRate = (price: number): number => {\n  return price * 2;\n};\n"
+    chunks = parse_file(ts_src, "rate.ts")
+    assert len(chunks) == 1
+    assert chunks[0].name == "computeRate"

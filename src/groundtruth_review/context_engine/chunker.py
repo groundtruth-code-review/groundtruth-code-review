@@ -13,6 +13,7 @@ treating the whole file as one chunk. Never crash the review over one file.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 try:
@@ -25,6 +26,10 @@ except ImportError:  # pragma: no cover - exercised only if the dep is missing
 # (their methods show up as children), but the container itself isn't a
 # useful standalone review unit the way a function or method is.
 _LEAF_KINDS = {"Function", "Method", "Arrow", "Constructor"}
+_TYPE_KINDS = {"Class", "Struct", "Interface", "Trait", "Enum", "Type"}
+_ARROW_NAME_RE = re.compile(
+    r"^(?:export\s+(?:default\s+)?)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\b"
+)
 
 
 @dataclass(frozen=True)
@@ -55,29 +60,86 @@ def _ensure_language(language: str) -> bool:
         return False
 
 
+def _resolve_name(raw_name: str | None, header: str) -> str:
+    if raw_name:
+        return raw_name
+    m = _ARROW_NAME_RE.match(header)
+    if m:
+        return m.group(1)
+    return "<anonymous>"
+
+
+def _make_chunk(
+    name: str, kind: str, start_line: int, end_line: int, source_lines: list[str]
+) -> CodeChunk:
+    if 1 <= start_line <= len(source_lines):
+        header = source_lines[start_line - 1].strip()
+    else:
+        header = name
+    text = "\n".join(source_lines[start_line - 1 : end_line])
+    return CodeChunk(
+        name=name,
+        kind=kind,
+        start_line=start_line,
+        end_line=end_line,
+        header=header,
+        text=text,
+    )
+
+
 def _flatten(items, source_lines: list[str], out: list[CodeChunk]) -> None:
     for item in items:
         span = item.span
         start_line = span.start_line + 1  # tree-sitter-language-pack is 0-indexed
         end_line = span.end_line + 1
-        if 1 <= start_line <= len(source_lines):
-            header = source_lines[start_line - 1].strip()
-        else:
-            header = item.name or ""
-        text = "\n".join(source_lines[start_line - 1 : end_line])
-        if item.kind in _LEAF_KINDS or not item.children:
+        header = (
+            source_lines[start_line - 1].strip()
+            if 1 <= start_line <= len(source_lines)
+            else (item.name or "")
+        )
+        kind_str = str(item.kind)
+        if kind_str in _LEAF_KINDS or not item.children:
             out.append(
-                CodeChunk(
-                    name=item.name or "<anonymous>",
-                    kind=item.kind,
+                _make_chunk(
+                    name=_resolve_name(item.name, header),
+                    kind=kind_str,
                     start_line=start_line,
                     end_line=end_line,
-                    header=header,
-                    text=text,
+                    source_lines=source_lines,
                 )
             )
         if item.children:
             _flatten(item.children, source_lines, out)
+
+
+def _collect_structure_types(
+    items, source_lines: list[str], seen: dict[tuple[str, int, int], CodeChunk]
+) -> None:
+    for item in items:
+        kind_str = str(item.kind)
+        if kind_str in _TYPE_KINDS and item.name:
+            start_line = item.span.start_line + 1
+            end_line = item.span.end_line + 1
+            key = (item.name, start_line, end_line)
+            if key not in seen:
+                seen[key] = _make_chunk(item.name, kind_str, start_line, end_line, source_lines)
+        if item.children:
+            _collect_structure_types(item.children, source_lines, seen)
+
+
+def parse_ast(source: str, path: str, language: str | None = None):
+    """Parse `source` into `(tree, language)` using Tree-sitter, or `None` on failure."""
+    if tslp is None:
+        return None
+    try:
+        lang = language or tslp.detect_language_from_path(path)
+        if not lang or not _ensure_language(lang):
+            return None
+        parser = tslp.get_parser(lang)
+        tree = parser.parse(source)
+        return tree, lang
+    except Exception:
+        return None
 
 
 def parse_file(source: str, path: str, language: str | None = None) -> list[CodeChunk]:
@@ -102,6 +164,32 @@ def parse_file(source: str, path: str, language: str | None = None) -> list[Code
     chunks: list[CodeChunk] = []
     _flatten(result.structure, source_lines, chunks)
     return chunks
+
+
+def parse_type_chunks(source: str, path: str, language: str | None = None) -> list[CodeChunk]:
+    """Parse one file's class, struct, interface, trait, enum, and type definitions."""
+    if tslp is None:
+        return []
+    lang = language or tslp.detect_language_from_path(path)
+    if not lang or not _ensure_language(lang):
+        return []
+    try:
+        result = tslp.process(source, tslp.ProcessConfig(language=lang, symbols=True))
+    except Exception:
+        return []
+
+    source_lines = source.splitlines()
+    seen: dict[tuple[str, int, int], CodeChunk] = {}
+    _collect_structure_types(result.structure, source_lines, seen)
+    for sym in result.symbols:
+        kind_str = str(sym.kind)
+        if kind_str in _TYPE_KINDS and sym.name:
+            start_line = sym.span.start_line + 1
+            end_line = sym.span.end_line + 1
+            key = (sym.name, start_line, end_line)
+            if key not in seen:
+                seen[key] = _make_chunk(sym.name, kind_str, start_line, end_line, source_lines)
+    return sorted(seen.values(), key=lambda c: c.start_line)
 
 
 def enclosing_chunks(chunks: list[CodeChunk], lines: set[int]) -> list[CodeChunk]:

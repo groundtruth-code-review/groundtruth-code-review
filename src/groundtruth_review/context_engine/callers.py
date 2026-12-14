@@ -59,17 +59,26 @@ def _name_pattern(name: str) -> re.Pattern:
     return re.compile(r"\b" + re.escape(name) + r"\s*\(")
 
 
-# A line containing "def NAME(" / "function NAME(" / "func NAME(" / "fn NAME("
-# is the definition, not a call — never count it as a caller. This is a
-# heuristic, not a parse: languages whose method syntax has no such keyword
-# (Java, C#, C++ — "ReturnType methodName(args)") can still slip a definition
-# through as a false "caller." That's an accepted, documented gap, same shape
-# as the name-matching over-match itself — the quality gate's skeptic pass is
-# the real backstop, not this search.
-def _is_definition_line(line: str, name: str) -> bool:
-    return bool(
-        re.search(r"\b(?:def|function|func|fn)\s+" + re.escape(name) + r"\s*\(", line)
+def _definition_pattern(name: str) -> str:
+    """Regex matching definition lines for `name` across Python, JS/TS, Go, Rust, Java."""
+    esc = re.escape(name)
+    return (
+        r"(?:"
+        r"\b(?:def|function|func|fn)\s+" + esc + r"\s*(?:\(|<)"
+        r"|\bfunc\s*\([^)]*\)\s*" + esc + r"\s*\("
+        r"|\b(?:const|let|var)\s+" + esc
+        + r"(?:\s*:[^=]+)?\s*=\s*(?:(?:async\s+)?(?:function\b|\(|<)|(?:async\s+)?[A-Za-z_\$][\w\$]*\s*=>)"
+        r"|\b(?:class|struct|interface|trait|enum)\s+" + esc + r"\b"
+        r"|\btype\s+" + esc + r"\s*(?:struct\b|interface\b|=|<|\{)"
+        r")"
     )
+
+
+# A line containing "def NAME(" / "function NAME(" / "func NAME(" / "fn NAME(",
+# TS/JS arrow/const definitions, Go receiver methods, or class/struct/interface/type
+# definitions is the definition, not a call — never count it as a caller.
+def _is_definition_line(line: str, name: str) -> bool:
+    return bool(re.search(_definition_pattern(name), line))
 
 
 def _rank_key(hit: CallerHit, from_path: str) -> tuple[int, str, int]:
@@ -201,7 +210,7 @@ def find_definitions(repo_root: Path | str, name: str) -> list[CallerHit]:
     not read as "there is exactly one" or as "there is none."
     """
     root = Path(repo_root)
-    pattern = r"\b(?:def|function|func|fn)\s+" + re.escape(name) + r"\s*\("
+    pattern = _definition_pattern(name)
     hits: list[CallerHit] = []
     if shutil.which("rg"):
         proc = subprocess.run(
