@@ -1,6 +1,6 @@
 from .fingerprint import fingerprint
 from .gate import GateReport, run_gate
-from .hallucination import line_in_changed_hunk, quote_exists
+from .hallucination import line_in_changed_hunk, locate_quote_in_file, quote_exists
 from .models import DropStage, Finding, GateVerdict, Severity
 from .skeptic import (
     SKEPTIC_CALL_FAILED,
@@ -17,6 +17,7 @@ __all__ = [
     "DropStage",
     "quote_exists",
     "line_in_changed_hunk",
+    "locate_quote_in_file",
     "fingerprint",
     "SkepticVerdict",
     "cross_examine",

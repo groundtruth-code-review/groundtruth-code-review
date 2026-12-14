@@ -53,3 +53,64 @@ def quote_exists(quoted_code: str, evidence_texts: list[str]) -> bool:
         return False
     needle = _normalize(quoted_code)
     return any(needle in _normalize(evidence) for evidence in evidence_texts)
+
+
+def _quote_matches_at_line(needle: str, lines: list[str], line_num: int) -> bool:
+    """True if `needle` (already whitespace-normalized) begins on 1-indexed
+    `line_num` in `lines`, spanning onto subsequent lines if multi-line.
+    """
+    line_norm = _normalize(lines[line_num - 1])
+    if not line_norm:
+        return False
+
+    # A match starting on `line_num` ends no later than `len(line_norm) - 1 + len(needle)`.
+    target_len = len(line_norm) - 1 + len(needle)
+    joined = line_norm
+    next_idx = line_num
+    while len(joined) < target_len and next_idx < len(lines):
+        joined += _normalize(lines[next_idx])
+        next_idx += 1
+
+    idx = joined.find(needle)
+    return 0 <= idx < len(line_norm)
+
+
+def locate_quote_in_file(
+    quoted_code: str,
+    file_source: str,
+    reported_line: int,
+    hunk_spans: Iterable[tuple[int, int]],
+    snap_window: int = 3,
+) -> int | None:
+    """Locate `quoted_code` in `file_source` at or near `reported_line`,
+    restricted to lines inside `hunk_spans`.
+
+    Returns the exact 1-indexed line number if it matches at `reported_line`
+    (when inside a hunk), otherwise the closest matching 1-indexed line within
+    `+-snap_window` that falls inside a changed hunk, or `None` if no match
+    exists near `reported_line` inside a changed hunk.
+    """
+    if len(quoted_code.strip()) < _MIN_QUOTE_LENGTH or not file_source:
+        return None
+    needle = _normalize(quoted_code)
+    spans = list(hunk_spans)
+    if not spans:
+        return None
+
+    lines = file_source.splitlines()
+    if not lines:
+        return None
+
+    window = max(0, snap_window)
+    lo = max(1, reported_line - window)
+    hi = min(len(lines), reported_line + window)
+    if lo > hi:
+        return None
+
+    candidates = sorted(range(lo, hi + 1), key=lambda ln: (abs(ln - reported_line), ln))
+    for candidate in candidates:
+        if not line_in_changed_hunk(candidate, spans):
+            continue
+        if _quote_matches_at_line(needle, lines, candidate):
+            return candidate
+    return None

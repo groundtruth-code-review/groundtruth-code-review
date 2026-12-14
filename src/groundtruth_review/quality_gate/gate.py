@@ -24,16 +24,47 @@ it's what turns "the bot seems okay" into a measurable, improvable number.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field, replace
 
 from .fingerprint import fingerprint as compute_fingerprint
-from .hallucination import quote_exists
+from .hallucination import line_in_changed_hunk, locate_quote_in_file, quote_exists
 from .models import DropStage, Finding, GateVerdict
-from .skeptic import JsonLlm, combined_confidence, cross_examine
+from .skeptic import JsonLlm, SkepticVerdict, combined_confidence, cross_examine
 
 
 def _evidence_texts_to_str(evidence_texts: list[str]) -> str:
     return "\n---\n".join(evidence_texts)
+
+
+def _fingerprint_for(finding: Finding, hunk_text_for: Callable[[Finding], str]) -> str:
+    return compute_fingerprint(
+        finding.file, hunk_text_for(finding), finding.category, finding.quoted_code
+    )
+
+
+def _bad_location_verdict(finding: Finding, fp: str) -> GateVerdict:
+    return GateVerdict(
+        finding=finding,
+        posted=False,
+        fingerprint=fp,
+        dropped_at=DropStage.BAD_LOCATION,
+        reason=(
+            f"{finding.file}:{finding.line} is not inside a changed hunk — the quote is "
+            "real but its reported location is not, so a comment there could not be placed"
+        ),
+    )
+
+
+def _run_skeptic_batch(
+    to_verify: list[tuple[int, Finding, str, str]],
+    llm: JsonLlm,
+    max_workers: int,
+) -> list[SkepticVerdict]:
+    if max_workers > 1 and len(to_verify) > 1:
+        with ThreadPoolExecutor(max_workers=min(max_workers, len(to_verify))) as pool:
+            return list(pool.map(lambda item: cross_examine(item[1], item[3], llm), to_verify))
+    return [cross_examine(finding, evidence, llm) for _, finding, _, evidence in to_verify]
 
 
 @dataclass
@@ -55,6 +86,10 @@ def run_gate(
     min_confidence: float = 0.7,
     max_findings: int = 10,
     line_is_changed: Callable[[Finding], bool] | None = None,
+    file_sources: dict[str, str] | None = None,
+    hunk_spans_by_file: dict[str, list[tuple[int, int]]] | None = None,
+    evidence_for_finding: Callable[[Finding], list[str]] | None = None,
+    max_workers: int = 1,
 ) -> GateReport:
     """Run every candidate finding through the full gate.
 
@@ -78,15 +113,23 @@ def run_gate(
     this module needs no diff parsing of its own. Left unset the check is
     skipped, which is what a caller holding findings with no diff behind
     them (a library user verifying claims against arbitrary evidence) wants.
+    When `file_sources` and `hunk_spans_by_file` are provided, quotes for
+    files present in `file_sources` are grounded directly against the file's
+    source and off-by-few line numbers are snapped inside changed hunks before
+    fingerprinting and cross-examination. `evidence_for_finding`, if provided,
+    scopes the evidence passed to the skeptic per finding. `max_workers > 1`
+    runs skeptic cross-examinations concurrently while keeping dedupe and
+    ordering deterministic.
     """
     seen = set(seen_fingerprints or set())
     report = GateReport()
+    posted_indexed: list[tuple[int, GateVerdict]] = []
+    to_verify: list[tuple[int, Finding, str, str]] = []
+    default_evidence: str | None = None
 
-    for finding in findings:
-        hunk_text = hunk_text_for(finding)
-        fp = compute_fingerprint(finding.file, hunk_text, finding.category, finding.quoted_code)
-
+    for idx, finding in enumerate(findings):
         if not quote_exists(finding.quoted_code, evidence_texts):
+            fp = _fingerprint_for(finding, hunk_text_for)
             report.dropped.append(
                 GateVerdict(
                     finding=finding,
@@ -98,20 +141,42 @@ def run_gate(
             )
             continue
 
-        if line_is_changed is not None and not line_is_changed(finding):
-            report.dropped.append(
-                GateVerdict(
-                    finding=finding,
-                    posted=False,
-                    fingerprint=fp,
-                    dropped_at=DropStage.BAD_LOCATION,
-                    reason=(
-                        f"{finding.file}:{finding.line} is not inside a changed hunk — the quote is "
-                        "real but its reported location is not, so a comment there could not be placed"
-                    ),
-                )
+        if (
+            file_sources is not None
+            and hunk_spans_by_file is not None
+            and finding.file in file_sources
+        ):
+            file_spans = hunk_spans_by_file.get(finding.file, ())
+            matched_line = locate_quote_in_file(
+                finding.quoted_code,
+                file_sources[finding.file],
+                finding.line,
+                file_spans,
             )
+            if matched_line is None:
+                fp = _fingerprint_for(finding, hunk_text_for)
+                if not line_in_changed_hunk(finding.line, file_spans):
+                    report.dropped.append(_bad_location_verdict(finding, fp))
+                else:
+                    report.dropped.append(
+                        GateVerdict(
+                            finding=finding,
+                            posted=False,
+                            fingerprint=fp,
+                            dropped_at=DropStage.HALLUCINATION,
+                            reason=f"quoted_code does not match {finding.file} near line {finding.line}",
+                        )
+                    )
+                continue
+            if matched_line != finding.line:
+                finding = replace(finding, line=matched_line)
+
+        if line_is_changed is not None and not line_is_changed(finding):
+            fp = _fingerprint_for(finding, hunk_text_for)
+            report.dropped.append(_bad_location_verdict(finding, fp))
             continue
+
+        fp = _fingerprint_for(finding, hunk_text_for)
 
         if fp in seen:
             report.dropped.append(
@@ -132,17 +197,42 @@ def run_gate(
             # improve on a fact, and asking would put a paid call, and a way
             # to be talked out of something true, in front of it.
             seen.add(fp)
-            report.posted.append(
-                GateVerdict(
-                    finding=finding,
-                    posted=True,
-                    fingerprint=fp,
-                    combined_confidence=max(0.0, min(1.0, finding.confidence)),
+            posted_indexed.append(
+                (
+                    idx,
+                    GateVerdict(
+                        finding=finding,
+                        posted=True,
+                        fingerprint=fp,
+                        combined_confidence=max(0.0, min(1.0, finding.confidence)),
+                    ),
                 )
             )
             continue
 
-        verdict = cross_examine(finding, _evidence_texts_to_str(evidence_texts), llm)
+        if evidence_for_finding is not None:
+            evidence = _evidence_texts_to_str(evidence_for_finding(finding))
+        else:
+            if default_evidence is None:
+                default_evidence = _evidence_texts_to_str(evidence_texts)
+            evidence = default_evidence
+        to_verify.append((idx, finding, fp, evidence))
+
+    verdicts = _run_skeptic_batch(to_verify, llm, max_workers)
+
+    for (idx, finding, fp, _evidence), verdict in zip(to_verify, verdicts, strict=True):
+        if fp in seen:
+            report.dropped.append(
+                GateVerdict(
+                    finding=finding,
+                    posted=False,
+                    fingerprint=fp,
+                    dropped_at=DropStage.DEDUPE,
+                    reason="already posted on this PR (same file, same code, same category)",
+                )
+            )
+            continue
+
         combined = combined_confidence(finding.confidence, verdict)
         said = {
             "verifier_confidence": verdict.confidence,
@@ -165,12 +255,21 @@ def run_gate(
             continue
 
         seen.add(fp)
-        report.posted.append(
-            GateVerdict(
-                finding=finding, posted=True, fingerprint=fp, combined_confidence=combined, **said
+        posted_indexed.append(
+            (
+                idx,
+                GateVerdict(
+                    finding=finding,
+                    posted=True,
+                    fingerprint=fp,
+                    combined_confidence=combined,
+                    **said,
+                ),
             )
         )
 
+    posted_indexed.sort(key=lambda item: item[0])
+    report.posted = [verdict for _, verdict in posted_indexed]
     report.posted.sort(key=lambda v: v.score, reverse=True)
     overflow = report.posted[max_findings:]
     report.posted = report.posted[:max_findings]

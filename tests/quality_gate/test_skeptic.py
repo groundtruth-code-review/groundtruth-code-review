@@ -1,7 +1,12 @@
 import pytest
 
 from groundtruth_review.quality_gate.models import Finding, Severity
-from groundtruth_review.quality_gate.skeptic import SkepticVerdict, combined_confidence, cross_examine
+from groundtruth_review.quality_gate.skeptic import (
+    SkepticVerdict,
+    combined_confidence,
+    cross_examine,
+    skeptic_prompts,
+)
 
 
 class FakeLlm:
@@ -69,3 +74,41 @@ def test_is_actionable_false_zeroes_the_finding_regardless_of_confidence():
 def test_two_high_confidence_verdicts_do_clear_the_bar():
     verdict = SkepticVerdict(is_real=True, is_actionable=True, confidence=0.9)
     assert combined_confidence(0.9, verdict) == pytest.approx(0.81)
+
+
+def test_finding_optional_explanation_and_suggested_fix_defaults():
+    plain = _finding()
+    assert plain.explanation == ""
+    assert plain.suggested_fix is None
+
+    enriched = Finding(
+        file="invoice.py",
+        line=3,
+        category="correctness",
+        severity=Severity.HIGH,
+        confidence=0.9,
+        title="Discount can exceed 100%",
+        quoted_code="rate = sum(p.rate for p in promos)",
+        explanation="Stacked promos can make rate > 1.0, producing a negative total.",
+        suggested_fix="rate = min(1.0, sum(p.rate for p in promos))",
+    )
+    assert enriched.explanation.startswith("Stacked promos")
+    assert enriched.suggested_fix == "rate = min(1.0, sum(p.rate for p in promos))"
+
+
+def test_skeptic_prompts_includes_explanation_only_when_non_empty():
+    _, without_explanation = skeptic_prompts(_finding(), "evidence")
+    assert "Explanation:" not in without_explanation
+
+    enriched = Finding(
+        file="invoice.py",
+        line=3,
+        category="correctness",
+        severity=Severity.HIGH,
+        confidence=0.9,
+        title="Discount can exceed 100%",
+        quoted_code="rate = sum(p.rate for p in promos)",
+        explanation="Stacked promos can make rate > 1.0.",
+    )
+    _, with_explanation = skeptic_prompts(enriched, "evidence")
+    assert "Explanation: Stacked promos can make rate > 1.0.\n" in with_explanation
