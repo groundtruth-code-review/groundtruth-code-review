@@ -15,13 +15,21 @@ import json
 import logging
 import sys
 from collections import Counter
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from .config import Config, ConfigError, load_config, normalize_base_url
-from .context_engine import ContextBlock, DiffMap, build_context, parse_diff, render_file_diff
-from .git_source import GitError, git_diff, load_sources
-from .llm import CostEstimate, LlmClient
+from .config import Config, ConfigError, load_config, load_config_text, normalize_base_url
+from .context_engine import (
+    ContextBlock,
+    DiffMap,
+    blocks_for_file,
+    build_context,
+    filter_diffmap,
+    parse_diff,
+    render_file_diff,
+)
+from .git_source import GitError, git_diff, git_diff_range, is_ancestor, load_sources, show_file
+from .llm import CostEstimate, LlmClient, LlmUsage
 from .proof import prove_signature_breaks
 from .quality_gate import (
     SKEPTIC_CALL_FAILED,
@@ -30,8 +38,17 @@ from .quality_gate import (
     run_gate,
     skeptic_prompts,
 )
-from .reviewer import CallTally, propose_findings_for_diffmap, system_prompt
+from .reviewer import CallTally, hunk_groups, propose_findings_for_diffmap, system_prompt
 from .summary import summary_prompts, write_summary
+
+logger = logging.getLogger(__name__)
+
+_SEVERITY_RANK = {
+    "info": 1,
+    "low": 2,
+    "medium": 3,
+    "high": 4,
+}
 
 
 class CostCeilingExceeded(RuntimeError):
@@ -49,6 +66,11 @@ class ReviewOutcome:
     review_calls: int = 0
     review_failures: int = 0
     verify_failures: int = 0
+    skipped_files: list[str] = field(default_factory=list)
+    actual_cost_usd: float | None = None
+    actual_prompt_tokens: int = 0
+    actual_completion_tokens: int = 0
+    actual_cached_tokens: int = 0
 
     @property
     def review_incomplete(self) -> bool:
@@ -69,7 +91,7 @@ def _add_estimates(*estimates: CostEstimate | None) -> CostEstimate | None:
     per surviving candidate and the summary adds one more. An estimate that
     leaves those out cannot honestly be called a ceiling.
 
-    A phase whose model is missing from LiteLLM's price registry (a local
+    A phase whose model is missing from the local pricing table (a local
     Ollama model, say) makes the *total* unknown rather than smaller — a
     partial sum reported as a total is the failure worth avoiding here.
     """
@@ -164,43 +186,59 @@ def _estimate_batched_cost(
     context_blocks: list[ContextBlock],
     llm: LlmClient,
     dimensions: list[str] | None,
+    max_diff_tokens_per_call: int | None = None,
+    rules_text: str | None = None,
 ) -> CostEstimate:
-    """The review pass now makes one call per changed file (see
-    `reviewer.propose_findings_for_diffmap` for why), so the estimate has to
-    sum one per-file call each — a single whole-diff estimate would silently
-    undercount real spend on any PR touching more than one file.
+    """Match `reviewer.propose_findings_for_diffmap` call-for-call: one call per
+    hunk group of each changed file, using only `blocks_for_file(context_blocks, path)`
+    so the pre-flight estimate reflects the exact prompts that will be sent.
     """
-    system = system_prompt(dimensions)
-    context_text = "".join(block.text for block in context_blocks)
+    system = system_prompt(dimensions, rules_text=rules_text)
     total_prompt_tokens = 0
     total_cost = 0.0
     cost_known = True
-    files_counted = 0
+    calls_counted = 0
     model_name = ""
 
     for path, file_diff in diffmap.items():
         if not file_diff.hunks:
             continue
-        files_counted += 1
-        file_text = render_file_diff(path, file_diff)
-        per_file = llm.estimate_cost(system=system, user=file_text + context_text)
-        model_name = per_file.model
-        total_prompt_tokens += per_file.prompt_tokens
-        if per_file.estimated_cost_usd is None:
-            cost_known = False
-        else:
-            total_cost += per_file.estimated_cost_usd
+        file_blocks = blocks_for_file(context_blocks, path)
+        context_text = (
+            "\n\n".join(f"### {block.label}\n{block.text}" for block in file_blocks)
+            if file_blocks
+            else "(no additional context — the diff is self-contained)"
+        )
+        groups = (
+            [file_diff.hunks]
+            if max_diff_tokens_per_call is None
+            else hunk_groups(file_diff, max_diff_tokens_per_call)
+        )
+        for group in groups:
+            calls_counted += 1
+            group_text = render_file_diff(path, file_diff, group)
+            user = f"<diff>\n{group_text}\n</diff>\n\n<context>\n{context_text}\n</context>"
+            per_call = llm.estimate_cost(system=system, user=user)
+            model_name = per_call.model
+            total_prompt_tokens += per_call.prompt_tokens
+            if per_call.estimated_cost_usd is None:
+                cost_known = False
+            else:
+                total_cost += per_call.estimated_cost_usd
 
     return CostEstimate(
         model=model_name,
         prompt_tokens=total_prompt_tokens,
-        estimated_completion_tokens=800 * files_counted,
+        estimated_completion_tokens=800 * calls_counted,
         estimated_cost_usd=total_cost if cost_known else None,
     )
 
 
 def _estimate_skeptic_cost(
-    candidates: list, evidence_texts: list[str], llm: LlmClient
+    candidates: list,
+    evidence_texts: list[str],
+    llm: LlmClient,
+    evidence_for_finding=None,
 ) -> CostEstimate | None:
     """One skeptic call per candidate, priced with the prompt that will
     actually be sent. Candidates dropped by the free checks never reach the
@@ -211,9 +249,15 @@ def _estimate_skeptic_cost(
     candidates = [c for c in candidates if not c.proof]
     if not candidates:
         return None
-    evidence = "\n---\n".join(evidence_texts)
+    default_evidence: str | None = None
     estimates = []
     for finding in candidates:
+        if evidence_for_finding is not None:
+            evidence = "\n---\n".join(evidence_for_finding(finding))
+        else:
+            if default_evidence is None:
+                default_evidence = "\n---\n".join(evidence_texts)
+            evidence = default_evidence
         system, user = skeptic_prompts(finding, evidence)
         estimates.append(llm.estimate_cost(system=system, user=user, expected_completion_tokens=200))
     return _add_estimates(*estimates)
@@ -226,12 +270,71 @@ def _estimate_summary_cost(posted: list[GateVerdict], llm: LlmClient) -> CostEst
     return llm.estimate_cost(system=system, user=user, expected_completion_tokens=150)
 
 
-def _resolve_diff_text(repo: Path, base: str, head: str, diff_path: Path | None) -> str:
+def _resolve_diff_text(
+    repo: Path,
+    base: str,
+    head: str,
+    diff_path: Path | None,
+    since: str | None = None,
+) -> tuple[str, str]:
     if diff_path is None:
-        return git_diff(repo, base, head)
+        if since:
+            if is_ancestor(repo, since, head):
+                logger.info("incremental_review since=%s head=%s", since, head)
+                return git_diff_range(repo, since, head), since
+            logger.warning(
+                "incremental_fallback reason=not_ancestor since=%s head=%s base=%s",
+                since,
+                head,
+                base,
+            )
+        return git_diff(repo, base, head), base
     if str(diff_path) == "-":
-        return sys.stdin.read()
-    return Path(diff_path).read_text()
+        return sys.stdin.read(), base
+    return Path(diff_path).read_text(), base
+
+
+def _load_rules_text(
+    repo: Path,
+    base: str,
+    head: str,
+    rules_file: str,
+    *,
+    config_from_head: bool = False,
+) -> str | None:
+    if not rules_file:
+        return None
+    p = Path(rules_file)
+    if p.is_absolute() or ".." in p.parts:
+        raise ConfigError(f"rules_file must be a repository-relative path, not {rules_file!r}")
+    if config_from_head:
+        if head != "HEAD":
+            from_head = show_file(repo, head, rules_file)
+            if from_head is not None:
+                return from_head
+        disk_path = repo / rules_file
+        if disk_path.is_file():
+            return disk_path.read_text()
+        return show_file(repo, head, rules_file)
+    return show_file(repo, base, rules_file)
+
+
+def _collect_usage(*clients: object) -> LlmUsage | None:
+    seen_ids: set[int] = set()
+    usages: list[LlmUsage] = []
+    for client in clients:
+        if client is None or id(client) in seen_ids:
+            continue
+        seen_ids.add(id(client))
+        usage = getattr(client, "usage", None)
+        if isinstance(usage, LlmUsage):
+            usages.append(usage)
+    if not usages:
+        return None
+    total = usages[0]
+    for usage in usages[1:]:
+        total = total + usage
+    return total
 
 
 def run_review(
@@ -243,21 +346,48 @@ def run_review(
     dry_run: bool = False,
     llm: LlmClient | None = None,
     seen_fingerprints: set[str] | None = None,
+    since: str | None = None,
+    rules_text: str | None = None,
+    config_from_head: bool = False,
 ) -> ReviewOutcome:
     """`llm` is injectable so callers (tests, mainly) can supply a fake
     instead of hitting a real provider — production callers (the CLI's own
     `main()`) leave it unset and get a real `LlmClient` built from `config`.
     """
     config = config or Config()
-    diff_text = _resolve_diff_text(repo, base, head, diff_path)
+    diff_text, effective_base = _resolve_diff_text(repo, base, head, diff_path, since=since)
     diffmap = parse_diff(diff_text)
 
     if not diffmap:
         return ReviewOutcome(findings=[], dropped=[], estimate=None, cut=[], message="no changes to review")
 
+    diffmap, skipped_files = filter_diffmap(
+        diffmap,
+        config.exclude_paths,
+        include_defaults=config.use_default_excludes,
+    )
+    if not diffmap:
+        return ReviewOutcome(
+            findings=[],
+            dropped=[],
+            estimate=None,
+            cut=[],
+            skipped_files=skipped_files,
+            message="no changes to review after exclusions",
+        )
+
+    if rules_text is None:
+        rules_text = _load_rules_text(
+            repo,
+            base,
+            head,
+            config.rules_file,
+            config_from_head=config_from_head,
+        )
+
     paths = list(diffmap.keys())
     head_sources = load_sources(repo, head, paths)
-    base_sources = load_sources(repo, base, paths)
+    base_sources = load_sources(repo, effective_base, paths)
 
     ctx = build_context(
         repo_root=repo,
@@ -286,11 +416,19 @@ def run_review(
         params=config.resolved_summary_params,
     )
 
-    review_estimate = _estimate_batched_cost(diffmap, ctx.blocks, review_llm, config.dimensions)
+    review_estimate = _estimate_batched_cost(
+        diffmap,
+        ctx.blocks,
+        review_llm,
+        config.dimensions,
+        max_diff_tokens_per_call=config.max_diff_tokens_per_call,
+        rules_text=rules_text,
+    )
 
     if dry_run:
         return ReviewOutcome(
             findings=[], dropped=[], estimate=review_estimate, cut=ctx.cut,
+            skipped_files=skipped_files,
             message="dry run — no LLM review call made (estimate covers the review pass only)",
         )
 
@@ -298,10 +436,14 @@ def run_review(
 
     tally = CallTally()
     candidates = propose_findings_for_diffmap(
-        diffmap, ctx.blocks, review_llm,
+        diffmap,
+        ctx.blocks,
+        review_llm,
         dimensions=config.dimensions,
         max_diff_tokens_per_call=config.max_diff_tokens_per_call,
         tally=tally,
+        rules_text=rules_text,
+        max_workers=config.max_concurrency,
     )
     if config.proofs:
         # Ahead of the model's candidates, so when both describe the same
@@ -312,8 +454,24 @@ def run_review(
         )
 
     evidence_texts = [diff_text] + [block.text for block in ctx.blocks]
+    hunk_spans_by_file = {
+        path: [(hunk.new_start, hunk.new_end) for hunk in file_diff.hunks]
+        for path, file_diff in diffmap.items()
+    }
 
-    skeptic_estimate = _estimate_skeptic_cost(candidates, evidence_texts, verify_llm)
+    def _evidence_for_finding(finding) -> list[str]:
+        if finding.file in diffmap:
+            return [render_file_diff(finding.file, diffmap[finding.file])] + [
+                b.text for b in blocks_for_file(ctx.blocks, finding.file)
+            ]
+        return evidence_texts
+
+    skeptic_estimate = _estimate_skeptic_cost(
+        candidates,
+        evidence_texts,
+        verify_llm,
+        evidence_for_finding=_evidence_for_finding,
+    )
     _check_ceiling(
         _add_estimates(review_estimate, skeptic_estimate),
         config.max_cost_per_run,
@@ -329,6 +487,10 @@ def run_review(
         min_confidence=config.min_confidence,
         max_findings=config.max_inline_comments,
         line_is_changed=_make_line_is_changed(diffmap),
+        file_sources=head_sources,
+        hunk_spans_by_file=hunk_spans_by_file,
+        evidence_for_finding=_evidence_for_finding,
+        max_workers=config.max_concurrency,
     )
 
     summary_estimate = None
@@ -354,6 +516,13 @@ def run_review(
     if skipped_summary:
         message = "summary skipped: it would have crossed max_cost_per_run. Findings are unaffected."
 
+    actual_usage = _collect_usage(review_llm, verify_llm, summary_llm)
+    actual_cost_usd = (
+        actual_usage.cost_usd
+        if actual_usage is not None and actual_usage.calls > 0
+        else None
+    )
+
     return ReviewOutcome(
         findings=report.posted,
         dropped=report.dropped,
@@ -364,6 +533,11 @@ def run_review(
         review_calls=tally.made,
         review_failures=tally.failed,
         verify_failures=verify_failures,
+        skipped_files=skipped_files,
+        actual_cost_usd=actual_cost_usd,
+        actual_prompt_tokens=actual_usage.prompt_tokens if actual_usage is not None else 0,
+        actual_completion_tokens=actual_usage.completion_tokens if actual_usage is not None else 0,
+        actual_cached_tokens=actual_usage.cached_tokens if actual_usage is not None else 0,
     )
 
 
@@ -386,6 +560,10 @@ def _verdict_to_dict(verdict: GateVerdict) -> dict:
     }
     if f.proof:
         d["proof"] = f.proof
+    if f.explanation:
+        d["explanation"] = f.explanation
+    if f.suggested_fix is not None:
+        d["suggested_fix"] = f.suggested_fix
     if not verdict.posted:
         d["dropped_at"] = verdict.dropped_at.value if verdict.dropped_at else "ranked_out"
         d["reason"] = verdict.reason
@@ -408,6 +586,11 @@ def render_json(outcome: ReviewOutcome) -> str:
         "verify_failures": outcome.verify_failures,
         "model": outcome.estimate.model if outcome.estimate else None,
         "estimated_cost_usd": outcome.estimate.estimated_cost_usd if outcome.estimate else None,
+        "actual_cost_usd": outcome.actual_cost_usd,
+        "actual_prompt_tokens": outcome.actual_prompt_tokens,
+        "actual_completion_tokens": outcome.actual_completion_tokens,
+        "actual_cached_tokens": outcome.actual_cached_tokens,
+        "skipped_files": outcome.skipped_files,
         "context_cut": outcome.cut,
         "message": outcome.message,
     }
@@ -416,7 +599,7 @@ def render_json(outcome: ReviewOutcome) -> str:
 
 def _format_cost(estimate: CostEstimate) -> str:
     if estimate.estimated_cost_usd is None:
-        return "unknown (model not in the LiteLLM cost registry)"
+        return "unknown (model not in local pricing table)"
     return f"${estimate.estimated_cost_usd:.4f}"
 
 
@@ -506,7 +689,18 @@ def render_text(outcome: ReviewOutcome) -> str:
             lines.append(f"  {severity}  {location}  {f.title}")
             lines.append(f"{indent}{f.category} · confidence {confidence:.2f}")
             lines.append(f"{indent}{f.quoted_code.strip()}")
+            if f.explanation:
+                lines.append(f"{indent}{f.explanation.strip()}")
+            if f.suggested_fix is not None:
+                lines.append(f"{indent}suggested fix:")
+                for fix_line in f.suggested_fix.splitlines():
+                    lines.append(f"{indent}  {fix_line}")
             lines.append("")
+
+    if outcome.skipped_files:
+        lines.append(
+            f"skipped {len(outcome.skipped_files)} excluded file(s): {', '.join(outcome.skipped_files)}"
+        )
 
     if outcome.cut:
         lines.append(f"context trimmed to fit the budget: {len(outcome.cut)} block(s)")
@@ -666,7 +860,16 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     review.add_argument(
         "--config", type=Path, default=None,
-        help="Path to .groundtruth.yml (default: <repo>/.groundtruth.yml).",
+        help="Path to .groundtruth.yml (default: read from --base, falling back to <repo>/.groundtruth.yml).",
+    )
+    review.add_argument(
+        "--config-from-head", action="store_true",
+        help="Read .groundtruth.yml and rules file from the working tree / head instead of --base.",
+    )
+    review.add_argument(
+        "--since", default=None,
+        help="Incremental review: diff since this SHA when it is an ancestor of --head; "
+             "falls back to --base...--head after rebase or force-push.",
     )
     review.add_argument(
         "--model", default=None,
@@ -692,6 +895,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
     review.add_argument(
         "--no-proofs", action="store_true",
         help="Don't generate findings the parser can prove; leave everything to the model.",
+    )
+    review.add_argument(
+        "--fail-on", choices=["high", "medium", "low", "info"], default=None,
+        help="Exit with code 2 if any verified finding meets or exceeds this severity.",
+    )
+    review.add_argument(
+        "--fail-on-incomplete", action="store_true",
+        help="Exit with code 2 if all review LLM calls failed (review_incomplete).",
     )
     _add_endpoint_flags(review)
 
@@ -744,6 +955,20 @@ def build_arg_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _load_review_config(args) -> Config:
+    if args.config is not None:
+        return load_config(args.config)
+    if args.diff is None and not args.config_from_head:
+        base_text = show_file(args.repo, args.base, ".groundtruth.yml")
+        if base_text is not None:
+            return load_config_text(base_text, source=f"{args.base}:.groundtruth.yml")
+    if args.config_from_head and args.diff is None and args.head != "HEAD":
+        head_text = show_file(args.repo, args.head, ".groundtruth.yml")
+        if head_text is not None:
+            return load_config_text(head_text, source=f"{args.head}:.groundtruth.yml")
+    return load_config(args.repo / ".groundtruth.yml")
+
+
 def main(argv: list[str] | None = None) -> int:
     # stderr, not stdout — stdout carries `--format json` for adapters to
     # parse, and a log line mixed into that output would break every one of
@@ -756,9 +981,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "review":
-        config_path = args.config or (args.repo / ".groundtruth.yml")
         try:
-            config = load_config(config_path)
+            config = _load_review_config(args)
             if args.model:
                 config = replace(config, model=args.model)
             if args.no_summary:
@@ -779,6 +1003,8 @@ def main(argv: list[str] | None = None) -> int:
                     config=config,
                     dry_run=args.dry_run,
                     seen_fingerprints=set(args.seen_fingerprint) or None,
+                    since=args.since,
+                    config_from_head=args.config_from_head,
                 )
         except (GitError, ConfigError, CostCeilingExceeded) as exc:
             print(f"error: {exc}", file=sys.stderr)
@@ -786,6 +1012,12 @@ def main(argv: list[str] | None = None) -> int:
 
         output = render_json(outcome) if args.format == "json" else render_text(outcome)
         print(output)
+        if args.fail_on_incomplete and outcome.review_incomplete:
+            return 2
+        if args.fail_on is not None:
+            threshold = _SEVERITY_RANK[args.fail_on]
+            if any(_SEVERITY_RANK[v.finding.severity.value] >= threshold for v in outcome.findings):
+                return 2
         return 0
 
     if args.command == "eval":

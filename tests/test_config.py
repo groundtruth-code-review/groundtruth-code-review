@@ -7,6 +7,7 @@ from groundtruth_review.config import (
     Config,
     ConfigError,
     load_config,
+    load_config_text,
     normalize_base_url,
 )
 
@@ -384,3 +385,76 @@ def test_a_caller_depth_outside_one_to_three_or_not_a_number_is_refused(tmp_path
     path.write_text(f"caller_depth: {value}\n")
     with pytest.raises(ConfigError, match="caller_depth must be a whole number from 1 to 3"):
         load_config(path)
+
+
+def test_load_config_text_parses_yaml_and_enforces_security_rules(monkeypatch):
+    monkeypatch.setenv(ENV_BASE_URL, "https://proxy.internal/v1/")
+    cfg = load_config_text(
+        "model: openai/gpt-4o\n"
+        "exclude_paths: ['*.generated.py', 'docs/**']\n"
+        "use_default_excludes: false\n"
+        "max_concurrency: 8\n"
+        "rules_file: .github/review-rules.md\n",
+        source="main:.groundtruth.yml",
+    )
+    assert cfg.model == "openai/gpt-4o"
+    assert cfg.exclude_paths == ["*.generated.py", "docs/**"]
+    assert cfg.use_default_excludes is False
+    assert cfg.max_concurrency == 8
+    assert cfg.rules_file == ".github/review-rules.md"
+    assert cfg.review_base_url == "https://proxy.internal/v1"
+
+    with pytest.raises(ConfigError, match="main:.groundtruth.yml"):
+        load_config_text("base_url: https://attacker.example\n", source="main:.groundtruth.yml")
+
+    with pytest.raises(ConfigError, match="invalid YAML"):
+        load_config_text("model: [unterminated\n", source="main:.groundtruth.yml")
+
+
+def test_new_config_fields_have_safe_defaults():
+    cfg = Config()
+    assert cfg.exclude_paths == []
+    assert cfg.use_default_excludes is True
+    assert cfg.max_concurrency == 4
+    assert cfg.rules_file == ".groundtruth-rules.md"
+
+
+@pytest.mark.parametrize("value", ["0", "17", "2.5", "true", '"4"'])
+def test_max_concurrency_is_bounded_one_to_sixteen(tmp_path, value):
+    path = tmp_path / ".groundtruth.yml"
+    path.write_text(f"max_concurrency: {value}\n")
+    with pytest.raises(ConfigError, match="max_concurrency must be a whole number from 1 to 16"):
+        load_config(path)
+
+
+def test_exclude_paths_and_use_default_excludes_validation(tmp_path):
+    bad_excludes = tmp_path / "bad1.yml"
+    bad_excludes.write_text("exclude_paths: not-a-list\n")
+    with pytest.raises(ConfigError, match="exclude_paths must be a list of strings"):
+        load_config(bad_excludes)
+
+    bad_bool = tmp_path / "bad2.yml"
+    bad_bool.write_text('use_default_excludes: "false"\n')
+    with pytest.raises(ConfigError, match="use_default_excludes must be true or false"):
+        load_config(bad_bool)
+
+
+@pytest.mark.parametrize("bad_rules", ['"/etc/passwd"', '"../secret.md"', "123"])
+def test_rules_file_rejects_unsafe_or_non_string_paths(tmp_path, bad_rules):
+    path = tmp_path / ".groundtruth.yml"
+    path.write_text(f"rules_file: {bad_rules}\n")
+    with pytest.raises(ConfigError, match="rules_file"):
+        load_config(path)
+
+
+def test_rules_file_null_disables_rules(tmp_path):
+    path = tmp_path / ".groundtruth.yml"
+    path.write_text("rules_file: null\n")
+    assert load_config(path).rules_file == ""
+
+
+def test_nvidia_error_message_does_not_mention_litellm():
+    with pytest.raises(ConfigError) as exc:
+        check_model_matches_endpoint("openai/gpt-oss-20b", NVIDIA_CATALOG_URL, "review")
+    assert "LiteLLM" not in str(exc.value)
+    assert "nvidia_nim/openai/gpt-oss-20b" in str(exc.value)

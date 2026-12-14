@@ -96,23 +96,19 @@ NVIDIA_CATALOG_URL = "https://integrate.api.nvidia.com/v1"
 
 
 def check_model_matches_endpoint(model: str, base_url: str | None, stage: str) -> None:
-    """Fail before the first call when a model name will be misread at its
-    endpoint.
+    """Fail before the first call when an NVIDIA catalog model id is missing
+    the `nvidia_nim/` provider prefix.
 
     NVIDIA's catalog ids already carry their vendor -- openai/gpt-oss-20b,
-    moonshotai/kimi-k3 -- and LiteLLM reads the first path segment as the
-    provider. So "openai/gpt-oss-20b" goes out as an OpenAI call: it reads
-    OPENAI_API_KEY instead of NVIDIA_NIM_API_KEY, and sends the model as
-    "gpt-oss-20b", which NVIDIA does not serve. Both failures surface as a
-    provider error that names neither cause. The fix is always the same --
-    put nvidia_nim/ in front of the full id -- so say exactly that.
+    moonshotai/kimi-k3 -- so without the `nvidia_nim/` prefix the client
+    would route them to the vendor's default provider and key instead of
+    NVIDIA NIM.
     """
     if base_url == NVIDIA_CATALOG_URL and not model.startswith("nvidia_nim/"):
         raise ConfigError(
             f"The {stage} model '{model}' is sent to NVIDIA's API catalog but is not prefixed "
-            "'nvidia_nim/'. NVIDIA's model ids already include their vendor, and LiteLLM reads "
-            "that vendor as the provider -- so the call would go out as a different provider, "
-            "with the wrong key and a shortened model name. "
+            "'nvidia_nim/'. NVIDIA's model ids already include their vendor, so without the "
+            "'nvidia_nim/' prefix the call would use the wrong provider key and model id. "
             f"Use '{'nvidia_nim/' + model}'."
         )
 
@@ -120,12 +116,9 @@ def check_model_matches_endpoint(model: str, base_url: str | None, stage: str) -
 def normalize_base_url(url: str | None) -> str | None:
     """Trim whitespace and a trailing slash, and treat empty as unset.
 
-    The slash is not cosmetic. LiteLLM recognizes some hosted endpoints by
-    exact string -- NVIDIA's API catalog at https://integrate.api.nvidia.com/v1
-    is routed to its own provider and key only on that exact spelling. With
-    a trailing slash the match fails, the request falls back to generic
-    OpenAI handling, reads the wrong key, and fails with an authentication
-    error that points nowhere near the actual cause.
+    Consistent normalization keeps endpoint comparisons (such as matching
+    `NVIDIA_CATALOG_URL`) exact regardless of trailing slashes in env vars
+    or CLI flags.
     """
     if url is None:
         return None
@@ -161,6 +154,11 @@ class Config:
     # Findings the parser can establish without asking a model (see proof.py).
     proofs: bool = True
     dimensions: list[str] = field(default_factory=lambda: list(_DEFAULT_DIMENSIONS))
+    # Path filtering and runtime settings.
+    exclude_paths: list[str] = field(default_factory=list)
+    use_default_excludes: bool = True
+    max_concurrency: int = 4
+    rules_file: str = ".groundtruth-rules.md"
 
     @property
     def review_model(self) -> str:
@@ -284,6 +282,76 @@ def _require_int(raw: dict, key: str, default: int, low: int, high: int, where: 
     return value
 
 
+def _require_str_list(raw: dict, key: str, default: list[str], where: str) -> list[str]:
+    if key not in raw or raw[key] is None:
+        return list(default)
+    value = raw[key]
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise ConfigError(f"{where}: {key} must be a list of strings")
+    return [item for item in value if item]
+
+
+def _require_rules_file(raw: dict, default: str, where: str) -> str:
+    if "rules_file" not in raw:
+        return default
+    value = raw["rules_file"]
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise ConfigError(f"{where}: rules_file must be a string path, not {value!r}")
+    cleaned = value.strip()
+    if cleaned:
+        p = Path(cleaned)
+        if p.is_absolute() or ".." in p.parts:
+            raise ConfigError(f"{where}: rules_file must be a repository-relative path, not {value!r}")
+    return cleaned
+
+
+def load_config_text(text: str, source: str = "<config>") -> Config:
+    """Parse `.groundtruth.yml` content from text and apply environment endpoints."""
+    defaults = Config()
+    try:
+        raw = yaml.safe_load(text) or {}
+    except yaml.YAMLError as exc:
+        raise ConfigError(f"invalid YAML in {source}: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{source} must be a YAML mapping, not a {type(raw).__name__}")
+    _reject_embedded_keys(raw, source)
+    _reject_endpoints(raw, source)
+
+    config = Config(
+        model=raw.get("model", defaults.model),
+        verify_model=raw.get("verify_model", defaults.verify_model),
+        summary_model=raw.get("summary_model", defaults.summary_model),
+        max_cost_per_run=raw.get("max_cost_per_run", defaults.max_cost_per_run),
+        min_confidence=raw.get("min_confidence", defaults.min_confidence),
+        max_inline_comments=raw.get("max_inline_comments", defaults.max_inline_comments),
+        context_token_budget=raw.get("context_token_budget", defaults.context_token_budget),
+        caller_depth=_require_int(raw, "caller_depth", defaults.caller_depth, 1, 3, source),
+        include_callees=_require_bool(raw, "include_callees", defaults.include_callees, source),
+        max_diff_tokens_per_call=raw.get("max_diff_tokens_per_call", defaults.max_diff_tokens_per_call),
+        summary=raw.get("summary", defaults.summary),
+        proofs=_require_bool(raw, "proofs", defaults.proofs, source),
+        dimensions=raw.get("dimensions", list(_DEFAULT_DIMENSIONS)),
+        exclude_paths=_require_str_list(raw, "exclude_paths", defaults.exclude_paths, source),
+        use_default_excludes=_require_bool(
+            raw, "use_default_excludes", defaults.use_default_excludes, source
+        ),
+        max_concurrency=_require_int(raw, "max_concurrency", defaults.max_concurrency, 1, 16, source),
+        rules_file=_require_rules_file(raw, defaults.rules_file, source),
+        model_params=_validate_params(raw.get("model_params"), "model_params", source),
+        verify_model_params=(
+            _validate_params(raw["verify_model_params"], "verify_model_params", source)
+            if "verify_model_params" in raw else None
+        ),
+        summary_model_params=(
+            _validate_params(raw["summary_model_params"], "summary_model_params", source)
+            if "summary_model_params" in raw else None
+        ),
+    )
+    return endpoints_from_env(config)
+
+
 def load_config(path: Path | str | None) -> Config:
     """Read the file, then the environment. The environment is applied even
     when there is no file at all, so an endpoint set in CI works for a
@@ -296,34 +364,4 @@ def load_config(path: Path | str | None) -> Config:
     if not path.exists():
         return endpoints_from_env(defaults)
 
-    raw = yaml.safe_load(path.read_text()) or {}
-    if not isinstance(raw, dict):
-        raise ConfigError(f"{path} must be a YAML mapping, not a {type(raw).__name__}")
-    _reject_embedded_keys(raw, str(path))
-    _reject_endpoints(raw, str(path))
-
-    config = Config(
-        model=raw.get("model", defaults.model),
-        verify_model=raw.get("verify_model", defaults.verify_model),
-        summary_model=raw.get("summary_model", defaults.summary_model),
-        max_cost_per_run=raw.get("max_cost_per_run", defaults.max_cost_per_run),
-        min_confidence=raw.get("min_confidence", defaults.min_confidence),
-        max_inline_comments=raw.get("max_inline_comments", defaults.max_inline_comments),
-        context_token_budget=raw.get("context_token_budget", defaults.context_token_budget),
-        caller_depth=_require_int(raw, "caller_depth", defaults.caller_depth, 1, 3, str(path)),
-        include_callees=_require_bool(raw, "include_callees", defaults.include_callees, str(path)),
-        max_diff_tokens_per_call=raw.get("max_diff_tokens_per_call", defaults.max_diff_tokens_per_call),
-        summary=raw.get("summary", defaults.summary),
-        proofs=_require_bool(raw, "proofs", defaults.proofs, str(path)),
-        dimensions=raw.get("dimensions", list(_DEFAULT_DIMENSIONS)),
-        model_params=_validate_params(raw.get("model_params"), "model_params", str(path)),
-        verify_model_params=(
-            _validate_params(raw["verify_model_params"], "verify_model_params", str(path))
-            if "verify_model_params" in raw else None
-        ),
-        summary_model_params=(
-            _validate_params(raw["summary_model_params"], "summary_model_params", str(path))
-            if "summary_model_params" in raw else None
-        ),
-    )
-    return endpoints_from_env(config)
+    return load_config_text(path.read_text(), source=str(path))

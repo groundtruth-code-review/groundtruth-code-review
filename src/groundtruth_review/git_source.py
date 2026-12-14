@@ -61,6 +61,23 @@ def load_sources(repo: Path | str, ref: str, paths: list[str]) -> dict[str, str]
     return sources
 
 
+def git_diff_range(repo: Path | str, from_ref: str, to_ref: str) -> str:
+    """Two-dot diff (`from_ref..to_ref`) between two commits — used for
+    incremental re-reviews when `from_ref` is known to be an ancestor of
+    `to_ref`.
+    """
+    result = _run(Path(repo), "diff", f"{from_ref}..{to_ref}")
+    if result.returncode != 0:
+        raise GitError(f"git diff {from_ref}..{to_ref} failed: {result.stderr.strip()}")
+    return result.stdout
+
+
+def is_ancestor(repo: Path | str, ancestor: str, descendant: str) -> bool:
+    """True when `ancestor` is an ancestor commit of `descendant`."""
+    result = _run(Path(repo), "merge-base", "--is-ancestor", ancestor, descendant)
+    return result.returncode == 0
+
+
 def merge_base(repo: Path | str, base: str, head: str) -> str:
     """The actual common ancestor commit — used to detect a rebase/force-push
     that broke the "last reviewed sha is an ancestor of the new head"
