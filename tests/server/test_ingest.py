@@ -131,8 +131,14 @@ def test_a_configured_token_is_required(client, monkeypatch):
         monkeypatch.delenv("GROUNDTRUTH_INGEST_TOKEN", raising=False)
 
 
-def test_no_token_configured_means_no_auth_required(client, monkeypatch):
+def test_no_token_configured_fails_closed_unless_unauthenticated_is_allowed(client, monkeypatch):
     monkeypatch.delenv("GROUNDTRUTH_INGEST_TOKEN", raising=False)
+    monkeypatch.delenv("GROUNDTRUTH_ALLOW_UNAUTHENTICATED", raising=False)
     assert os.environ.get("GROUNDTRUTH_INGEST_TOKEN") is None
     resp = client.post("/reviews", json=_payload())
-    assert resp.status_code == 200
+    assert resp.status_code == 503
+    assert "GROUNDTRUTH_INGEST_TOKEN is not configured" in resp.json()["detail"]
+
+    monkeypatch.setenv("GROUNDTRUTH_ALLOW_UNAUTHENTICATED", "1")
+    allowed = client.post("/reviews", json=_payload())
+    assert allowed.status_code == 200

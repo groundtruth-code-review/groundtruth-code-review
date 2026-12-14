@@ -143,3 +143,26 @@ def test_stats_requires_the_token_when_one_is_configured(client, monkeypatch):
     assert client.get("/stats", params={"repo": "a/b"}).status_code == 401
     ok = client.get("/stats", params={"repo": "a/b"}, headers={"Authorization": "Bearer s3cret"})
     assert ok.status_code == 200
+
+
+def test_recommendations_returns_advisory_from_stored_feedback(client):
+    findings = [{**POSTED, "fingerprint": f"fp-{i}"} for i in range(10)]
+    payload = _payload()
+    payload["outcome"]["findings"] = findings
+    payload["outcome"]["dropped"] = []
+    client.post("/reviews", json=payload)
+
+    feedback = [
+        {"fingerprint": f"fp-{i}", "kind": "reaction", "source": "github:-1", "count": 1}
+        for i in range(5)
+    ]
+    later_run(client, feedback)
+
+    resp = client.get("/recommendations", params={"repo": "acme/widgets", "min_samples": 10})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["insufficient_data"] is False
+    assert body["status"] == "action_recommended"
+    assert body["by_category"]["correctness"]["thumbs_down_rate"] == pytest.approx(0.5)
+    assert len(body["recommendations"]) == 1
+    assert body["recommendations"][0]["category"] == "correctness"

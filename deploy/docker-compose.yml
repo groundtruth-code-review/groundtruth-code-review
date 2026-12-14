@@ -36,7 +36,20 @@ services:
       - "8000:8000"
     environment:
       GROUNDTRUTH_DB_URL: postgresql://groundtruth:groundtruth@postgres:5432/groundtruth
+      # Required in production: server fails closed (HTTP 503) when unset
+      # unless GROUNDTRUTH_ALLOW_UNAUTHENTICATED=1 is explicitly set.
       GROUNDTRUTH_INGEST_TOKEN: dev-only-change-me
+      # Connection pool bounds (defaults: min=1, max=10)
+      GROUNDTRUTH_DB_POOL_MIN: "1"
+      GROUNDTRUTH_DB_POOL_MAX: "10"
+      # Maximum HTTP request payload size in bytes (default: 5242880 = 5 MiB)
+      GROUNDTRUTH_MAX_BODY_BYTES: "5242880"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     depends_on:
       postgres:
         condition: service_healthy

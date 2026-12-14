@@ -30,6 +30,11 @@ class FindingEntry(BaseModel):
     dropped_at: str | None = None
     reason: str | None = None
     proof: str | None = None
+    explanation: str | None = None
+    suggested_fix: str | None = None
+
+
+FindingPayload = FindingEntry
 
 
 class Outcome(BaseModel):

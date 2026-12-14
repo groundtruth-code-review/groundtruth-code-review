@@ -37,10 +37,12 @@ def conn(db_dsn, monkeypatch):
 
 
 @pytest.fixture
-def client(conn):
+def client(conn, monkeypatch):
     from fastapi.testclient import TestClient
 
     from groundtruth_review.server.app import app
 
+    monkeypatch.delenv("GROUNDTRUTH_INGEST_TOKEN", raising=False)
+    monkeypatch.setenv("GROUNDTRUTH_ALLOW_UNAUTHENTICATED", "1")
     with TestClient(app) as c:
         yield c

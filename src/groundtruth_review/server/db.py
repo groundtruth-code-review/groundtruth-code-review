@@ -1,14 +1,16 @@
 """Everything that touches the database, in one place.
 
-One connection per call, opened and closed around the work -- no pool yet.
-An ingest endpoint answers one POST per CI run, not one per end user
-request; a pool is worth adding when real traffic says it's worth adding,
-not before there is any.
+Uses a ``ConnectionPool`` backed by ``psycopg_pool.ConnectionPool`` when
+available (falling back gracefully to ``psycopg.connect`` in minimal
+environments). Direct callers and tests can still call ``connect()``.
 """
 
 from __future__ import annotations
 
+import logging
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,9 +18,16 @@ import psycopg
 
 from .models import IngestRequest
 
+logger = logging.getLogger(__name__)
+
 _SCHEMA_PATH = Path(__file__).parent / "schema.sql"
 
 ENV_DB_URL = "GROUNDTRUTH_DB_URL"
+ENV_DB_POOL_MIN = "GROUNDTRUTH_DB_POOL_MIN"
+ENV_DB_POOL_MAX = "GROUNDTRUTH_DB_POOL_MAX"
+
+DEFAULT_POOL_MIN = 1
+DEFAULT_POOL_MAX = 10
 
 
 class DbNotConfigured(RuntimeError):
@@ -42,6 +51,125 @@ def dsn_from_env() -> str:
 
 def connect() -> psycopg.Connection:
     return psycopg.connect(dsn_from_env())
+
+
+def _pool_size_from_env(name: str, default: int) -> int:
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    val = int(raw)
+    if val < 1:
+        raise ValueError(f"{name} must be >= 1, got {val}")
+    return val
+
+
+class ConnectionPool:
+    """Connection pool wrapper around ``psycopg_pool.ConnectionPool``.
+
+    Imports ``psycopg_pool`` lazily and falls back to opening direct
+    ``psycopg.connect`` connections if ``psycopg_pool`` is not installed.
+    """
+
+    def __init__(
+        self,
+        dsn: str,
+        *,
+        min_size: int = DEFAULT_POOL_MIN,
+        max_size: int = DEFAULT_POOL_MAX,
+    ) -> None:
+        if min_size < 1:
+            raise ValueError(f"min_size must be >= 1, got {min_size}")
+        if max_size < min_size:
+            raise ValueError(f"max_size ({max_size}) must be >= min_size ({min_size})")
+        self._dsn = dsn
+        self._min_size = min_size
+        self._max_size = max_size
+        self._pool = None
+        try:
+            from psycopg_pool import ConnectionPool as _PsycopgPool
+        except ImportError:
+            logger.warning("psycopg_pool is not installed; falling back to per-request psycopg.connect")
+            _PsycopgPool = None
+
+        if _PsycopgPool is not None:
+            self._pool = _PsycopgPool(
+                dsn,
+                min_size=min_size,
+                max_size=max_size,
+                open=True,
+            )
+
+    @property
+    def min_size(self) -> int:
+        return self._min_size
+
+    @property
+    def max_size(self) -> int:
+        return self._max_size
+
+    @property
+    def is_pooled(self) -> bool:
+        return self._pool is not None
+
+    @contextmanager
+    def connection(self) -> Iterator[psycopg.Connection]:
+        if self._pool is not None:
+            with self._pool.connection() as conn:
+                yield conn
+            return
+        conn = psycopg.connect(self._dsn)
+        try:
+            yield conn
+        finally:
+            conn.close()
+
+    def close(self) -> None:
+        if self._pool is not None:
+            self._pool.close()
+            self._pool = None
+
+
+_pool: ConnectionPool | None = None
+
+
+def init_pool(
+    *,
+    min_size: int | None = None,
+    max_size: int | None = None,
+) -> ConnectionPool:
+    """Initialize the module-level connection pool from environment config."""
+    global _pool
+    close_pool()
+    resolved_min = (
+        min_size if min_size is not None else _pool_size_from_env(ENV_DB_POOL_MIN, DEFAULT_POOL_MIN)
+    )
+    resolved_max = (
+        max_size if max_size is not None else _pool_size_from_env(ENV_DB_POOL_MAX, DEFAULT_POOL_MAX)
+    )
+    _pool = ConnectionPool(dsn_from_env(), min_size=resolved_min, max_size=resolved_max)
+    return _pool
+
+
+def close_pool() -> None:
+    """Close the module-level connection pool if it has been initialized."""
+    global _pool
+    if _pool is not None:
+        _pool.close()
+        _pool = None
+
+
+@contextmanager
+def get_conn() -> Iterator[psycopg.Connection]:
+    """Yield a connection from the pool when initialized, or open one directly."""
+    if _pool is not None:
+        with _pool.connection() as conn:
+            yield conn
+        return
+    conn = connect()
+    try:
+        yield conn
+    finally:
+        conn.close()
 
 
 def init_db(conn: psycopg.Connection) -> None:
@@ -315,4 +443,92 @@ def repo_stats(conn: psycopg.Connection, repo: str, days: int) -> dict:
         "reviews": {"total": total, "incomplete": incomplete},
         "findings": {"posted": posted, "proven": proven, "dropped": dropped},
         "by_category": by_category,
+    }
+
+
+def repo_recommendations(
+    conn: psycopg.Connection,
+    repo: str,
+    days: int = 30,
+    min_samples: int = 10,
+    high_fp_threshold: float = 0.4,
+) -> dict:
+    """Compute read-only tuning recommendations from stored feedback rates.
+
+    Never mutates configuration automatically. Categories with fewer than
+    ``min_samples`` posted findings do not trigger false-positive advisories,
+    and ``insufficient_data`` is ``True`` when total posted findings over the
+    window are below ``min_samples``.
+    """
+    if min_samples < 1:
+        raise ValueError(f"min_samples must be >= 1, got {min_samples}")
+    if not (0.0 < high_fp_threshold <= 1.0):
+        raise ValueError(f"high_fp_threshold must be in (0, 1], got {high_fp_threshold}")
+
+    stats = repo_stats(conn, repo, days)
+    total_posted = stats["findings"]["posted"]
+    insufficient_data = total_posted < min_samples
+
+    categories: dict[str, dict] = {}
+    recommendations: list[dict] = []
+
+    for category, counts in sorted(stats["by_category"].items()):
+        posted = counts["posted"]
+        thumbs_up = counts["thumbs_up"]
+        thumbs_down = counts["thumbs_down"]
+        resolved = counts["resolved"]
+        thumbs_down_rate = round(thumbs_down / posted, 4) if posted else 0.0
+        thumbs_up_rate = round(thumbs_up / posted, 4) if posted else 0.0
+        sufficient_samples = posted >= min_samples
+
+        categories[category] = {
+            "posted": posted,
+            "thumbs_up": thumbs_up,
+            "thumbs_down": thumbs_down,
+            "resolved": resolved,
+            "thumbs_down_rate": thumbs_down_rate,
+            "thumbs_up_rate": thumbs_up_rate,
+            "sufficient_samples": sufficient_samples,
+        }
+
+        if sufficient_samples and thumbs_down_rate >= high_fp_threshold:
+            recommendations.append(
+                {
+                    "category": category,
+                    "severity": "high_false_positive_rate",
+                    "posted": posted,
+                    "thumbs_down": thumbs_down,
+                    "thumbs_down_rate": thumbs_down_rate,
+                    "thumbs_up_rate": thumbs_up_rate,
+                    "threshold": high_fp_threshold,
+                    "suggestion": (
+                        f"Category '{category}' has a {thumbs_down_rate:.0%} thumbs-down rate "
+                        f"across {posted} posted findings (threshold {high_fp_threshold:.0%}). "
+                        f"Consider raising min_confidence or reviewing/removing '{category}' "
+                        "in dimensions."
+                    ),
+                    "actions": [
+                        "raise min_confidence",
+                        f"review or remove '{category}' in dimensions",
+                    ],
+                }
+            )
+
+    if insufficient_data:
+        status = "insufficient_data"
+    elif recommendations:
+        status = "action_recommended"
+    else:
+        status = "healthy"
+
+    return {
+        "repo": repo,
+        "days": days,
+        "min_samples": min_samples,
+        "high_fp_threshold": high_fp_threshold,
+        "total_posted": total_posted,
+        "insufficient_data": insufficient_data,
+        "status": status,
+        "by_category": categories,
+        "recommendations": recommendations,
     }
