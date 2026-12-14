@@ -16,7 +16,7 @@ branding:
 inputs:
   model:
     description: >-
-      LiteLLM-style model string, e.g. anthropic/claude-sonnet-5,
+      `provider/model` string, e.g. anthropic/claude-sonnet-5,
       openai/gpt-4o, ollama/qwen2.5-coder. Falls back to .groundtruth.yml's
       `model:` (or the built-in default) if left unset.
     required: false

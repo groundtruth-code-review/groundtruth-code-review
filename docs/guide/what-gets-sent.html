@@ -79,12 +79,12 @@
         <li><b>Telemetry.</b> There is none. There is no service operated by this project for anything to be sent to &mdash; no accounts, no hosted component, no phone-home.</li>
       </ul>
 
-      <div class="callout ok"><b>The cost estimate is local.</b> Token counting and pricing use LiteLLM's local tokenizer and its bundled price table. Estimating a review &mdash; including <code>--dry-run</code> &mdash; makes no network call, which is why a dry run works with no key at all.</div>
+      <div class="callout ok"><b>The cost estimate is local.</b> Token counting and pricing use Groundtruth's built-in heuristic tokenizer and bundled local price table (<code>llm/pricing.py</code>) &mdash; zero external gateway dependencies. Estimating a review &mdash; including <code>--dry-run</code> &mdash; makes no network call, which is why a dry run works with no key at all.</div>
 
       <h2 id="where-it-goes">Where it goes<a class="h-anchor" href="#where-it-goes" aria-label="Link to this section">#</a></h2>
       <ul>
-        <li><b>Straight to your provider</b> by default. Anthropic, OpenAI, Azure, Bedrock &mdash; whichever your <code>model</code> names, called directly from the CI job with your key.</li>
-        <li><b>To any endpoint you name</b> with <code>GROUNDTRUTH_BASE_URL</code> or <code>--base-url</code> &mdash; NVIDIA's API catalog, Azure, a model on your own hardware, or a self-hosted LiteLLM proxy. Point it at a proxy you run and nothing talks to a provider except infrastructure you control, which is also where org-wide spend caps and audit logs belong.</li>
+        <li><b>Straight to your provider</b> by default via native <code>httpx</code> drivers (Anthropic Messages API with prompt caching, or OpenAI-compatible Chat Completions for OpenAI, Azure, NVIDIA NIM, Groq, OpenRouter, and Gemini), called directly from the CI job with your key.</li>
+        <li><b>To any endpoint you name</b> with <code>GROUNDTRUTH_BASE_URL</code> or <code>--base-url</code> &mdash; NVIDIA's API catalog, Azure, a model on your own hardware, or any self-hosted OpenAI-compatible proxy/gateway (authenticated with <code>GROUNDTRUTH_API_KEY</code> or <code>OPENAI_API_KEY</code>). Point it at a proxy you run and nothing talks to a provider except infrastructure you control, which is also where org-wide spend caps and audit logs belong.</li>
         <li><b>Nowhere at all</b> if you point <code>model</code> at <code>ollama/&lt;model&gt;</code>. Every call goes to a local endpoint, no key exists, and no code leaves the machine running the review.</li>
       </ul>
 

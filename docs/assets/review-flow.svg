@@ -63,7 +63,7 @@
 
         <!-- the model and its tiers -->
         <rect class="pill" x="668" y="14" width="564" height="38" rx="19"></rect>
-        <text class="pill-text" x="950" y="38" text-anchor="middle">Model via LiteLLM &#8212; your key</text>
+        <text class="pill-text" x="950" y="38" text-anchor="middle">Native HTTPS drivers &#8212; your key</text>
         <g>
           <rect class="tag" x="656" y="58" width="156" height="20" rx="10"></rect>
           <text class="tag-text" x="734" y="72" text-anchor="middle">stronger tier</text>

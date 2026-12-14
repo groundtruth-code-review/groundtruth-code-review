@@ -108,7 +108,7 @@ PAGES["getting-started"] = (
       <ul>
         <li><b>Python 3.10 or newer</b>, if you are running the CLI directly. The GitHub Action and the container image bring their own.</li>
         <li><b>A full clone.</b> The review diffs against the base branch, which a shallow clone does not contain. Every integration page says how to turn shallow clones off.</li>
-        <li><b>An API key for one provider</b> &mdash; Anthropic, OpenAI, Azure, Bedrock &mdash; or a local Ollama model, which needs no key and costs nothing.</li>
+        <li><b>An API key for one provider</b> &mdash; Anthropic, OpenAI, Azure, NVIDIA NIM, Groq, OpenRouter, Gemini &mdash; or a local Ollama model, which needs no key and costs nothing.</li>
         <li><b>ripgrep</b> is optional. It makes the caller search much faster; without it a pure-Python walk does the same work with the same results.</li>
       </ul>
 
@@ -172,7 +172,7 @@ PAGES["configuration"] = (
     "Every .groundtruth.yml setting, what it does, and how to tune the reviewer quieter or louder.",
     """
       <h1>Configuration</h1>
-      <p class="doc-lede">All configuration lives in one <code>.groundtruth.yml</code> at the root of the repository being reviewed. Every setting has a working default, so the file is optional.</p>
+      <p class="doc-lede">All configuration lives in one <code>.groundtruth.yml</code> (and optional <code>.groundtruth-rules.md</code>) at the root of the repository being reviewed, read from <code>--base</code> by default so a PR cannot weaken its own rules. Every setting has a working default, so the file is optional.</p>
 
       <h2>The file is safe to commit</h2>
       <p>Not as a convention &mdash; as an enforced rule. <code>config.py</code> refuses to load a config containing anything key-shaped (an <code>sk-</code> prefix, or a long opaque token) and fails loudly, naming the offending field. A file that structurally cannot hold a secret is one nobody has to remember not to commit.</p>
@@ -199,6 +199,12 @@ dimensions: [correctness, security, conventions]
 # model_params: {temperature: 1, top_p: 1, max_tokens: 16384}
 # verify_model_params: {temperature: 0.1, max_tokens: 2048}
 
+# Optional: path filtering, concurrency, and repository rules.
+# use_default_excludes: true       # skip lockfiles, minified, generated, and vendored files
+# exclude_paths: []                # extra glob patterns to skip
+# max_concurrency: 4               # bounded parallel file reviews & skeptic checks (1-16)
+# rules_file: .groundtruth-rules.md  # loaded from --base by default
+
 # Endpoints are NOT set here -- see "Endpoints" below.</code></pre>
       </div>
 
@@ -207,7 +213,7 @@ dimensions: [correctness, security, conventions]
         <table class="compact">
           <thead><tr><th>Setting</th><th>Default</th><th>What it does</th></tr></thead>
           <tbody>
-            <tr><td>model</td><td>anthropic/claude-sonnet-5</td><td>Any LiteLLM model string. The provider prefix decides which environment variable is read for the key.</td></tr>
+            <tr><td>model</td><td>anthropic/claude-sonnet-5</td><td>A <code>provider/model</code> string (e.g. <code>anthropic/...</code>, <code>openai/...</code>, <code>ollama/...</code>, <code>nvidia_nim/...</code>, <code>groq/...</code>, <code>openrouter/...</code>, <code>gemini/...</code>). The provider prefix decides which native driver and environment variable are used.</td></tr>
             <tr><td>verify_model</td><td>same as model</td><td>Model for the skeptic pass. Can be a different provider from <code>model</code> &mdash; and there is a good reason for it to be.</td></tr>
             <tr><td>summary_model</td><td>same as verify_model</td><td>Model for the summary call.</td></tr>
             <tr><td>model_params</td><td>temperature 0.1, max_tokens 4096</td><td>Sampling settings for <code>model</code>: <code>temperature</code>, <code>top_p</code>, <code>max_tokens</code>.</td></tr>
@@ -221,8 +227,12 @@ dimensions: [correctness, security, conventions]
             <tr><td>include_callees</td><td>true</td><td>Whether to add the definitions of functions the changed lines start calling, so the reviewer can see what a new call does. Only calls on added lines, and only a name defined exactly once in the repository.</td></tr>
             <tr><td>max_diff_tokens_per_call</td><td>6000</td><td>A file whose diff is bigger is reviewed in hunk groups rather than one oversized call. No hunk is ever skipped.</td></tr>
             <tr><td>summary</td><td>true</td><td>Whether to make the stage-6 call that groups findings into one sentence at the top of the comment.</td></tr>
-            <tr><td>proofs</td><td>true</td><td>Whether to post findings the parser can prove without asking a model: a changed Python signature that a caller can no longer satisfy. Off, only the model proposes. See <a href="languages.html#findings-the-parser-proves">what it proves</a>.</td></tr>
+            <tr><td>proofs</td><td>true</td><td>Whether to post findings the parser can prove without asking a model: changed Python, TypeScript/JavaScript, or Go signatures that a caller can no longer satisfy, plus deleted symbols still called elsewhere. Off, only the model proposes. See <a href="languages.html#findings-the-parser-proves">what it proves</a>.</td></tr>
             <tr><td>dimensions</td><td>correctness, security, conventions</td><td>What the review pass is told to look for.</td></tr>
+            <tr><td>use_default_excludes</td><td>true</td><td>Whether to skip lockfiles, minified bundles, generated code (<code>*.pb.go</code>, <code>*_pb2.py</code>), snapshots, and vendored/build directories before reviewing.</td></tr>
+            <tr><td>exclude_paths</td><td>[]</td><td>Additional repository-relative glob patterns to exclude from review.</td></tr>
+            <tr><td>max_concurrency</td><td>4</td><td>Maximum concurrent file-review and skeptic cross-examination calls (1&ndash;16).</td></tr>
+            <tr><td>rules_file</td><td>.groundtruth-rules.md</td><td>Optional repository rules markdown appended to the review prompt, read from <code>--base</code> by default.</td></tr>
           </tbody>
         </table>
       </div>
@@ -252,7 +262,7 @@ summary_model: anthropic/claude-haiku-4-5-20251001</code></pre>
       <p>Both tiers default to whatever <code>model</code> is set to, so splitting them is something you opt into rather than something that happens to you on an upgrade.</p>
 
       <h2>Verify with a different provider</h2>
-      <p>The tiers do not have to come from the same company. Review with Claude and verify with GPT, or the other way round &mdash; each stage reads its own model string, and LiteLLM picks the provider and the key from its prefix:</p>
+      <p>The tiers do not have to come from the same company. Review with Claude and verify with GPT, or the other way round &mdash; each stage reads its own model string, and Groundtruth's native <code>httpx</code> router picks the provider driver and the key from its prefix:</p>
       <div class="code-box">
         <pre><code># Claude proposes, GPT cross-examines
 model: anthropic/claude-sonnet-5
@@ -292,7 +302,7 @@ verify_model_params: {temperature: 0.1, max_tokens: 2048}</code></pre>
       </ul>
 
       <h2>Endpoints</h2>
-      <p>By default each model is called at its provider's own endpoint. To send a stage somewhere else &mdash; NVIDIA's API catalog, Azure, a model on your own GPUs, or your org's LiteLLM proxy &mdash; set its endpoint in the environment or on the command line:</p>
+      <p>By default each model is called at its provider's own endpoint. To send a stage somewhere else &mdash; NVIDIA's API catalog, Azure, a model on your own GPUs, or an OpenAI-compatible gateway/proxy &mdash; set its endpoint in the environment or on the command line:</p>
       <div class="tablewrap">
         <table class="compact">
           <thead><tr><th>Stage</th><th>Environment variable</th><th>Flag</th></tr></thead>
@@ -312,7 +322,7 @@ export GROUNDTRUTH_BASE_URL=https://integrate.api.nvidia.com/v1
 
 groundtruth review --base main --model nvidia_nim/moonshotai/kimi-k3</code></pre>
       </div>
-      <p>Use the model id shown on the model's page at build.nvidia.com, with <code>nvidia_nim/</code> in front of the <i>whole</i> id. NVIDIA's ids already carry their vendor &mdash; <code>openai/gpt-oss-20b</code>, <code>moonshotai/kimi-k3</code> &mdash; and LiteLLM reads the first segment as the provider, so <code>openai/gpt-oss-20b</code> on its own would be sent as an OpenAI call. The right name is <code>nvidia_nim/openai/gpt-oss-20b</code>, and Groundtruth refuses the other spelling before making any call. Note the key too: NVIDIA's endpoint reads <code>NVIDIA_NIM_API_KEY</code>, not <code>OPENAI_API_KEY</code>, even though it speaks the OpenAI protocol.</p>
+      <p>Use the model id shown on the model's page at build.nvidia.com, with <code>nvidia_nim/</code> in front of the <i>whole</i> id. NVIDIA's ids already carry their vendor &mdash; <code>openai/gpt-oss-20b</code>, <code>moonshotai/kimi-k3</code> &mdash; and Groundtruth reads the first segment as the provider, so <code>openai/gpt-oss-20b</code> on its own would be routed as an OpenAI call. The right name is <code>nvidia_nim/openai/gpt-oss-20b</code>, and Groundtruth refuses the other spelling before making any call. Note the key too: NVIDIA's endpoint reads <code>NVIDIA_NIM_API_KEY</code> (or <code>NVIDIA_API_KEY</code>), not <code>OPENAI_API_KEY</code>, even though it speaks the OpenAI protocol.</p>
 
       <h3>Example: Claude reviews, a model on NVIDIA verifies</h3>
       <div class="code-box">
@@ -333,12 +343,18 @@ groundtruth review --base main \
           <thead><tr><th>Flag</th><th>Effect</th></tr></thead>
           <tbody>
             <tr><td>--model</td><td>Overrides <code>model</code> for this run.</td></tr>
+            <tr><td>--config-from-head</td><td>Read <code>.groundtruth.yml</code> and <code>rules_file</code> from the working tree / head instead of <code>--base</code> (helpful for local development).</td></tr>
+            <tr><td>--since</td><td>Incremental review: diff since this SHA when it is an ancestor of <code>--head</code>, falling back to <code>--base...--head</code> after a rebase or force-push.</td></tr>
             <tr><td>--dry-run</td><td>Estimate and stop. No model call, no key needed.</td></tr>
             <tr><td>--no-summary</td><td>Skip the stage-6 summary call even if the config enables it.</td></tr>
             <tr><td>--no-proofs</td><td>Don't generate findings the parser can prove. On <code>eval</code>, this is how you measure the model alone.</td></tr>
+            <tr><td>--sarif</td><td>Ingest a SARIF 2.1.0 report from an external static analyzer (repeatable); findings inside changed hunks bypass the skeptic pass as proven.</td></tr>
+            <tr><td>--fail-on</td><td>Exit with code <code>2</code> (after printing JSON) if any verified finding meets or exceeds this severity (<code>high</code>, <code>medium</code>, <code>low</code>, <code>info</code>).</td></tr>
+            <tr><td>--fail-on-incomplete</td><td>Exit with code <code>2</code> if all review LLM calls failed (<code>review_incomplete</code>).</td></tr>
             <tr><td>--seen-fingerprint</td><td>A fingerprint already posted on this pull request; repeatable. Adapters pass these back automatically.</td></tr>
             <tr><td>--format</td><td><code>json</code> (what adapters read) or <code>text</code> (what humans read).</td></tr>
             <tr><td>--diff</td><td>Read the diff from a file or stdin instead of running git.</td></tr>
+            <tr><td>--base-url</td><td>Override the review endpoint (also <code>GROUNDTRUTH_BASE_URL</code>), plus <code>--verify-base-url</code> and <code>--summary-base-url</code>.</td></tr>
           </tbody>
         </table>
       </div>
@@ -388,7 +404,8 @@ jobs:
         <li><code>fetch-depth: 0</code> is required &mdash; the default shallow clone has no base commit to diff against.</li>
         <li><code>pull-requests: write</code> is required for the job's own <code>GITHUB_TOKEN</code> to post.</li>
         <li><code>concurrency</code> cancels the review still running for a pull request when a new push arrives, instead of letting two runs race to write the same summary comment.</li>
-        <li>Findings post as review comments on the line; the summary is an issue comment, edited in place on later pushes.</li>
+        <li>Findings post as a single batched Pull Request Review (<code>POST /pulls/{pr}/reviews</code>) with committable <code>```suggestion</code> blocks when a fix is available; the summary is an issue comment, edited in place on later pushes.</li>
+        <li><code>GITHUB_API_URL</code> is honored automatically for GitHub Enterprise Server, and optional action inputs (<code>fail-on</code>, <code>incremental</code>, <code>auto-resolve</code>, <code>package-version</code>) control CI failure gating, <code>--since</code> incremental diffs, and resolving fixed review threads.</li>
       </ul>
 
       <h2>GitLab</h2>
@@ -421,7 +438,7 @@ env:
     valueFrom:
       secretKeyRef: { name: groundtruth, key: api-key }</code></pre>
       </div>
-      <p>The image carries <code>git</code> and <code>ripgrep</code>, runs as an unprivileged user, and ships for both <code>amd64</code> and <code>arm64</code>. Its Dockerfile is multi-stage: the runtime stage installs a wheel that only exists if lint, both test suites and the eval thresholds passed first, so a failing suite cannot produce a shippable image.</p>
+      <p>The image carries <code>git</code> and <code>ripgrep</code>, pre-bakes 15 Tree-sitter grammars for air-gapped CI runs, runs as an unprivileged user, and ships for both <code>amd64</code> and <code>arm64</code>. Its Dockerfile is multi-stage: the runtime stage installs a wheel that only exists if lint, both test suites and the eval thresholds passed first, so a failing suite cannot produce a shippable image.</p>
 
       <h2>What every adapter shares</h2>
       <ul>
@@ -472,12 +489,12 @@ PAGES["what-gets-sent"] = (
         <li><b>Telemetry.</b> There is none. There is no service operated by this project for anything to be sent to &mdash; no accounts, no hosted component, no phone-home.</li>
       </ul>
 
-      <div class="callout ok"><b>The cost estimate is local.</b> Token counting and pricing use LiteLLM's local tokenizer and its bundled price table. Estimating a review &mdash; including <code>--dry-run</code> &mdash; makes no network call, which is why a dry run works with no key at all.</div>
+      <div class="callout ok"><b>The cost estimate is local.</b> Token counting and pricing use Groundtruth's built-in heuristic tokenizer and bundled local price table (<code>llm/pricing.py</code>) &mdash; zero external gateway dependencies. Estimating a review &mdash; including <code>--dry-run</code> &mdash; makes no network call, which is why a dry run works with no key at all.</div>
 
       <h2>Where it goes</h2>
       <ul>
-        <li><b>Straight to your provider</b> by default. Anthropic, OpenAI, Azure, Bedrock &mdash; whichever your <code>model</code> names, called directly from the CI job with your key.</li>
-        <li><b>To any endpoint you name</b> with <code>GROUNDTRUTH_BASE_URL</code> or <code>--base-url</code> &mdash; NVIDIA's API catalog, Azure, a model on your own hardware, or a self-hosted LiteLLM proxy. Point it at a proxy you run and nothing talks to a provider except infrastructure you control, which is also where org-wide spend caps and audit logs belong.</li>
+        <li><b>Straight to your provider</b> by default via native <code>httpx</code> drivers (Anthropic Messages API with prompt caching, or OpenAI-compatible Chat Completions for OpenAI, Azure, NVIDIA NIM, Groq, OpenRouter, and Gemini), called directly from the CI job with your key.</li>
+        <li><b>To any endpoint you name</b> with <code>GROUNDTRUTH_BASE_URL</code> or <code>--base-url</code> &mdash; NVIDIA's API catalog, Azure, a model on your own hardware, or any self-hosted OpenAI-compatible proxy/gateway (authenticated with <code>GROUNDTRUTH_API_KEY</code> or <code>OPENAI_API_KEY</code>). Point it at a proxy you run and nothing talks to a provider except infrastructure you control, which is also where org-wide spend caps and audit logs belong.</li>
         <li><b>Nowhere at all</b> if you point <code>model</code> at <code>ollama/&lt;model&gt;</code>. Every call goes to a local endpoint, no key exists, and no code leaves the machine running the review.</li>
       </ul>
 
@@ -538,15 +555,15 @@ PAGES["languages"] = (
       <p>Regardless of language, the caller search skips <code>.git</code>, <code>node_modules</code>, <code>vendor</code>, <code>.venv</code>, <code>venv</code>, <code>__pycache__</code>, <code>dist</code>, <code>build</code>, <code>.mypy_cache</code> and <code>.pytest_cache</code>, and ignores files over 2&nbsp;MB. Third-party code should not consume a review's context budget, and a finding raised against vendored code is a finding nobody in your repository can act on.</p>
 
       <h2>Findings the parser proves</h2>
-      <p>For one kind of bug the reviewer does not need a model's opinion. When a Python function's signature changes, each place that calls it is parsed and tested against the new parameter list. A call that can no longer bind &mdash; a missing required argument, one too many, an unknown keyword &mdash; and that <i>could</i> have bound to the old signature is a break this change caused. It is reported on the changed signature with the evidence attached, and it skips the second model, because there is nothing left to ask. Nothing is executed: the code is only parsed.</p>
+      <p>For signature breaks and deleted symbols, the reviewer does not need a model's opinion. When a Python, TypeScript/JavaScript, or Go function's signature changes &mdash; or when a top-level function is deleted &mdash; each place that calls it is parsed and tested against the new parameter list (or existence). A call that can no longer bind &mdash; a missing required argument, one too many, an unknown keyword, or a call to a deleted function &mdash; and that <i>could</i> have bound to the old signature is a break this change caused. It is reported on the changed signature (or deleted line) with the evidence attached, and it skips the second model, because there is nothing left to ask. Nothing is executed: the code is only parsed.</p>
       <p>It is deliberately quiet. A call is only judged when it can be tied to the function it names:</p>
       <ul>
-        <li>the repository defines that name exactly once;</li>
-        <li>a call from another file imports the name from the changed file's module;</li>
-        <li>a method is only checked against <code>self.name(...)</code> in its own file;</li>
-        <li>a call using <code>*args</code> or <code>**kwargs</code>, a decorated function, and a call that was already wrong before the change are all skipped.</li>
+        <li>the repository defines that name exactly once (or zero times for deleted functions);</li>
+        <li>a call from another file imports the name (or Go package) from the changed file's module;</li>
+        <li>a Python method is only checked against <code>self.name(...)</code> in its own file;</li>
+        <li>a call using <code>*args</code> / <code>**kwargs</code> / <code>...spread</code> / <code>xs...</code>, a decorated function, and a call that was already wrong before the change are all skipped.</li>
       </ul>
-      <p>Python only. In any other language the model proposes and the second model decides, as before.</p>
+      <p>Supports Python, TypeScript/JavaScript, and Go. In any other language the model proposes and the second model decides, as before. You can also feed external static-analyzer results via <code>--sarif &lt;path&gt;</code>; findings inside changed hunks enter the same grounding and dedupe checks as proven findings.</p>
 
       <h2>Adding a language</h2>
       <p>The caller list is one set in <code>src/groundtruth_review/context_engine/callers.py</code>. Adding an extension there is a one-line change, and both search paths read the same constant, so they cannot fall out of step. A pull request adding your language is welcome; a case in <code>cases/</code> exercising it is even more welcome.</p>
@@ -600,7 +617,7 @@ PAGES["troubleshooting"] = (
       <p>The model name is missing its provider prefix. NVIDIA's ids include their vendor, so <code>openai/gpt-oss-20b</code> is read as provider <code>openai</code>, model <code>gpt-oss-20b</code> &mdash; the wrong provider, the wrong key, and a model NVIDIA does not serve. Put <code>nvidia_nim/</code> in front of the whole id: <code>nvidia_nim/openai/gpt-oss-20b</code>. The error names the corrected spelling.</p>
 
       <h2>Authentication fails against NVIDIA's endpoint</h2>
-      <p>Two usual causes. The key variable is <code>NVIDIA_NIM_API_KEY</code>, not <code>OPENAI_API_KEY</code>, even though the endpoint speaks the OpenAI protocol. And the base URL must be exactly <code>https://integrate.api.nvidia.com/v1</code> &mdash; LiteLLM recognizes it by exact string. Groundtruth trims a trailing slash for you, but a different path will fall back to generic OpenAI handling and read the wrong key.</p>
+      <p>Two usual causes. The key variable is <code>NVIDIA_NIM_API_KEY</code> (or <code>NVIDIA_API_KEY</code>), not <code>OPENAI_API_KEY</code>, even though the endpoint speaks the OpenAI protocol. And the base URL must be exactly <code>https://integrate.api.nvidia.com/v1</code> &mdash; Groundtruth checks that exact URL when validating the <code>nvidia_nim/</code> prefix. Groundtruth trims a trailing slash for you, but a different path will fall back to generic OpenAI-compatible handling (<code>GROUNDTRUTH_API_KEY</code> / <code>OPENAI_API_KEY</code>) and read the wrong key.</p>
 
       <h2>&ldquo;estimated cost ... exceeds max_cost_per_run&rdquo;</h2>
       <p>The run stopped before spending past your ceiling. The message names which phase it stopped at, because the ceiling is re-checked before the verification pass and again before the summary &mdash; the number of those calls is not knowable until the review returns. Raise the ceiling, shrink the diff, or inspect with <code>--dry-run</code>.</p>
@@ -629,7 +646,7 @@ PAGES["faq"] = (
       <h1>FAQ</h1>
 
       <h2>Does it block merges?</h2>
-      <p>No. It posts comments. The CLI exits non-zero only on an actual error &mdash; a bad config, a git failure, a cost ceiling &mdash; not because it found something. If you want findings to block a merge, gate on the JSON output in a step of your own.</p>
+      <p>By default, no &mdash; it posts comments and exits 0. If you want findings to fail a check, pass <code>--fail-on &lt;severity&gt;</code> (<code>high</code>, <code>medium</code>, <code>low</code>, <code>info</code>) or <code>--fail-on-incomplete</code> (when all review LLM calls failed); the CLI exits with code <code>2</code> after printing JSON and posting comments. Actual errors (bad config, git failure, cost ceiling) exit <code>1</code>.</p>
 
       <h2>Will it work on a monorepo?</h2>
       <p>Yes, and the design assumes it. Review cost scales with the files a pull request changes, not with how large the repository is. The caller search walks the tree, which is where repository size shows up, and it skips vendor directories and anything over 2&nbsp;MB.</p>
@@ -644,7 +661,7 @@ PAGES["faq"] = (
       <p>There is no queue, so both pushes can trigger a review that runs at the same time. Each one reads the pull request's summary comment for the fingerprints already posted, adds its own, and writes the result back &mdash; and if both reads happen before either write, the second write can overwrite the first one's additions. The cost is narrow: a finding that is still present can get re-posted once on a later push, never a finding that no longer applies. <a href="getting-started.html">The sample workflow</a> sets GitHub's <code>concurrency</code> so a second push cancels the review still running for the same pull request rather than racing it; GitLab's equivalent is <code>interruptible: true</code> plus the project's auto-cancel setting. Bitbucket Pipelines has no equivalent primitive, so the fingerprint marker is the only protection there.</p>
 
       <h2>Does it ever post a finding without asking a second model?</h2>
-      <p>Yes, for one kind. When a Python function's signature changes and a caller can no longer satisfy it, the parser proves that from the two syntax trees, and the finding is posted with the evidence attached and no skeptic call. It still has to pass the free checks: the quote must exist, the line must be changed, and it must not repeat an earlier comment. Anything a model proposes still goes through the second model. <code>--no-proofs</code> turns the parser's findings off. See <a href="languages.html#findings-the-parser-proves">what it proves, and what it declines to say</a>.</p>
+      <p>Yes, for deterministic proofs and SARIF reports. When a Python, TypeScript/JavaScript, or Go function's signature changes (or a top-level function is deleted) and a caller can no longer satisfy it, the parser proves that from the syntax trees and skips the skeptic call. The same applies to SARIF 2.1.0 findings ingested via <code>--sarif</code> inside changed hunks. Both still pass the free checks (quote grounding, diff-hunk location, and dedupe). Anything a model proposes still goes through the second model. <code>--no-proofs</code> turns the parser's findings off. See <a href="languages.html#findings-the-parser-proves">what it proves, and what it declines to say</a>.</p>
 
       <h2>Can I run it with no API cost at all?</h2>
       <p>Yes. Set <code>model: ollama/&lt;model&gt;</code> and every call goes to a local endpoint. No key, no spend, and no code leaves the machine. Review quality then depends on the local model you run.</p>
@@ -668,7 +685,7 @@ PAGES["faq"] = (
       <p>If you can, yes &mdash; ideally from a different provider. Review with Claude and verify with GPT, or the reverse. The verifier's whole job is to doubt the first model, and a model is a poor judge of mistakes it would make itself. Nothing in the code prefers one arrangement; each stage takes its own model string. See <a href="configuration.html">verify with a different provider</a>, and note that it needs both providers' keys.</p>
 
       <h2>How mature is this?</h2>
-      <p>Honestly: alpha. The pipeline, the CLI, the eval harness and three platform adapters are implemented and covered by 370 tests that run offline against fake model clients, plus labeled cases replayed on every build. What that does <i>not</i> prove is behaviour against a live model on your codebase at scale &mdash; no test can. Start it on one repository, read what it posts, and tune <code>min_confidence</code> before you turn it on everywhere.</p>
+      <p>Honestly: alpha. The pipeline, the CLI, the eval harness and three platform adapters are implemented and covered by 437 offline package tests (+ 21 Postgres server tests) and 83 adapter tests, plus 30 labeled eval cases replayed on every build (100% offline catch rate). What that does <i>not</i> prove is behaviour against a live model on your codebase at scale &mdash; no test can. Start it on one repository, read what it posts, and tune <code>min_confidence</code> before you turn it on everywhere.</p>
 
       <h2>What is still missing?</h2>
       <p>Publication to PyPI, so installing stops meaning a git URL; and a self-hosted server mode for Bitbucket Data Center, which is the one platform with no free per-pull-request CI container. The scoped design for the second is in <a href="REPOURL/blob/main/docs/server-mode-design.md">docs/server-mode-design.md</a>. Letting feedback tune the reviewer automatically is also not built, on purpose.</p>

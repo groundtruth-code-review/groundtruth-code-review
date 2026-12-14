@@ -42,7 +42,7 @@
         <a class="btn btn-secondary" href="#quickstart">Copy the workflow</a>
       </div>
       <div class="stat-bar">
-        <div class="stat"><b>370</b><span>tests, offline</span></div>
+        <div class="stat"><b>437</b><span>tests, offline</span></div>
         <div class="stat"><b>3 + image</b><span>platforms covered</span></div>
         <div class="stat"><b>&#36;0.003&ndash;0.01</b><span>typical cost / PR</span></div>
         <div class="stat"><b>MIT</b><span>no seat license</span></div>
@@ -86,7 +86,7 @@
 
         <!-- the model and its tiers -->
         <rect class="pill" x="668" y="14" width="564" height="38" rx="19"></rect>
-        <text class="pill-text" x="950" y="38" text-anchor="middle">Model via LiteLLM &mdash; your key</text>
+        <text class="pill-text" x="950" y="38" text-anchor="middle">Native HTTPS drivers &mdash; your key</text>
         <g>
           <rect class="tag" x="656" y="58" width="156" height="20" rx="10"></rect>
           <text class="tag-text" x="734" y="72" text-anchor="middle">stronger tier</text>
@@ -230,7 +230,7 @@
     <p class="why"><b>Why an AST instead of a vector database:</b> parsing is exact and repeatable. Similarity search returns code that merely looks related, and a wrong snippet produces a confident, wrong finding. This way, context is always real code that provably surrounds the change.</p>
 
     <h3><span class="num">04</span> Propose findings</h3>
-    <p>The context bundle from stage 3 is built once for the whole pull request. The reviewer then makes one call per changed file: each call carries that same bundle as reference, plus one file's diff as the code actually under review. Each finding must quote the exact line it is about. LiteLLM is used as a library, so the model is one line of config &mdash; Claude, OpenAI, Azure, Bedrock or a local Ollama model &mdash; and the key comes from an environment variable.</p>
+    <p>The context bundle from stage 3 is built once for the whole pull request, then scoped per file. The reviewer makes bounded parallel calls per changed file: each call carries that file's scoped context as reference, plus one file's diff as the code actually under review. Each finding must quote the exact line it is about. Native <code>httpx</code> drivers talk directly to the Anthropic Messages API (with prompt caching) and OpenAI-compatible endpoints &mdash; Claude, OpenAI, Azure, NVIDIA NIM, Groq, OpenRouter, Gemini, local Ollama, or any custom proxy via <code>GROUNDTRUTH_BASE_URL</code> &mdash; and the key comes from an environment variable.</p>
     <p class="why"><b>Why the target is one file, not the whole diff:</b> a single pass over a large diff reports the few most obvious issues and stops looking. The reference material is not what causes that, so the bundle stays whole; only the code under review is kept small, which is why the fifteenth file gets the same attention as the first.</p>
     <p class="why"><b>Why the quote:</b> it is the evidence the next stage checks. A model can claim anything, but it cannot copy a line that was never written.</p>
 
@@ -499,7 +499,7 @@ Reviewed with `anthropic/claude-sonnet-5` &middot; estimated $0.0032.&lt;/sub&gt
     <div class="feature-card">
       <div class="f-num">Running checks</div>
       <h4>Their checks run; ours mostly read</h4>
-      <p>CodeRabbit runs linters and security analyzers beside the model, and confirms a suspicion by executing a command and attaching what came back. We run nothing: executing a pull request&rsquo;s own tooling inside your CI means running whatever the pull request put there. We do one check without a model, by parsing. When a Python signature changes, each caller is tested against the new parameters, and a call that can&rsquo;t bind is reported with the proof. Every other claim, such as &ldquo;this call can return None&rdquo;, is judged by a second model reading the code, not confirmed by running it.</p>
+      <p>CodeRabbit runs linters and security analyzers beside the model, and confirms a suspicion by executing a command and attaching what came back. We run nothing from the PR itself: executing a pull request&rsquo;s own tooling inside your CI means running whatever the pull request put there. We prove signature breaks and deleted-symbol call sites by parsing Python, TypeScript/JavaScript and Go syntax trees, and optionally ingest SARIF 2.1.0 reports from external linters via <code>--sarif</code>. Every other claim, such as &ldquo;this call can return None&rdquo;, is judged by a second model reading the code, not confirmed by running it.</p>
     </div>
     <div class="feature-card">
       <div class="f-num">Learning from your team</div>
@@ -521,7 +521,7 @@ Reviewed with `anthropic/claude-sonnet-5` &middot; estimated $0.0032.&lt;/sub&gt
     <div class="feature-card">
       <div class="f-num">01</div>
       <h4>Bring your own key, any provider</h4>
-      <p>LiteLLM is embedded as a library. Claude, OpenAI, Azure, Bedrock, NVIDIA's API catalog, any OpenAI-compatible endpoint, or a fully local Ollama model. The model is one config line; the key and the endpoint come from your environment, never from a file the pull request can edit.</p>
+      <p>Native <code>httpx</code> drivers &mdash; zero gateway dependency. Claude (with prompt caching), OpenAI, Azure, NVIDIA's API catalog, Groq, OpenRouter, Gemini, local Ollama, or any OpenAI-compatible endpoint. The model is one config line; the key and the endpoint come from your environment, never from a file the pull request can edit.</p>
     </div>
     <div class="feature-card">
       <div class="f-num">02</div>
@@ -640,8 +640,8 @@ jobs:
         </tr>
         <tr>
           <td>Spend governance built into the tool</td>
-          <td>An optional self-hosted LiteLLM proxy, set by one environment variable</td>
-          <td>Budgets and caps already exist in that open-source proxy; rebuilding them would add no value</td>
+          <td>An optional OpenAI-compatible proxy/gateway, set via <code>GROUNDTRUTH_BASE_URL</code></td>
+          <td>Budgets and caps already exist in org proxies; rebuilding them in the CLI would add no value beyond <code>max_cost_per_run</code></td>
         </tr>
         <tr>
           <td>Keys in a config file</td>

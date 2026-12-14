@@ -11,20 +11,24 @@ cross-examining it. No vector database, no RAG — context comes from a
 deterministic pipeline (git + Tree-sitter + a caller search), so a wrong
 retrieved snippet can't produce a confident, wrong finding.
 
-Bring your own model and your own API key — Anthropic, OpenAI, Azure, Bedrock,
-or a fully local Ollama model, picked by one config line. Runs anywhere your
+Bring your own model and your own API key — Anthropic, OpenAI, Azure, NVIDIA
+NIM, Groq, OpenRouter, Gemini, a fully local Ollama model, or any
+OpenAI-compatible endpoint, picked by one config line. Runs anywhere your
 code already lives: GitHub, GitLab, Bitbucket Cloud, or self-hosted Bitbucket
 Data Center.
 
 > **Status: early / alpha.** The pipeline, the CLI, the eval harness and the
 > GitHub, GitLab and Bitbucket Cloud adapters are implemented and tested
-> (370 tests, all green). An optional server mode — an ingest API, the
-> database behind it, feedback capture and a stats endpoint — is implemented
-> too (tested against a real Postgres); a webhook receiver for Bitbucket Data
-> Center and anything that acts on the feedback automatically are not; see
+> (437 offline unit tests, 21 Postgres server tests, 83 adapter tests, and 30
+> eval cases at 100% offline catch rate, all green). An optional server mode —
+> an ingest API, the database behind it, feedback capture, a stats endpoint,
+> and read-only tuning recommendations (`GET /recommendations`) — is implemented
+> too; a webhook receiver for Bitbucket Data Center and anything that applies
+> feedback automatically are not; see
 > [docs/server-mode-design.md](docs/server-mode-design.md). Nothing here is
-> published to PyPI yet — the install instructions below use a git URL until
-> it is.
+> published to PyPI yet (trusted publishing is wired in
+> `.github/workflows/release.yml`) — the install instructions below use a git
+> URL until the first tagged release.
 
 ## How a review flows
 
@@ -88,11 +92,14 @@ have not run any of them against Groundtruth.
   further out, or in a file type outside the 18 we search, is out of reach. The
   other three give an agent tools to grep and read as far as it decides to.
 - **Their checks run; ours mostly read.** CodeRabbit executes commands and
-  linters and attaches what came back. We run nothing, since a pull request's
-  own tooling would run inside your CI. We do one check by parsing: when a
-  Python signature changes, each caller is tested against the new parameters
-  and a call that can't bind is reported with proof. Every other claim is
-  judged by a second model reading the code.
+  linters and attaches what came back. We run nothing from the PR itself,
+  since a pull request's own tooling would run inside your CI. Instead, we
+  prove signature breaks by parsing (Python, TypeScript/JavaScript, and Go
+  callers tested against changed parameters, plus deleted symbols still called
+  elsewhere) and optionally ingest SARIF 2.1.0 reports from external linters
+  via `--sarif` (`ruff`, `mypy`, `tsc`, `semgrep`, `golangci-lint`, etc.) into
+  the same grounding and dedupe checks. Every other claim is judged by a
+  second model reading the code.
 - **They remember what your team decided.** Qodo keeps an index of past review
   decisions and conventions and draws on it. We record thumbs and resolved
   threads on GitHub and GitLab and report them per category on the server, but
@@ -111,34 +118,38 @@ so if something here is out of date, [open an issue](https://github.com/groundtr
 
 ```
 src/groundtruth_review/
-├── context_engine/   # diff → hunks → enclosing functions → callers (2 steps) and
-│                      # callees → signature-change detection → a budgeted context payload
-├── quality_gate/      # hallucination check, adversarial cross-examination,
-│                      # fact-based fingerprinting — the verification pipeline
-├── llm/                # a thin, embedded LiteLLM wrapper: model choice + BYOK
-│                       # live here, not in a separately-deployed proxy
-├── reviewer.py          # PROPOSES findings — the least-trusted module;
-│                        # quality_gate does the trusting. Reviews one file
-│                        # at a time (not the whole PR in one call) — a
-│                        # single large-diff pass measurably loses recall
-├── summary.py            # one cheap call that groups verified findings into
-│                         # a summary comment — and throws its own output away
-│                         # if it names anything outside the verified set
-├── eval/                  # replay labeled cases, grade caught / gated /
-│                          # missed / false positive — `groundtruth eval`
-├── git_source.py           # the only place that shells out to git
-├── config.py                # .groundtruth.yml loading (and refusing to load a
-│                            # config that looks like it holds a live key)
-└── cli.py                    # `groundtruth review` and `groundtruth eval` —
-                               # the commands every front door below calls
+├── context_engine/   # diff → exclusions → hunks → enclosing functions →
+│                      # callers (2 steps) and callees → signature-change &
+│                      # pure-deletion detection → per-file scoped context
+├── quality_gate/      # quote grounding (+ off-by-few line snapping & base-
+│                      # source deleted-line checks), per-finding skeptic pass,
+│                      # fact-based fingerprinting, rank & cap
+├── proof.py           # deterministic AST proofs (Python, TS/JS, Go signature
+│                      # breaks + deleted symbols still called elsewhere)
+├── sarif.py           # SARIF 2.1.0 static-analyzer ingestion (--sarif)
+├── llm/               # native httpx drivers (Anthropic Messages w/ prompt
+│                      # caching + OpenAI-compatible Chat Completions), retries,
+│                      # local pricing table, real usage/cost tracking; zero gateway
+├── reviewer.py        # PROPOSES findings (bounded concurrency per file) with
+│                      # explanation + committable suggested_fix — least-trusted
+│                      # module; quality_gate does the trusting
+├── summary.py         # one cheap call that groups verified findings into a
+│                      # summary comment — discards output if ungrounded
+├── eval/              # replay labeled cases, grade caught / gated /
+│                      # missed / false positive — `groundtruth eval`
+├── git_source.py      # the only place that shells out to git
+├── config.py          # .groundtruth.yml + rules loading from --base by default
+│                      # (refusing live keys or endpoints in config files)
+└── cli.py             # `groundtruth review` (--since, --sarif, --fail-on,
+                       # --config-from-head) and `groundtruth eval`
 
 adapters/
-├── common.py          # what every adapter says: summary markdown, inline
-│                       # comment bodies, and the hidden fingerprint marker
-│                       # that carries the review's memory to the next push
-├── github/             # a composite GitHub Action (action.yml + publish.py)
-├── gitlab/              # a GitLab CI job (notes + positioned discussions)
-└── bitbucket_cloud/      # a Pipelines step (comments with inline anchors)
+├── common.py          # shared summary markdown, committable ```suggestion
+│                      # blocks, fingerprint/last-sha markers, 429/5xx retries
+├── github/            # composite GitHub Action (batched PR Review, GHES
+│                      # GITHUB_API_URL, incremental --since, thread auto-resolve)
+├── gitlab/            # GitLab CI job (notes + positioned discussions)
+└── bitbucket_cloud/   # Pipelines step (comments with inline anchors)
 ```
 
 Each adapter holds only its own API. `adapters/common.py` holds the text, so
@@ -180,7 +191,11 @@ jobs:
 ```
 
 That's the whole install — one repo secret, one short workflow file. No
-server, no database, no webhook to register.
+server, no database, no webhook to register. Inline findings (with committable
+```` ```suggestion ```` fixes when available) batch into a single Pull Request
+Review, `GITHUB_API_URL` works out of the box for GitHub Enterprise Server, and
+optional action inputs (`fail-on`, `incremental`, `auto-resolve`) control exit
+status, `--since` diffs, and auto-resolving fixed threads.
 
 ## Using it on GitLab
 
@@ -213,10 +228,11 @@ env:
       secretKeyRef: { name: groundtruth, key: api-key }
 ```
 
-The image carries `git` and `ripgrep`, runs as an unprivileged user, and its
-`Dockerfile` is multi-stage: the runtime stage installs a wheel that only
-exists if lint, both test suites and the eval thresholds passed first, so a
-failing suite cannot produce a shippable image.
+The image carries `git` and `ripgrep`, pre-bakes 15 Tree-sitter grammars for
+air-gapped CI runs, runs as an unprivileged user, and its `Dockerfile` is
+multi-stage: the runtime stage installs a wheel that only exists if lint, both
+test suites and the eval thresholds passed first, so a failing suite cannot
+produce a shippable image.
 
 Inject the provider key from a real secrets manager — the `secretKeyRef`
 above is the minimum, and External Secrets or a Vault agent is better. The
@@ -300,6 +316,8 @@ Every setting has a working default, so the file is optional.
 
 ```yaml
 # .groundtruth.yml — safe to commit: it can never hold a key
+# Read from --base by default so a PR cannot weaken its own rules; pass
+# --config-from-head during local development.
 model: anthropic/claude-sonnet-5   # or openai/gpt-4o, ollama/qwen2.5-coder, ...
 max_cost_per_run: 1.00             # safety ceiling for the whole run
 min_confidence: 0.7                # the quality gate's bar
@@ -311,6 +329,10 @@ proofs: true                       # post breaks the parser can prove, with no m
 caller_depth: 2                    # steps out to follow callers (1-3)
 include_callees: true              # add definitions of what the new lines call
 dimensions: [correctness, security, conventions]
+use_default_excludes: true         # skip lockfiles, minified, generated, and vendored paths
+exclude_paths: []                  # extra glob patterns to skip
+max_concurrency: 4                 # bounded parallel file reviews & skeptic checks (1-16)
+rules_file: .groundtruth-rules.md  # optional repo rules file (loaded from --base by default)
 
 # Optional: different models for the checking stages. Unset means every stage
 # uses `model`. The verifier can be a different provider (Claude proposes and
@@ -325,18 +347,28 @@ dimensions: [correctness, security, conventions]
 Two rules are enforced, not just requested:
 
 - **Keys are environment variables, always** — `ANTHROPIC_API_KEY`,
-  `OPENAI_API_KEY` and so on. The loader refuses a `.groundtruth.yml` that
+  `OPENAI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`,
+  `GROUNDTRUTH_API_KEY` and so on. The loader refuses a `.groundtruth.yml` that
   contains anything key-shaped, with an error naming the field. For a team or
   CI, inject keys from a secrets manager rather than a `.env` file
   (see `.env.example`).
-- **Endpoints are never read from `.groundtruth.yml`.** Where a key is sent
-  is decided by whoever owns the key: `GROUNDTRUTH_BASE_URL` in the
-  environment, or `--base-url` on the command line. That file lives in the
-  repository under review, so a pull request could otherwise edit it to send
-  your key to its own server.
+- **Endpoints and config trust boundaries.** Endpoints are never read from
+  `.groundtruth.yml` — where a key is sent is decided by whoever owns the key
+  (`GROUNDTRUTH_BASE_URL` in the environment, or `--base-url` on the command
+  line). In addition, `.groundtruth.yml` and `rules_file` are loaded from
+  `--base` by default (`--config-from-head` opts into the working tree / head).
 
-Every setting, per-stage endpoints (NVIDIA's catalog, Azure, a LiteLLM proxy),
-verifying with a different provider, and sampling settings are in the
+Use `--since <sha>` for incremental reviews (automatically falling back to
+`--base...--head` after a rebase or force-push), `--sarif <path>` (repeatable)
+to ingest external static-analyzer reports, and `--fail-on <severity>` /
+`--fail-on-incomplete` to exit with code `2` after printing JSON / posting
+comments. On GitHub, `adapters/github` batches inline findings into a single PR
+Review, honors `GITHUB_API_URL` for GitHub Enterprise Server, and supports
+`GROUNDTRUTH_INCREMENTAL` and `GROUNDTRUTH_AUTO_RESOLVE`.
+
+Every setting, per-stage endpoints (NVIDIA's catalog, Azure, or any
+OpenAI-compatible proxy/gateway), verifying with a different provider, and
+sampling settings are in the
 **[configuration guide](https://groundtruth-code-review.github.io/groundtruth-code-review/guide/configuration.html)**.
 
 ## Measuring it
@@ -393,9 +425,10 @@ location check never tested at all. That fails the run too.
 
 ```bash
 pip install -e ".[dev]"
-pytest                     # the package: 148 tests
-pytest adapters            # the adapters, which import no package code: 38
-pytest --cov=groundtruth   # with coverage
+pytest                     # the package: 437 offline tests (21 Postgres server tests skipped without TEST_DB_URL)
+pytest adapters            # the adapters, which import no package code: 83 tests
+groundtruth eval --cases cases --min-catch 0.8 --max-fp 0.2   # 30 cases, 100% catch rate
+pytest --cov=groundtruth_review   # with coverage
 ruff check .
 ```
 

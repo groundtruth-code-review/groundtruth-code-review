@@ -44,7 +44,7 @@
 
     <main class="doc-body prose">
 <h1>Configuration</h1>
-      <p class="doc-lede">All configuration lives in one <code>.groundtruth.yml</code> at the root of the repository being reviewed. Every setting has a working default, so the file is optional.</p>
+      <p class="doc-lede">All configuration lives in one <code>.groundtruth.yml</code> (and optional <code>.groundtruth-rules.md</code>) at the root of the repository being reviewed, read from <code>--base</code> by default so a PR cannot weaken its own rules. Every setting has a working default, so the file is optional.</p>
 
       <h2 id="the-file-is-safe-to-commit">The file is safe to commit<a class="h-anchor" href="#the-file-is-safe-to-commit" aria-label="Link to this section">#</a></h2>
       <p>Not as a convention &mdash; as an enforced rule. <code>config.py</code> refuses to load a config containing anything key-shaped (an <code>sk-</code> prefix, or a long opaque token) and fails loudly, naming the offending field. A file that structurally cannot hold a secret is one nobody has to remember not to commit.</p>
@@ -71,6 +71,12 @@ dimensions: [correctness, security, conventions]
 # model_params: {temperature: 1, top_p: 1, max_tokens: 16384}
 # verify_model_params: {temperature: 0.1, max_tokens: 2048}
 
+# Optional: path filtering, concurrency, and repository rules.
+# use_default_excludes: true       # skip lockfiles, minified, generated, and vendored files
+# exclude_paths: []                # extra glob patterns to skip
+# max_concurrency: 4               # bounded parallel file reviews & skeptic checks (1-16)
+# rules_file: .groundtruth-rules.md  # loaded from --base by default
+
 # Endpoints are NOT set here -- see "Endpoints" below.</code></pre>
       </div>
 
@@ -79,7 +85,7 @@ dimensions: [correctness, security, conventions]
         <table class="compact">
           <thead><tr><th>Setting</th><th>Default</th><th>What it does</th></tr></thead>
           <tbody>
-            <tr><td>model</td><td>anthropic/claude-sonnet-5</td><td>Any LiteLLM model string. The provider prefix decides which environment variable is read for the key.</td></tr>
+            <tr><td>model</td><td>anthropic/claude-sonnet-5</td><td>A <code>provider/model</code> string (e.g. <code>anthropic/...</code>, <code>openai/...</code>, <code>ollama/...</code>, <code>nvidia_nim/...</code>, <code>groq/...</code>, <code>openrouter/...</code>, <code>gemini/...</code>). The provider prefix decides which native driver and environment variable are used.</td></tr>
             <tr><td>verify_model</td><td>same as model</td><td>Model for the skeptic pass. Can be a different provider from <code>model</code> &mdash; and there is a good reason for it to be.</td></tr>
             <tr><td>summary_model</td><td>same as verify_model</td><td>Model for the summary call.</td></tr>
             <tr><td>model_params</td><td>temperature 0.1, max_tokens 4096</td><td>Sampling settings for <code>model</code>: <code>temperature</code>, <code>top_p</code>, <code>max_tokens</code>.</td></tr>
@@ -93,8 +99,12 @@ dimensions: [correctness, security, conventions]
             <tr><td>include_callees</td><td>true</td><td>Whether to add the definitions of functions the changed lines start calling, so the reviewer can see what a new call does. Only calls on added lines, and only a name defined exactly once in the repository.</td></tr>
             <tr><td>max_diff_tokens_per_call</td><td>6000</td><td>A file whose diff is bigger is reviewed in hunk groups rather than one oversized call. No hunk is ever skipped.</td></tr>
             <tr><td>summary</td><td>true</td><td>Whether to make the stage-6 call that groups findings into one sentence at the top of the comment.</td></tr>
-            <tr><td>proofs</td><td>true</td><td>Whether to post findings the parser can prove without asking a model: a changed Python signature that a caller can no longer satisfy. Off, only the model proposes. See <a href="languages.html#findings-the-parser-proves">what it proves</a>.</td></tr>
+            <tr><td>proofs</td><td>true</td><td>Whether to post findings the parser can prove without asking a model: changed Python, TypeScript/JavaScript, or Go signatures that a caller can no longer satisfy, plus deleted symbols still called elsewhere. Off, only the model proposes. See <a href="languages.html#findings-the-parser-proves">what it proves</a>.</td></tr>
             <tr><td>dimensions</td><td>correctness, security, conventions</td><td>What the review pass is told to look for.</td></tr>
+            <tr><td>use_default_excludes</td><td>true</td><td>Whether to skip lockfiles, minified bundles, generated code (<code>*.pb.go</code>, <code>*_pb2.py</code>), snapshots, and vendored/build directories before reviewing.</td></tr>
+            <tr><td>exclude_paths</td><td>[]</td><td>Additional repository-relative glob patterns to exclude from review.</td></tr>
+            <tr><td>max_concurrency</td><td>4</td><td>Maximum concurrent file-review and skeptic cross-examination calls (1&ndash;16).</td></tr>
+            <tr><td>rules_file</td><td>.groundtruth-rules.md</td><td>Optional repository rules markdown appended to the review prompt, read from <code>--base</code> by default.</td></tr>
           </tbody>
         </table>
       </div>
@@ -124,7 +134,7 @@ summary_model: anthropic/claude-haiku-4-5-20251001</code></pre>
       <p>Both tiers default to whatever <code>model</code> is set to, so splitting them is something you opt into rather than something that happens to you on an upgrade.</p>
 
       <h2 id="verify-with-a-different-provider">Verify with a different provider<a class="h-anchor" href="#verify-with-a-different-provider" aria-label="Link to this section">#</a></h2>
-      <p>The tiers do not have to come from the same company. Review with Claude and verify with GPT, or the other way round &mdash; each stage reads its own model string, and LiteLLM picks the provider and the key from its prefix:</p>
+      <p>The tiers do not have to come from the same company. Review with Claude and verify with GPT, or the other way round &mdash; each stage reads its own model string, and Groundtruth's native <code>httpx</code> router picks the provider driver and the key from its prefix:</p>
       <div class="code-box">
         <pre><code># Claude proposes, GPT cross-examines
 model: anthropic/claude-sonnet-5
@@ -162,7 +172,7 @@ verify_model_params: {temperature: 0.1, max_tokens: 2048}</code></pre>
       </ul>
 
       <h2 id="endpoints">Endpoints<a class="h-anchor" href="#endpoints" aria-label="Link to this section">#</a></h2>
-      <p>By default each model is called at its provider's own endpoint. To send a stage somewhere else &mdash; NVIDIA's API catalog, Azure, a model on your own GPUs, or your org's LiteLLM proxy &mdash; set its endpoint in the environment or on the command line:</p>
+      <p>By default each model is called at its provider's own endpoint. To send a stage somewhere else &mdash; NVIDIA's API catalog, Azure, a model on your own GPUs, or an OpenAI-compatible gateway/proxy &mdash; set its endpoint in the environment or on the command line:</p>
       <div class="tablewrap">
         <table class="compact">
           <thead><tr><th>Stage</th><th>Environment variable</th><th>Flag</th></tr></thead>
@@ -182,7 +192,7 @@ export GROUNDTRUTH_BASE_URL=https://integrate.api.nvidia.com/v1
 
 groundtruth review --base main --model nvidia_nim/moonshotai/kimi-k3</code></pre>
       </div>
-      <p>Use the model id shown on the model's page at build.nvidia.com, with <code>nvidia_nim/</code> in front of the <i>whole</i> id. NVIDIA's ids already carry their vendor &mdash; <code>openai/gpt-oss-20b</code>, <code>moonshotai/kimi-k3</code> &mdash; and LiteLLM reads the first segment as the provider, so <code>openai/gpt-oss-20b</code> on its own would be sent as an OpenAI call. The right name is <code>nvidia_nim/openai/gpt-oss-20b</code>, and Groundtruth refuses the other spelling before making any call. Note the key too: NVIDIA's endpoint reads <code>NVIDIA_NIM_API_KEY</code>, not <code>OPENAI_API_KEY</code>, even though it speaks the OpenAI protocol.</p>
+      <p>Use the model id shown on the model's page at build.nvidia.com, with <code>nvidia_nim/</code> in front of the <i>whole</i> id. NVIDIA's ids already carry their vendor &mdash; <code>openai/gpt-oss-20b</code>, <code>moonshotai/kimi-k3</code> &mdash; and Groundtruth reads the first segment as the provider, so <code>openai/gpt-oss-20b</code> on its own would be routed as an OpenAI call. The right name is <code>nvidia_nim/openai/gpt-oss-20b</code>, and Groundtruth refuses the other spelling before making any call. Note the key too: NVIDIA's endpoint reads <code>NVIDIA_NIM_API_KEY</code> (or <code>NVIDIA_API_KEY</code>), not <code>OPENAI_API_KEY</code>, even though it speaks the OpenAI protocol.</p>
 
       <h3>Example: Claude reviews, a model on NVIDIA verifies</h3>
       <div class="code-box">
@@ -201,12 +211,18 @@ groundtruth review --base main   --model anthropic/claude-sonnet-5   --verify-ba
           <thead><tr><th>Flag</th><th>Effect</th></tr></thead>
           <tbody>
             <tr><td>--model</td><td>Overrides <code>model</code> for this run.</td></tr>
+            <tr><td>--config-from-head</td><td>Read <code>.groundtruth.yml</code> and <code>rules_file</code> from the working tree / head instead of <code>--base</code> (helpful for local development).</td></tr>
+            <tr><td>--since</td><td>Incremental review: diff since this SHA when it is an ancestor of <code>--head</code>, falling back to <code>--base...--head</code> after a rebase or force-push.</td></tr>
             <tr><td>--dry-run</td><td>Estimate and stop. No model call, no key needed.</td></tr>
             <tr><td>--no-summary</td><td>Skip the stage-6 summary call even if the config enables it.</td></tr>
             <tr><td>--no-proofs</td><td>Don't generate findings the parser can prove. On <code>eval</code>, this is how you measure the model alone.</td></tr>
+            <tr><td>--sarif</td><td>Ingest a SARIF 2.1.0 report from an external static analyzer (repeatable); findings inside changed hunks bypass the skeptic pass as proven.</td></tr>
+            <tr><td>--fail-on</td><td>Exit with code <code>2</code> (after printing JSON) if any verified finding meets or exceeds this severity (<code>high</code>, <code>medium</code>, <code>low</code>, <code>info</code>).</td></tr>
+            <tr><td>--fail-on-incomplete</td><td>Exit with code <code>2</code> if all review LLM calls failed (<code>review_incomplete</code>).</td></tr>
             <tr><td>--seen-fingerprint</td><td>A fingerprint already posted on this pull request; repeatable. Adapters pass these back automatically.</td></tr>
             <tr><td>--format</td><td><code>json</code> (what adapters read) or <code>text</code> (what humans read).</td></tr>
             <tr><td>--diff</td><td>Read the diff from a file or stdin instead of running git.</td></tr>
+            <tr><td>--base-url</td><td>Override the review endpoint (also <code>GROUNDTRUTH_BASE_URL</code>), plus <code>--verify-base-url</code> and <code>--summary-base-url</code>.</td></tr>
           </tbody>
         </table>
       </div>

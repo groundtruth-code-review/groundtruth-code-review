@@ -124,7 +124,7 @@
 <details id="authentication-fails-against-nvidia-s-endpoint">
   <summary>Authentication fails against NVIDIA's endpoint<a class="h-anchor" href="#authentication-fails-against-nvidia-s-endpoint" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>Two usual causes. The key variable is <code>NVIDIA_NIM_API_KEY</code>, not <code>OPENAI_API_KEY</code>, even though the endpoint speaks the OpenAI protocol. And the base URL must be exactly <code>https://integrate.api.nvidia.com/v1</code> &mdash; LiteLLM recognizes it by exact string. Groundtruth trims a trailing slash for you, but a different path will fall back to generic OpenAI handling and read the wrong key.</p>
+<p>Two usual causes. The key variable is <code>NVIDIA_NIM_API_KEY</code> (or <code>NVIDIA_API_KEY</code>), not <code>OPENAI_API_KEY</code>, even though the endpoint speaks the OpenAI protocol. And the base URL must be exactly <code>https://integrate.api.nvidia.com/v1</code> &mdash; Groundtruth checks that exact URL when validating the <code>nvidia_nim/</code> prefix. Groundtruth trims a trailing slash for you, but a different path will fall back to generic OpenAI-compatible handling (<code>GROUNDTRUTH_API_KEY</code> / <code>OPENAI_API_KEY</code>) and read the wrong key.</p>
   </div>
 </details>
 

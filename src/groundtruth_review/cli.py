@@ -735,7 +735,7 @@ def _add_endpoint_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--base-url", default=None,
         help="Endpoint for the review model, e.g. https://integrate.api.nvidia.com/v1 "
-             "or a self-hosted LiteLLM proxy. Also GROUNDTRUTH_BASE_URL.",
+             "or any OpenAI-compatible endpoint. Also GROUNDTRUTH_BASE_URL.",
     )
     parser.add_argument(
         "--verify-base-url", default=None,

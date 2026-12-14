@@ -48,7 +48,7 @@
 <details id="does-it-block-merges">
   <summary>Does it block merges?<a class="h-anchor" href="#does-it-block-merges" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>No. It posts comments. The CLI exits non-zero only on an actual error &mdash; a bad config, a git failure, a cost ceiling &mdash; not because it found something. If you want findings to block a merge, gate on the JSON output in a step of your own.</p>
+<p>By default, no &mdash; it posts comments and exits 0. If you want findings to fail a check, pass <code>--fail-on &lt;severity&gt;</code> (<code>high</code>, <code>medium</code>, <code>low</code>, <code>info</code>) or <code>--fail-on-incomplete</code> (when all review LLM calls failed); the CLI exits with code <code>2</code> after printing JSON and posting comments. Actual errors (bad config, git failure, cost ceiling) exit <code>1</code>.</p>
   </div>
 </details>
 
@@ -83,7 +83,7 @@
 <details id="does-it-ever-post-a-finding-without-asking-a-second-model">
   <summary>Does it ever post a finding without asking a second model?<a class="h-anchor" href="#does-it-ever-post-a-finding-without-asking-a-second-model" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>Yes, for one kind. When a Python function's signature changes and a caller can no longer satisfy it, the parser proves that from the two syntax trees, and the finding is posted with the evidence attached and no skeptic call. It still has to pass the free checks: the quote must exist, the line must be changed, and it must not repeat an earlier comment. Anything a model proposes still goes through the second model. <code>--no-proofs</code> turns the parser's findings off. See <a href="languages.html#findings-the-parser-proves">what it proves, and what it declines to say</a>.</p>
+<p>Yes, for deterministic proofs and SARIF reports. When a Python, TypeScript/JavaScript, or Go function's signature changes (or a top-level function is deleted) and a caller can no longer satisfy it, the parser proves that from the syntax trees and skips the skeptic call. The same applies to SARIF 2.1.0 findings ingested via <code>--sarif</code> inside changed hunks. Both still pass the free checks (quote grounding, diff-hunk location, and dedupe). Anything a model proposes still goes through the second model. <code>--no-proofs</code> turns the parser's findings off. See <a href="languages.html#findings-the-parser-proves">what it proves, and what it declines to say</a>.</p>
   </div>
 </details>
 
@@ -139,7 +139,7 @@
 <details id="how-mature-is-this">
   <summary>How mature is this?<a class="h-anchor" href="#how-mature-is-this" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>Honestly: alpha. The pipeline, the CLI, the eval harness and three platform adapters are implemented and covered by 370 tests that run offline against fake model clients, plus labeled cases replayed on every build. What that does <i>not</i> prove is behaviour against a live model on your codebase at scale &mdash; no test can. Start it on one repository, read what it posts, and tune <code>min_confidence</code> before you turn it on everywhere.</p>
+<p>Honestly: alpha. The pipeline, the CLI, the eval harness and three platform adapters are implemented and covered by 437 offline package tests (+ 21 Postgres server tests) and 83 adapter tests, plus 30 labeled eval cases replayed on every build (100% offline catch rate). What that does <i>not</i> prove is behaviour against a live model on your codebase at scale &mdash; no test can. Start it on one repository, read what it posts, and tune <code>min_confidence</code> before you turn it on everywhere.</p>
   </div>
 </details>
 

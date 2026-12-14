@@ -66,7 +66,7 @@ class JsonLlm(Protocol):
     """The only capability the skeptic pass needs from an LLM client —
     deliberately narrow so tests can pass a trivial fake instead of a real
     `LlmClient`, and so this module never has to know about providers,
-    keys, or LiteLLM at all.
+    keys, or HTTP transport details at all.
     """
 
     def complete_json(self, system: str, user: str) -> dict: ...

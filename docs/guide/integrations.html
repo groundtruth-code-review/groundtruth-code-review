@@ -82,7 +82,8 @@ jobs:
         <li><code>fetch-depth: 0</code> is required &mdash; the default shallow clone has no base commit to diff against.</li>
         <li><code>pull-requests: write</code> is required for the job's own <code>GITHUB_TOKEN</code> to post.</li>
         <li><code>concurrency</code> cancels the review still running for a pull request when a new push arrives, instead of letting two runs race to write the same summary comment.</li>
-        <li>Findings post as review comments on the line; the summary is an issue comment, edited in place on later pushes.</li>
+        <li>Findings post as a single batched Pull Request Review (<code>POST /pulls/{pr}/reviews</code>) with committable <code>```suggestion</code> blocks when a fix is available; the summary is an issue comment, edited in place on later pushes.</li>
+        <li><code>GITHUB_API_URL</code> is honored automatically for GitHub Enterprise Server, and optional action inputs (<code>fail-on</code>, <code>incremental</code>, <code>auto-resolve</code>, <code>package-version</code>) control CI failure gating, <code>--since</code> incremental diffs, and resolving fixed review threads.</li>
       </ul>
 
       <h2 id="gitlab">GitLab<a class="h-anchor" href="#gitlab" aria-label="Link to this section">#</a></h2>
@@ -115,7 +116,7 @@ env:
     valueFrom:
       secretKeyRef: { name: groundtruth, key: api-key }</code></pre>
       </div>
-      <p>The image carries <code>git</code> and <code>ripgrep</code>, runs as an unprivileged user, and ships for both <code>amd64</code> and <code>arm64</code>. Its Dockerfile is multi-stage: the runtime stage installs a wheel that only exists if lint, both test suites and the eval thresholds passed first, so a failing suite cannot produce a shippable image.</p>
+      <p>The image carries <code>git</code> and <code>ripgrep</code>, pre-bakes 15 Tree-sitter grammars for air-gapped CI runs, runs as an unprivileged user, and ships for both <code>amd64</code> and <code>arm64</code>. Its Dockerfile is multi-stage: the runtime stage installs a wheel that only exists if lint, both test suites and the eval thresholds passed first, so a failing suite cannot produce a shippable image.</p>
 
       <h2 id="what-every-adapter-shares">What every adapter shares<a class="h-anchor" href="#what-every-adapter-shares" aria-label="Link to this section">#</a></h2>
       <ul>

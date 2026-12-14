@@ -17,15 +17,34 @@ docker compose -f deploy/docker-compose.yml up
 ```
 
 starts Postgres and the ingest API on `localhost:8000` — `GET /healthz`,
-`POST /reviews`, `GET /stats`. Point a CI adapter at it with
-`GROUNDTRUTH_INGEST_URL` (and `GROUNDTRUTH_INGEST_TOKEN` if the server has one
-configured — see `.env.example`) and its next run's JSON output lands in
-`reviews` and `findings`. On GitHub and GitLab the same run also reads what
-people did with its earlier comments — thumbs up or down, resolved threads —
-and sends that along, so `GET /stats?repo=owner/name` can say, per category,
-how many posted findings got a thumbs-down or were resolved. It reports
-counts and does not tell you what to change; see "What a dashboard and a
-feedback loop are, concretely" below for what it does and doesn't do.
+`POST /reviews`, `GET /stats`, `GET /recommendations`. Point a CI adapter at it
+with `GROUNDTRUTH_INGEST_URL` and `GROUNDTRUTH_INGEST_TOKEN` (see `.env.example`)
+and its next run's JSON output lands in `reviews` and `findings`. On GitHub and
+GitLab the same run also reads what people did with its earlier comments — thumbs
+up or down, resolved threads — and sends that along, so `GET /stats?repo=owner/name`
+can say, per category, how many posted findings got a thumbs-down or were resolved,
+and `GET /recommendations?repo=owner/name` surfaces read-only tuning suggestions
+once enough samples exist. It reports counts and advisories without mutating
+configuration; see "What a dashboard and a feedback loop are, concretely" below for
+what it does and doesn't do.
+
+## Production hardening
+
+- **Fail-closed authentication.** Protected endpoints (`POST /reviews`,
+  `GET /stats`, `GET /recommendations`) require `GROUNDTRUTH_INGEST_TOKEN`
+  checked with constant-time comparison (`hmac.compare_digest`). When unset,
+  requests fail closed with HTTP `503` unless `GROUNDTRUTH_ALLOW_UNAUTHENTICATED=1`
+  is explicitly set for local development (which logs a startup security warning).
+- **Connection pooling.** `src/groundtruth_review/server/db.py` manages a
+  `psycopg_pool.ConnectionPool` sized via `GROUNDTRUTH_DB_POOL_MIN` (default `1`)
+  and `GROUNDTRUTH_DB_POOL_MAX` (default `10`), falling back gracefully to direct
+  `psycopg.connect` if `psycopg_pool` is absent.
+- **Request body limits.** `RequestHardeningMiddleware` enforces a maximum payload
+  size via `GROUNDTRUTH_MAX_BODY_BYTES` (default `5242880` bytes / 5 MiB) on both
+  `Content-Length` and chunked request streams, returning HTTP `413` when exceeded.
+- **Structured JSON access logging.** Every HTTP request emits a single-line JSON
+  log entry (`timestamp`, `method`, `path`, `status`, `duration_ms`, plus `repo`
+  and `review_id` on ingest) without logging authorization headers or secrets.
 
 ## Two questions, one answer
 
@@ -120,10 +139,12 @@ a dashboard is exactly the kind of ad-hoc querying Postgres is built for.
 Not a new frontend framework decision yet — that's premature before the
 data exists. Concretely, in order of how little each one requires:
 
-1. **Built:** a read-only JSON API over `reviews` and `findings` — `GET
-   /stats` — answering "how many findings this repo, this period, by stage,
-   and how many did the parser prove." This alone answers "check status" for
-   anyone who isn't looking at the PR.
+1. **Built:** read-only JSON APIs over `reviews`, `findings`, and `feedback` —
+   `GET /stats` (counts by repo, period, stage, and parser proofs) and
+   `GET /recommendations` (`min_samples` default `10`, `high_fp_threshold`
+   default `0.4`, reporting `insufficient_data`, `action_recommended`, or
+   `healthy` with suggested `min_confidence` / `dimensions` changes). Neither
+   mutates configuration.
 2. **Built for GitHub and GitLab:** a feedback signal — a thumbs up or down, a
    resolved thread — written to `feedback`, keyed to a fingerprint. It is
    collected by *polling*, not webhooks: the next run of the adapter reads the
@@ -133,12 +154,10 @@ data exists. Concretely, in order of how little each one requires:
    Center work. Bitbucket Cloud has no reactions on comments, so nothing is
    collected there. Resolved is ambiguous (fixed, or dismissed?), so it is
    stored but is not read as a negative.
-3. **Not built:** fine-tuning, in the narrow sense this system can actually support today:
-   not retraining a model, but using `feedback` to suggest a per-repo
-   `min_confidence` or `dimensions` change — "this repo's false-positive
-   rate on `style` findings is high, consider raising the bar" — the same
-   kind of number the eval harness already produces, aggregated over real
-   traffic instead of a labeled suite.
+3. **Intentionally manual:** applying feedback automatically to `.groundtruth.yml`.
+   `GET /recommendations` computes the advisory ("this category's thumbs-down rate
+   exceeds threshold; consider raising `min_confidence` or reviewing `dimensions`"),
+   leaving the config decision to a human.
 
 ## A path that ships value before the hard part
 
@@ -162,13 +181,13 @@ read-only dashboard do not depend on it existing first:
    job, same core pipeline, `reviews`/`findings` written directly instead
    of only POSTed. This is where the queue described above is load-bearing
    rather than optional.
-3. **Feedback — collected and reported, not acted on.** The adapters
-   collect it, the server stores it, `/stats` reports it per category. What's
-   missing is the last step: turning a high thumbs-down rate into a suggested
-   `min_confidence` or `dimensions` change. That is deliberately not
-   automatic. The numbers are small, the signal is noisy (a thumbs-down can
-   mean "wrong" or "not worth fixing here"), and a threshold that tunes itself
-   on thin data would be a way to quietly make the reviewer worse.
+3. **Feedback — collected, reported, and surfaced as read-only advisories.**
+   The adapters collect it, the server stores it, `/stats` reports it per
+   category, and `/recommendations` computes non-binding tuning suggestions once
+   `min_samples` is met. Automatically mutating `.groundtruth.yml` is
+   deliberately not built: the numbers are small, the signal is noisy (a
+   thumbs-down can mean "wrong" or "not worth fixing here"), and a threshold that
+   tunes itself on thin data would be a way to quietly make the reviewer worse.
 
 Phases 2 and 3 are where the actual uncertainty in this document lives, and
 where a review of this RFC should focus before anyone starts phase 2.
