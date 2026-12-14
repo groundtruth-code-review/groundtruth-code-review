@@ -1,0 +1,46 @@
+{
+  "name": "recall_go_error_ignored",
+  "track": "recall",
+  "about": "A Go function discards the error returned by strconv.Atoi with _ and returns the parsed integer directly, silently turning invalid input into 0.",
+  "diff": "diff --git a/billing.go b/billing.go\n--- a/billing.go\n+++ b/billing.go\n@@ -2,10 +2,7 @@\n \n import \"strconv\"\n \n-func ParseAmount(raw string) (int, error) {\n-\tcents, err := strconv.Atoi(raw)\n-\tif err != nil {\n-\t\treturn 0, err\n-\t}\n-\treturn cents, nil\n+func ParseAmount(raw string) int {\n+\tcents, _ := strconv.Atoi(raw)\n+\treturn cents\n }\n",
+  "head_sources": {
+    "billing.go": "package billing\n\nimport \"strconv\"\n\nfunc ParseAmount(raw string) int {\n\tcents, _ := strconv.Atoi(raw)\n\treturn cents\n}\n"
+  },
+  "base_sources": {
+    "billing.go": "package billing\n\nimport \"strconv\"\n\nfunc ParseAmount(raw string) (int, error) {\n\tcents, err := strconv.Atoi(raw)\n\tif err != nil {\n\t\treturn 0, err\n\t}\n\treturn cents, nil\n}\n"
+  },
+  "expected_findings": [
+    {
+      "file": "billing.go",
+      "line": 6,
+      "title_contains": [
+        "error",
+        "discard",
+        "ignored",
+        "atoi",
+        "zero"
+      ]
+    }
+  ],
+  "recorded": {
+    "review": {
+      "findings": [
+        {
+          "file": "billing.go",
+          "line": 6,
+          "category": "correctness",
+          "severity": "high",
+          "confidence": 0.9,
+          "title": "Error from strconv.Atoi is discarded, silently returning 0 on invalid input",
+          "quoted_code": "\tcents, _ := strconv.Atoi(raw)"
+        }
+      ]
+    },
+    "skeptic": {
+      "is_real": true,
+      "is_actionable": true,
+      "confidence": 0.9,
+      "reason": "confirmed by the evidence"
+    }
+  }
+}

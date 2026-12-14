@@ -6,10 +6,12 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   image:
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -45,3 +47,36 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  pypi:
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install ".[dev]" build
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Package tests
+        run: pytest -q
+
+      - name: Adapter tests
+        run: pytest -q adapters
+
+      - name: Eval thresholds
+        run: groundtruth eval --cases cases --min-catch 0.8 --max-fp 0.2
+
+      - name: Build sdist and wheel
+        run: python -m build --outdir dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1

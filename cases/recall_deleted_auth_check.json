@@ -1,0 +1,47 @@
+{
+  "name": "recall_deleted_auth_check",
+  "track": "recall",
+  "about": "A pure-deletion diff removes the admin authorization guard from delete_project. With no added lines in the diff, the context engine must still assemble the enclosing head function from the deleted lines so the reviewer sees the unguarded deletion.",
+  "diff": "diff --git a/handlers.py b/handlers.py\n--- a/handlers.py\n+++ b/handlers.py\n@@ -1,5 +1,3 @@\n def delete_project(request, project_id):\n-    if not request.user.is_admin:\n-        raise PermissionError(\"admin required\")\n     repo.delete_project(project_id)\n     return {\"deleted\": project_id}\n",
+  "head_sources": {
+    "handlers.py": "def delete_project(request, project_id):\n    repo.delete_project(project_id)\n    return {\"deleted\": project_id}\n"
+  },
+  "base_sources": {
+    "handlers.py": "def delete_project(request, project_id):\n    if not request.user.is_admin:\n        raise PermissionError(\"admin required\")\n    repo.delete_project(project_id)\n    return {\"deleted\": project_id}\n"
+  },
+  "expected_findings": [
+    {
+      "file": "handlers.py",
+      "line": 2,
+      "title_contains": [
+        "auth",
+        "admin",
+        "permission",
+        "unauthenticated",
+        "guard",
+        "check"
+      ]
+    }
+  ],
+  "recorded": {
+    "review": {
+      "findings": [
+        {
+          "file": "handlers.py",
+          "line": 2,
+          "category": "security",
+          "severity": "high",
+          "confidence": 0.95,
+          "title": "Admin authorization check was removed, allowing any caller to delete projects",
+          "quoted_code": "    repo.delete_project(project_id)"
+        }
+      ]
+    },
+    "skeptic": {
+      "is_real": true,
+      "is_actionable": true,
+      "confidence": 0.95,
+      "reason": "confirmed by the evidence"
+    }
+  }
+}

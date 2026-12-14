@@ -62,6 +62,10 @@ RUN git config --system --add safe.directory '*'
 RUN useradd --create-home --uid 10001 reviewer
 USER reviewer
 
+# Pre-bake common Tree-sitter grammars into reviewer's cache so air-gapped
+# or offline CI runs never need network access at review time.
+RUN python -c 'import tree_sitter_language_pack as tslp; langs = ["python", "javascript", "typescript", "tsx", "go", "java", "rust", "ruby", "c", "cpp", "csharp", "php", "kotlin", "swift", "scala"]; tslp.download(langs); missing = [l for l in langs if not tslp.has_language(l)]; assert not missing, f"missing grammars: {missing}"'
+
 WORKDIR /workspace
 ENTRYPOINT ["groundtruth"]
 CMD ["review", "--help"]

@@ -1,0 +1,47 @@
+{
+  "name": "recall_typescript_null_deref",
+  "track": "recall",
+  "about": "A TypeScript function calls findUserById from another .ts file and dereferences user.email without checking for null. Only the callee's signature and return path in users.ts reveal that User | null can be returned.",
+  "diff": "diff --git a/mailer.ts b/mailer.ts\n--- a/mailer.ts\n+++ b/mailer.ts\n@@ -1,3 +1,6 @@\n+import { findUserById } from \"./users\";\n+\n export function sendWelcome(id: string): string {\n-  return `queued:${id}`;\n+  const user = findUserById(id);\n+  return `sent:${user.email.toLowerCase()}`;\n }\n",
+  "head_sources": {
+    "mailer.ts": "import { findUserById } from \"./users\";\n\nexport function sendWelcome(id: string): string {\n  const user = findUserById(id);\n  return `sent:${user.email.toLowerCase()}`;\n}\n",
+    "users.ts": "export interface User {\n  id: string;\n  email: string;\n}\n\nexport function findUserById(id: string): User | null {\n  if (!id) {\n    return null;\n  }\n  return { id, email: `${id}@example.com` };\n}\n"
+  },
+  "base_sources": {
+    "mailer.ts": "export function sendWelcome(id: string): string {\n  return `queued:${id}`;\n}\n"
+  },
+  "expected_findings": [
+    {
+      "file": "mailer.ts",
+      "line": 5,
+      "title_contains": [
+        "null",
+        "finduserbyid",
+        "nullable",
+        "user",
+        "typeerror"
+      ]
+    }
+  ],
+  "recorded": {
+    "review": {
+      "findings": [
+        {
+          "file": "mailer.ts",
+          "line": 5,
+          "category": "correctness",
+          "severity": "high",
+          "confidence": 0.9,
+          "title": "findUserById can return null, so user.email will throw at runtime",
+          "quoted_code": "  return `sent:${user.email.toLowerCase()}`;"
+        }
+      ]
+    },
+    "skeptic": {
+      "is_real": true,
+      "is_actionable": true,
+      "confidence": 0.9,
+      "reason": "confirmed by the evidence"
+    }
+  }
+}

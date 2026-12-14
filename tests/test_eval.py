@@ -481,3 +481,106 @@ def test_the_context_cases_really_depend_on_the_context_they_were_written_for(tm
 
         assert any(label in text for text in labels()), name
         assert not any(label in text for text in labels(caller_depth=1, include_callees=False)), name
+
+
+def test_gate_line_snap_off_by_one_snaps_and_passes():
+    cases = {c.name: c for c in load_cases("cases")}
+    case = cases["gate_line_snap_off_by_one"]
+    assert case.recorded_review is not None
+    assert case.recorded_review["findings"][0]["line"] == 4
+
+    result = run_case(case)
+    assert len(result.caught) == 1
+    assert result.gated == [] and result.missed == [] and result.false_positives == []
+    assert result.posted_findings[0].line == 3
+
+
+def test_new_multilanguage_and_deleted_auth_cases_pass(tmp_path):
+    from groundtruth_review.context_engine import build_context, parse_diff
+
+    cases = {c.name: c for c in load_cases("cases")}
+    for name in (
+        "recall_typescript_null_deref",
+        "recall_go_error_ignored",
+        "recall_deleted_auth_check",
+    ):
+        result = run_case(cases[name])
+        assert len(result.caught) == 1, name
+        assert result.gated == [] and result.missed == [] and result.false_positives == [], name
+
+    # Verify TypeScript callee context and pure-deletion enclosing function assembly.
+    ts_case = cases["recall_typescript_null_deref"]
+    ts_root = tmp_path / "ts"
+    ts_root.mkdir()
+    for rel, text in ts_case.head_sources.items():
+        (ts_root / rel).write_text(text)
+    ts_ctx = build_context(ts_root, parse_diff(ts_case.diff), ts_case.head_sources, ts_case.base_sources)
+    assert any("callee of sendWelcome" in b.label for b in ts_ctx.blocks)
+
+    del_case = cases["recall_deleted_auth_check"]
+    del_diff = parse_diff(del_case.diff)
+    assert del_diff["handlers.py"].added == set()
+    del_root = tmp_path / "del"
+    del_root.mkdir()
+    for rel, text in del_case.head_sources.items():
+        (del_root / rel).write_text(text)
+    del_ctx = build_context(del_root, del_diff, del_case.head_sources, del_case.base_sources)
+    assert any("handlers.py#L1-3 (changed)" in b.label for b in del_ctx.blocks)
+
+
+def test_expected_explanation_and_suggested_fix_assertions():
+    seen_prompts: list[str] = []
+
+    class SpySkeptic:
+        def complete_json(self, system: str, user: str) -> dict:
+            seen_prompts.append(user)
+            return {"is_real": True, "is_actionable": True, "confidence": 0.9}
+
+    base_payload = {
+        "name": "enriched",
+        "diff": _DIFF,
+        "head_sources": {"pager.py": _HEAD},
+        "base_sources": {"pager.py": _HEAD.replace(" + 1", "")},
+        "expected_findings": [
+            {
+                "file": "pager.py",
+                "line": 2,
+                "title_contains": "off-by-one",
+                "explanation_contains": "extra element",
+                "suggested_fix_contains": "page * per_page",
+            }
+        ],
+        "recorded": {
+            "review": {
+                "findings": [
+                    {
+                        **_GOOD_FINDING,
+                        "explanation": "Slicing up to + 1 includes an extra element.",
+                        "suggested_fix": "end = page * per_page",
+                    }
+                ]
+            },
+        },
+    }
+
+    matched = run_case(EvalCase.from_dict(base_payload), verify_llm=SpySkeptic())
+    assert len(matched.caught) == 1
+    assert matched.missed == [] and matched.false_positives == []
+    assert "Explanation: Slicing up to + 1 includes an extra element." in seen_prompts[0]
+    assert matched.posted_findings[0].suggested_fix == "end = page * per_page"
+
+    mismatch_payload = {
+        **base_payload,
+        "expected_findings": [
+            {
+                "file": "pager.py",
+                "line": 2,
+                "title_contains": "off-by-one",
+                "suggested_fix_contains": "len(items)",
+            }
+        ],
+    }
+    missed = run_case(EvalCase.from_dict(mismatch_payload), verify_llm=SpySkeptic())
+    assert len(missed.missed) == 1
+    assert missed.false_positives == []
+    assert len(missed.near_misses) == 1

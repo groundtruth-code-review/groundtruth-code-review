@@ -1,0 +1,44 @@
+{
+  "name": "gate_line_snap_off_by_one",
+  "track": "pipeline",
+  "about": "The reviewer reports a line number off by one inside the changed hunk while quoting the neighboring changed line verbatim. With file grounding enabled, the gate snaps the line to the quote's real line instead of dropping or misplacing the finding.",
+  "diff": "diff --git a/totals.py b/totals.py\n--- a/totals.py\n+++ b/totals.py\n@@ -1,5 +1,5 @@\n def order_total(items, discount):\n     subtotal = sum(item.price for item in items)\n-    total = subtotal - discount\n+    total = subtotal + discount\n     if total < 0:\n         return 0\n",
+  "head_sources": {
+    "totals.py": "def order_total(items, discount):\n    subtotal = sum(item.price for item in items)\n    total = subtotal + discount\n    if total < 0:\n        return 0\n    return total\n"
+  },
+  "base_sources": {
+    "totals.py": "def order_total(items, discount):\n    subtotal = sum(item.price for item in items)\n    total = subtotal - discount\n    if total < 0:\n        return 0\n    return total\n"
+  },
+  "expected_findings": [
+    {
+      "file": "totals.py",
+      "line": 3,
+      "title_contains": [
+        "discount",
+        "added",
+        "subtract"
+      ]
+    }
+  ],
+  "recorded": {
+    "review": {
+      "findings": [
+        {
+          "file": "totals.py",
+          "line": 4,
+          "category": "correctness",
+          "severity": "high",
+          "confidence": 0.9,
+          "title": "Discount is added to subtotal instead of subtracted",
+          "quoted_code": "    total = subtotal + discount"
+        }
+      ]
+    },
+    "skeptic": {
+      "is_real": true,
+      "is_actionable": true,
+      "confidence": 0.9,
+      "reason": "confirmed by the evidence"
+    }
+  }
+}

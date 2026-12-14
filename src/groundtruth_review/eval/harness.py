@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import json
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from ..context_engine import build_context, parse_diff
@@ -69,14 +69,17 @@ class ExpectedFinding:
     # quote check rejected the finding first -- right outcome, wrong reason,
     # and the location check never tested at all.
     stage: str = ""
+    explanation_contains: tuple[str, ...] = ()
+    suggested_fix_contains: tuple[str, ...] = ()
 
     def __post_init__(self):
         # A bare string would otherwise be iterated one character at a time,
         # and "any character appears in the title" matches almost anything.
-        value = self.title_contains
-        if isinstance(value, str):
-            value = (value,) if value else ()
-        object.__setattr__(self, "title_contains", tuple(k.lower() for k in value if k))
+        for attr in ("title_contains", "explanation_contains", "suggested_fix_contains"):
+            value = getattr(self, attr)
+            if isinstance(value, str):
+                value = (value,) if value else ()
+            object.__setattr__(self, attr, tuple(k.lower() for k in value if k))
 
     def located_at(self, finding: Finding) -> bool:
         """Right file, line within tolerance -- whatever the wording."""
@@ -85,10 +88,15 @@ class ExpectedFinding:
     def matches(self, finding: Finding) -> bool:
         if not self.located_at(finding):
             return False
-        if not self.title_contains:
-            return True
-        title = finding.title.lower()
-        return any(keyword in title for keyword in self.title_contains)
+        checks = (
+            (self.title_contains, finding.title),
+            (self.explanation_contains, finding.explanation),
+            (self.suggested_fix_contains, finding.suggested_fix or ""),
+        )
+        for keywords, text in checks:
+            if keywords and not any(keyword in text.lower() for keyword in keywords):
+                return False
+        return True
 
 
 def _expected(items: list) -> tuple[ExpectedFinding, ...]:
@@ -98,6 +106,8 @@ def _expected(items: list) -> tuple[ExpectedFinding, ...]:
             line=int(item["line"]),
             title_contains=item.get("title_contains", ()),
             stage=item.get("stage", ""),
+            explanation_contains=item.get("explanation_contains", item.get("explanation", ())),
+            suggested_fix_contains=item.get("suggested_fix_contains", item.get("suggested_fix", ())),
         )
         for item in items
     )
@@ -175,6 +185,7 @@ class CaseResult:
     # a "missed" bug is ambiguous: never proposed, or proposed and rejected
     # under a different title? Those have opposite fixes.
     other_drops: list[tuple[Finding, str, str, str]] = field(default_factory=list)
+    posted_findings: list[Finding] = field(default_factory=list)
 
     @property
     def expected_total(self) -> int:
@@ -333,6 +344,56 @@ def verifier_said(verdict: GateVerdict, min_confidence: float) -> str:
     )
 
 
+def _recorded_finding_items(response: dict | list | None) -> list[dict]:
+    if isinstance(response, dict):
+        items = response.get("findings", [])
+        return items if isinstance(items, list) else []
+    if isinstance(response, list):
+        collected: list[dict] = []
+        for entry in response:
+            if isinstance(entry, dict):
+                resp = entry.get("response")
+                if isinstance(resp, dict) and isinstance(resp.get("findings"), list):
+                    collected.extend(resp["findings"])
+        return collected
+    return []
+
+
+def _hydrate_recorded_fields(candidates: list[Finding], response: dict | list | None) -> list[Finding]:
+    """Preserve optional `explanation` and `suggested_fix` from recorded responses
+    when the reviewer parser does not populate them directly.
+    """
+    items = _recorded_finding_items(response)
+    if not items:
+        return candidates
+    by_key: dict[tuple[str, int, str, str], dict] = {}
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        try:
+            key = (str(item["file"]), int(item["line"]), str(item["title"]), str(item["quoted_code"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+        by_key[key] = item
+    if not by_key:
+        return candidates
+
+    hydrated: list[Finding] = []
+    for f in candidates:
+        raw = by_key.get((f.file, f.line, f.title, f.quoted_code))
+        if raw is not None:
+            expl = f.explanation or (str(raw["explanation"]) if raw.get("explanation") else "")
+            fix = (
+                f.suggested_fix
+                if f.suggested_fix is not None
+                else (str(raw["suggested_fix"]) if raw.get("suggested_fix") is not None else None)
+            )
+            if expl != f.explanation or fix != f.suggested_fix:
+                f = replace(f, explanation=expl, suggested_fix=fix)
+        hydrated.append(f)
+    return hydrated
+
+
 def run_case(
     case: EvalCase, review_llm=None, verify_llm=None, min_confidence: float = 0.7, proofs: bool = True
 ) -> CaseResult:
@@ -365,6 +426,8 @@ def run_case(
 
         tally = CallTally()
         candidates = propose_findings_for_diffmap(diffmap, ctx.blocks, review_llm, tally=tally)
+        if isinstance(review_llm, RecordedLlm):
+            candidates = _hydrate_recorded_fields(candidates, review_llm._response)
         if proofs:
             candidates = (
                 prove_signature_breaks(
@@ -387,9 +450,12 @@ def run_case(
             verify_llm,
             min_confidence=min_confidence,
             line_is_changed=lambda f: line_in_changed_hunk(f.line, spans.get(f.file, ())),
+            file_sources=case.head_sources,
+            hunk_spans_by_file=spans,
         )
 
     posted = [verdict.finding for verdict in report.posted]
+    result.posted_findings = list(posted)
     dropped = list(report.dropped)
     matched_posted: set[int] = set()
     matched_dropped: set[int] = set()
