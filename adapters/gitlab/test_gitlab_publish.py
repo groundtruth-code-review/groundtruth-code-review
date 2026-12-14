@@ -171,3 +171,92 @@ def test_a_failure_reading_feedback_costs_the_report_not_the_review():
             raise publish.urllib.error.HTTPError(req.full_url, 403, "forbidden", {}, None)
 
     assert publish.collect_feedback(_client(Failing()), "7") == []
+
+
+# ------------------------------------------------ productionized GitLab features
+
+
+def test_gitlab_client_retries_on_503_with_injectable_sleep():
+    import io
+    import urllib.error
+
+    sleeps = []
+    calls = 0
+
+    class FakeResp:
+        def read(self):
+            return b"[]"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def opener(req):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise urllib.error.HTTPError(
+                req.full_url, 503, "Unavailable", hdrs={"Retry-After": "1"}, fp=io.BytesIO(b"")
+            )
+        return FakeResp()
+
+    client = GitLabClient(token="glpat-x", project_id="group/app", opener=opener, sleep=sleeps.append)
+    assert client.list_notes("7") == []
+    assert calls == 2
+    assert sleeps == [1.0]
+
+
+def test_gitlab_main_incremental_last_sha_and_policy_exit_code(monkeypatch):
+    monkeypatch.setenv("GROUNDTRUTH_GITLAB_TOKEN", "glpat-x")
+    monkeypatch.setenv("CI_PROJECT_ID", "42")
+    monkeypatch.setenv("CI_MERGE_REQUEST_IID", "7")
+    monkeypatch.setenv("CI_MERGE_REQUEST_DIFF_BASE_SHA", "base000")
+    monkeypatch.setenv("CI_COMMIT_SHA", "head999")
+    monkeypatch.setenv("GROUNDTRUTH_INCREMENTAL", "true")
+    monkeypatch.setenv("GROUNDTRUTH_FAIL_ON", "high")
+    monkeypatch.delenv("GROUNDTRUTH_INGEST_URL", raising=False)
+
+    prev_body = (
+        "<!-- groundtruth-review:summary -->\n## Groundtruth review\n\n"
+        "<!-- groundtruth-review:fingerprints oldfp -->\n"
+        "<!-- groundtruth-review:last-sha prev111 -->"
+    )
+    api_calls = []
+
+    class RecordingClient:
+        def __init__(self, token, project_id, api_url):
+            pass
+
+        def list_notes(self, mr_iid):
+            return [{"id": 42, "body": prev_body}]
+
+        def update_note(self, mr_iid, note_id, body):
+            api_calls.append(("update_note", mr_iid, note_id, body))
+            return {"id": note_id}
+
+        def create_discussion(self, mr_iid, payload):
+            api_calls.append(("create_discussion", mr_iid, payload["position[new_line]"]))
+            return {"id": "d1"}
+
+    review_calls = []
+
+    def fake_review(workspace, base_sha, head_sha, model, seen_fingerprints, *, since_sha=None, fail_on=None):
+        review_calls.append((base_sha, head_sha, seen_fingerprints, since_sha, fail_on))
+        return {
+            "findings": [FINDING],
+            "fingerprints": ["abc123"],
+            "dropped_count": 0,
+            "_policy_failed": True,
+        }
+
+    monkeypatch.setattr(publish, "GitLabClient", RecordingClient)
+    monkeypatch.setattr(publish, "run_groundtruth_review", fake_review)
+
+    rc = publish.main()
+    assert rc == 2
+    assert review_calls == [("base000", "head999", ["oldfp"], "prev111", "high")]
+    assert api_calls[0][0] == "update_note"
+    assert publish.parse_last_sha_marker(api_calls[0][3]) == "head999"
+    assert api_calls[1] == ("create_discussion", "7", "2")

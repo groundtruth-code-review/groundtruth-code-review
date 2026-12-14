@@ -119,3 +119,95 @@ def test_an_http_error_names_the_call():
         assert "401" in str(exc)
     else:
         raise AssertionError("an API failure must not pass silently")
+
+
+# ------------------------------------------------ productionized Bitbucket features
+
+
+def test_bitbucket_client_retries_on_502_with_injectable_sleep():
+    import io
+    import urllib.error
+
+    sleeps = []
+    calls = 0
+
+    class FakeResp:
+        def read(self):
+            return json.dumps({"values": []}).encode()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def opener(req):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise urllib.error.HTTPError(
+                req.full_url, 502, "Bad Gateway", hdrs={}, fp=io.BytesIO(b"")
+            )
+        return FakeResp()
+
+    client = BitbucketClient(
+        user="bot", app_password="secret", workspace_repo="team/app", opener=opener, sleep=sleeps.append
+    )
+    assert client.list_comments("5") == []
+    assert calls == 2
+    assert len(sleeps) == 1
+
+
+def test_bitbucket_main_incremental_last_sha_and_policy_exit_code(monkeypatch):
+    monkeypatch.setenv("GROUNDTRUTH_BITBUCKET_USER", "bot")
+    monkeypatch.setenv("GROUNDTRUTH_BITBUCKET_APP_PASSWORD", "secret")
+    monkeypatch.setenv("BITBUCKET_REPO_FULL_NAME", "team/app")
+    monkeypatch.setenv("BITBUCKET_PR_ID", "5")
+    monkeypatch.setenv("BITBUCKET_PR_DESTINATION_BRANCH", "main")
+    monkeypatch.setenv("BITBUCKET_COMMIT", "head999")
+    monkeypatch.setenv("GROUNDTRUTH_INCREMENTAL", "true")
+    monkeypatch.setenv("GROUNDTRUTH_FAIL_ON", "medium")
+    monkeypatch.delenv("GROUNDTRUTH_INGEST_URL", raising=False)
+
+    prev_body = (
+        "<!-- groundtruth-review:summary -->\n## Groundtruth review\n\n"
+        "<!-- groundtruth-review:fingerprints oldfp -->\n"
+        "<!-- groundtruth-review:last-sha prev111 -->"
+    )
+    api_calls = []
+
+    class RecordingClient:
+        def __init__(self, user, app_password, workspace_repo):
+            pass
+
+        def list_comments(self, pr_id):
+            return [{"id": 99, "content": {"raw": prev_body}}]
+
+        def update_comment(self, pr_id, comment_id, body):
+            api_calls.append(("update_comment", pr_id, comment_id, body))
+            return {"id": comment_id}
+
+        def create_comment(self, pr_id, payload):
+            api_calls.append(("create_comment", pr_id, payload["inline"]["to"]))
+            return {"id": 100}
+
+    review_calls = []
+
+    def fake_review(workspace, base_sha, head_sha, model, seen_fingerprints, *, since_sha=None, fail_on=None):
+        review_calls.append((base_sha, head_sha, seen_fingerprints, since_sha, fail_on))
+        return {
+            "findings": [FINDING],
+            "fingerprints": ["abc123"],
+            "dropped_count": 0,
+            "_policy_failed": True,
+        }
+
+    monkeypatch.setattr(publish, "BitbucketClient", RecordingClient)
+    monkeypatch.setattr(publish, "run_groundtruth_review", fake_review)
+
+    rc = publish.main()
+    assert rc == 2
+    assert review_calls == [("origin/main", "head999", ["oldfp"], "prev111", "medium")]
+    assert api_calls[0][0] == "update_comment"
+    assert publish.parse_last_sha_marker(api_calls[0][3]) == "head999"
+    assert api_calls[1] == ("create_comment", "5", 2)

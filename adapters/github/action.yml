@@ -25,6 +25,30 @@ inputs:
     description: "Token used to post comments. Defaults to the job's own GITHUB_TOKEN."
     required: false
     default: ${{ github.token }}
+  fail-on:
+    description: >-
+      Optional severity threshold that fails the workflow after posting
+      comments (e.g. "high" or "medium").
+    required: false
+    default: ""
+  incremental:
+    description: >-
+      When "true", pass the previous summary's last-reviewed SHA as --since
+      to review only newly pushed commits.
+    required: false
+    default: "false"
+  auto-resolve:
+    description: >-
+      When "true", automatically resolve earlier Groundtruth review threads
+      whose findings no longer appear on re-reviewed files.
+    required: false
+    default: "true"
+  package-version:
+    description: >-
+      Optional PyPI version of groundtruth-review to install (e.g. "0.2.0").
+      When empty, installs from this action's own repository and ref.
+    required: false
+    default: ""
 
 runs:
   using: "composite"
@@ -33,22 +57,32 @@ runs:
       uses: actions/setup-python@v7
       with:
         python-version: "3.11"
+        cache: "pip"
+        cache-dependency-path: "${{ github.action_path }}/../../pyproject.toml"
 
     - name: Install groundtruth-review
       shell: bash
-      # Installs the exact commit/ref of THIS action's own repo — never the
-      # calling workflow's repo (github.action_repository/action_ref are the
-      # action's own identity, not the caller's). TODO: switch to
-      # `pip install groundtruth-review` once it's published to PyPI.
+      env:
+        PACKAGE_VERSION: ${{ inputs.package-version }}
+      # Installs either the requested PyPI version or the exact commit/ref of
+      # THIS action's own repo — never the calling workflow's repo.
       run: |
-        pip install "git+https://github.com/${{ github.action_repository }}.git@${{ github.action_ref }}"
+        if [ -n "$PACKAGE_VERSION" ]; then
+          pip install "groundtruth-review==${PACKAGE_VERSION}"
+        else
+          pip install "git+https://github.com/${{ github.action_repository }}.git@${{ github.action_ref }}"
+        fi
 
     - name: Review and publish
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
+        GITHUB_API_URL: ${{ github.api_url }}
         GITHUB_EVENT_PATH: ${{ github.event_path }}
         GITHUB_REPOSITORY: ${{ github.repository }}
         GITHUB_WORKSPACE: ${{ github.workspace }}
         GROUNDTRUTH_MODEL: ${{ inputs.model }}
+        GROUNDTRUTH_FAIL_ON: ${{ inputs.fail-on }}
+        GROUNDTRUTH_INCREMENTAL: ${{ inputs.incremental }}
+        GROUNDTRUTH_AUTO_RESOLVE: ${{ inputs.auto-resolve }}
       run: python3 "${{ github.action_path }}/publish.py"
