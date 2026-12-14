@@ -52,7 +52,7 @@ DISPLAY = '-apple-system, "Segoe UI", Helvetica, Arial, sans-serif'
 FONT_SIZES = {
     "s-num": 12,
     "s-name": 17,
-    "s-tech": 11.5,
+    "s-tech": 10.5,
     "hand": 12.5,
     # smaller than its neighbours on purpose: "← is it real?" and "verified"
     # share a row with a 164-unit gap, and at 12.5 they read as one phrase
@@ -66,7 +66,13 @@ FONT_SIZES = {
 # Bigger text needs more line spacing: (class, old y) -> new y.
 LINE_FIXES = {("hand", 246): 251, ("call-label", 112): 115}
 
-ENTITIES = {"&larr;": "&#8592;", "&rarr;": "&#8594;", "&mdash;": "&#8212;", "&middot;": "&#183;"}
+ENTITIES = {
+    "&larr;": "&#8592;",
+    "&rarr;": "&#8594;",
+    "&mdash;": "&#8212;",
+    "&middot;": "&#183;",
+    "&times;": "&#215;",
+}
 
 
 def extract_svg(index_html: str) -> str:

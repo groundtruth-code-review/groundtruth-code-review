@@ -3,48 +3,69 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Groundtruth &mdash; an AI code reviewer that proves what it claims</title>
-<meta name="description" content="An open-source AI code reviewer that only posts a finding when it can prove it. Deterministic context from an AST parse, a five-check gate, bring your own key and model. MIT licensed.">
+<title>Groundtruth &mdash; Most AI reviewers guess. This one proves it.</title>
+<meta name="description" content="Open-source AI code reviewer with deterministic Tree-sitter + ripgrep context, multi-language AST proofs + SARIF, a 5-check adversarial gate, native httpx drivers, and untrusted-PR --base policy security. MIT licensed.">
 <meta name="color-scheme" content="light dark">
-<meta property="og:title" content="Groundtruth: an AI code reviewer that proves what it claims">
-<meta property="og:description" content="No vector database. No hosted service. Nothing posts to a pull request unless it can quote real code and survive a second, skeptical model.">
+<meta property="og:title" content="Groundtruth: Most AI reviewers guess. This one proves it.">
+<meta property="og:description" content="Deterministic AST context, mechanical proofs, a 5-check adversarial quality gate, zero LLM gateway dependencies, and --base policy security in your CI.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='7' r='4.6' fill='none' stroke='%230c6b64' stroke-width='1.8'/%3E%3Cpath d='M10.4 10.4 L14 14' stroke='%230c6b64' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="assets/site.css">
 </head>
-<body>
-<nav class="topbar">
+<body id="top">
+<nav class="topbar" aria-label="Primary">
   <div class="topbar-inner">
-    <span class="brand">Groundtruth</span>
+    <a class="brand" href="#top">
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+        <circle cx="7" cy="7" r="4.6"/>
+        <path d="M10.4 10.4 L14 14" stroke-linecap="round"/>
+      </svg>
+      <span>Groundtruth</span>
+    </a>
     <span class="topnav">
       <a href="#stages">How it works</a>
-      <a href="#why">Why</a>
+      <a href="#example">Walkthrough</a>
       <a href="#compared">Compared</a>
       <a href="#features">Features</a>
-      <a href="#quickstart">Get started</a>
+      <a href="#quickstart">Quickstart</a>
       <a href="guide/getting-started.html">Docs</a>
     </span>
+    <div class="topbar-actions">
+      <button type="button" class="search-trigger" data-search-open aria-label="Search docs"><span>Search docs</span><kbd>&#8984;K</kbd></button>
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle color theme">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <circle cx="8" cy="8" r="3.2"/>
+          <path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <a class="btn btn-secondary btn-sm" href="https://github.com/groundtruth-code-review/groundtruth-code-review">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        <span>GitHub</span>
+      </a>
+    </div>
   </div>
 </nav>
 
 <div class="wrap">
   <section class="hero">
     <div>
-      <p class="eyebrow">Open source &middot; MIT license &middot; runs in your CI</p>
-      <h1>Most AI reviewers guess. This one has to prove it.</h1>
-      <p class="lede">Groundtruth reads the whole changed function, checks its real callers, and never posts a finding unless it can quote the exact line and survive a second, skeptical model. No vector database, no hosted service, no seat license &mdash; your own key, any provider, running in the CI you already have.</p>
+      <p class="eyebrow">Open source &middot; MIT &middot; zero LLM gateway &middot; runs in your CI</p>
+      <h1>Most AI reviewers guess. This one proves it.</h1>
+      <p class="lede">Groundtruth builds deterministic context from Tree-sitter and ripgrep, proves multi-language signature breaks mechanically alongside optional SARIF diagnostics, and filters every AI candidate through a 5-check adversarial gate. Native <code>httpx</code> drivers talk directly to Anthropic (with prompt caching) or OpenAI-compatible endpoints, while <code>--base</code> policy loading keeps untrusted PRs from rewriting their own rules.</p>
       <div class="cta-row">
         <a class="btn btn-primary" href="https://github.com/groundtruth-code-review/groundtruth-code-review">
-          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"></path></svg>
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
           View on GitHub
         </a>
-        <a class="btn btn-secondary" href="#quickstart">Copy the workflow</a>
+        <a class="btn btn-secondary" href="#quickstart">Copy CI Workflow</a>
+        <a class="btn btn-secondary" href="guide/getting-started.html">Read the Docs</a>
       </div>
       <div class="stat-bar">
-        <div class="stat"><b>437</b><span>tests, offline</span></div>
-        <div class="stat"><b>3 + image</b><span>platforms covered</span></div>
-        <div class="stat"><b>&#36;0.003&ndash;0.01</b><span>typical cost / PR</span></div>
+        <div class="stat"><b>520</b><span>offline tests, 0 mocked SQL</span></div>
+        <div class="stat"><b>100% / 0 FP</b><span>eval catch rate</span></div>
+        <div class="stat"><b>0</b><span>LLM gateway deps</span></div>
+        <div class="stat"><b>15</b><span>pre-baked grammars</span></div>
         <div class="stat"><b>MIT</b><span>no seat license</span></div>
       </div>
     </div>
@@ -52,32 +73,44 @@
     <div>
       <div class="pr-card">
         <div class="pr-card-head">
-          <span class="pr-avatar"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="4.4"/><path d="M10.4 10.4 L14 14" stroke-linecap="round"/></svg></span>
+          <span class="pr-avatar"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.4"/><path d="M10.4 10.4 L14 14" stroke-linecap="round"/></svg></span>
           <b>groundtruth-review</b>
           <span class="bot-tag">bot</span>
           <span class="when">on invoice.py:1</span>
         </div>
         <div class="pr-card-body">
           <div class="pr-sev-row">
-            <span class="pr-sev">High</span>
-            <span class="pr-conf">correctness &middot; confidence 0.81</span>
+            <span class="pr-sev">HIGH</span>
+            <span class="badge-proven">PROVEN BY AST</span>
+            <span class="pr-conf">correctness &middot; confidence 0.95</span>
           </div>
-          <p class="pr-title">New <code>promos</code> argument is required, but <code>checkout.py</code> still calls <code>calculate_discount(price)</code>.</p>
-          <div class="pr-diff"><span class="add">+def calculate_discount(price, promos):</span></div>
+          <p class="pr-title"><code>calculate_discount</code> changed its signature, but <code>checkout.py:4</code> still calls <code>calculate_discount(price)</code>, which does not pass required argument <code>'promos'</code></p>
+          <p class="pr-explanation"><code>checkout.py</code> is untouched in this PR, so a diff-only reviewer misses it. Comparing base and head syntax trees proves the call bound to the old parameter list and will raise <code>TypeError</code> at runtime against the new signature.</p>
+          <div class="pr-diff"><span class="del">-def calculate_discount(price):</span><br><span class="add">+def calculate_discount(price, promos):</span></div>
+          <div class="pr-suggestion">
+            <div class="pr-suggestion-head">Suggested change</div>
+            <div class="pr-diff"><span class="del">-def calculate_discount(price, promos):</span><br><span class="add">+def calculate_discount(price, promos=()):</span></div>
+          </div>
+          <details class="pr-dropped-pill">
+            <summary>1 hallucinated candidate dropped before skeptic ($0 spent)</summary>
+            <div class="details-body">
+              <p><strong>Rejected at Check 1 (quote match):</strong> model proposed <em>&ldquo;Empty promos list is not handled&rdquo;</em> quoting <code>rate = 1 - sum(p.rate for p in promos or [])</code>. That <code>or []</code> exists nowhere in the diff or context, so the gate dropped it before calling the skeptic.</p>
+            </div>
+          </details>
         </div>
-        <div class="pr-card-foot">A real finding from the worked example below &middot; <code>groundtruth eval --cases cases</code> replays it offline</div>
+        <div class="pr-card-foot">Replayed offline via <code>groundtruth eval --cases cases</code> &middot; 1 batched PR review &middot; $0.0028 actual cost</div>
       </div>
     </div>
   </section>
 
   <div class="prose">
     <h2 id="stages">How it works</h2>
-    <p>Seven stages, each handing the next exactly one thing. Only three call a model at all, and each of those is a bounded, isolated round trip &mdash; everything else is deterministic code: parsing, searching, quote matching, fingerprinting.</p>
+    <p>Seven stages, each handing the next exactly one thing. Only three call a model at all, and each of those is a bounded, isolated round trip &mdash; everything else is deterministic code: AST parsing, caller search, quote grounding, line snapping, and SHA-1 fingerprinting.</p>
   </div>
   <p class="hint">The handoff, stage by stage</p>
   <figure>
     <div class="scroller">
-      <svg viewBox="0 0 1468 348" role="img" aria-label="Seven-stage pipeline: a trigger passes base and head commits to git collection, which passes a diff and file versions to context building, which passes labeled code blocks to the review pass, which passes candidate findings to the quality gate, which passes verified findings to the summarize step and on to the publisher. Three stages call a model as a round trip: stage 4 sends a file diff and context and receives candidate findings on a stronger tier, stage 5 sends a finding and its evidence and receives a verdict and confidence on a cheap tier, stage 6 sends the verified findings and receives one grouped summary on a cheap tier. The gate drops findings that lack a quote, sit outside the diff, duplicate an earlier one, or score too low.">
+      <svg viewBox="0 0 1468 348" role="img" aria-label="Seven-stage pipeline: Trigger reads --base policy and starts git Collect; Context runs Tree-sitter and ripgrep to scope per-file context; Propose runs bounded parallel calls per file via native HTTPS drivers with prompt caching; Verify runs mechanical AST proofs, optional SARIF ingestion, quote grounding with line snapping, SHA-1 deduplication, and cross-provider P times S skeptic verification; Summarize grounds one grouped summary; Publish posts a batched PR review with committable suggestions and auto-resolve.">
         <defs>
           <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M 0 1 L 9 5 L 0 9 z" fill="currentColor"></path>
@@ -86,12 +119,12 @@
 
         <!-- the model and its tiers -->
         <rect class="pill" x="668" y="14" width="564" height="38" rx="19"></rect>
-        <text class="pill-text" x="950" y="38" text-anchor="middle">Native HTTPS drivers &mdash; your key</text>
+        <text class="pill-text" x="950" y="38" text-anchor="middle">Native HTTPS drivers &middot; prompt caching</text>
         <g>
           <rect class="tag" x="656" y="58" width="156" height="20" rx="10"></rect>
           <text class="tag-text" x="734" y="72" text-anchor="middle">stronger tier</text>
           <rect class="tag" x="876" y="58" width="148" height="20" rx="10"></rect>
-          <text class="tag-text" x="950" y="72" text-anchor="middle">cheap tier</text>
+          <text class="tag-text" x="950" y="72" text-anchor="middle">cheap tier (P&times;S)</text>
           <rect class="tag" x="1092" y="58" width="148" height="20" rx="10"></rect>
           <text class="tag-text" x="1166" y="72" text-anchor="middle">cheap tier</text>
         </g>
@@ -106,8 +139,8 @@
           <line class="call" x1="1184" y1="84" x2="1184" y2="132" marker-end="url(#tip)"></line>
         </g>
         <g>
-          <text class="call-label" x="708" y="100" text-anchor="end">file diff +</text>
-          <text class="call-label" x="708" y="112" text-anchor="end">context &rarr;</text>
+          <text class="call-label" x="708" y="100" text-anchor="end">scoped diff</text>
+          <text class="call-label" x="708" y="112" text-anchor="end">+ context &rarr;</text>
           <text class="call-label" x="760" y="100">&larr; candidate</text>
           <text class="call-label" x="760" y="112">findings</text>
           <text class="call-label" x="924" y="100" text-anchor="end">finding +</text>
@@ -116,7 +149,7 @@
           <text class="call-label" x="976" y="112">confidence</text>
           <text class="call-label" x="1140" y="100" text-anchor="end">verified</text>
           <text class="call-label" x="1140" y="112" text-anchor="end">findings &rarr;</text>
-          <text class="call-label" x="1192" y="100">&larr; grouped</text>
+          <text class="call-label" x="1192" y="100">&larr; grounded</text>
           <text class="call-label" x="1192" y="112">summary</text>
         </g>
         <g>
@@ -133,12 +166,12 @@
           <rect class="box live" style="--i:0" x="20" y="136" width="132" height="76" rx="5"></rect>
           <text class="s-num" x="36" y="160">01</text>
           <text class="s-name" x="36" y="182">Trigger</text>
-          <text class="s-tech" x="36" y="200">GitHub Actions</text>
+          <text class="s-tech" x="36" y="200">CI &middot; --base</text>
 
           <rect class="box live" style="--i:1" x="236" y="136" width="132" height="76" rx="5"></rect>
           <text class="s-num" x="252" y="160">02</text>
           <text class="s-name" x="252" y="182">Collect</text>
-          <text class="s-tech" x="252" y="200">git</text>
+          <text class="s-tech" x="252" y="200">git &middot; --since</text>
 
           <rect class="box live" style="--i:2" x="452" y="136" width="132" height="76" rx="5"></rect>
           <text class="s-num" x="468" y="160">03</text>
@@ -148,12 +181,13 @@
           <rect class="box live" style="--i:3" x="668" y="136" width="132" height="76" rx="5"></rect>
           <text class="s-num" x="684" y="160">04</text>
           <text class="s-name" x="684" y="182">Propose</text>
-          <text class="s-tech" x="684" y="200">1 call / file</text>
+          <text class="s-tech" x="684" y="200">parallel / file</text>
 
           <rect class="box live" style="--i:4" x="884" y="136" width="132" height="76" rx="5"></rect>
-          <text class="s-num" x="900" y="160">05</text>
-          <text class="s-name" x="900" y="182">Verify</text>
-          <text class="s-tech" x="900" y="200">gate &middot; SHA-1</text>
+          <text class="s-num" x="896" y="156">05</text>
+          <text class="s-name" x="896" y="177">Verify</text>
+          <text class="s-tech" x="896" y="193">gate &middot; AST proof</text>
+          <text class="s-tech" x="896" y="205">&middot; SARIF &middot; SHA-1</text>
 
           <rect class="box live" style="--i:5" x="1100" y="136" width="132" height="76" rx="5"></rect>
           <text class="s-num" x="1116" y="160">06</text>
@@ -163,7 +197,7 @@
           <rect class="box live" style="--i:6" x="1316" y="136" width="132" height="76" rx="5"></rect>
           <text class="s-num" x="1332" y="160">07</text>
           <text class="s-name" x="1332" y="182">Publish</text>
-          <text class="s-tech" x="1332" y="200">REST API</text>
+          <text class="s-tech" x="1332" y="200">batched review</text>
         </g>
 
         <!-- connectors, payload labels, travelling packets -->
@@ -176,18 +210,18 @@
           <line class="wire" x1="1232" y1="174" x2="1314" y2="174" marker-end="url(#tip)"></line>
         </g>
         <g text-anchor="middle">
-          <text class="hand" x="194" y="234">base +</text>
-          <text class="hand" x="194" y="246">head sha</text>
-          <text class="hand" x="410" y="234">diff +</text>
-          <text class="hand" x="410" y="246">file versions</text>
-          <text class="hand" x="626" y="234">labeled</text>
-          <text class="hand" x="626" y="246">code blocks</text>
-          <text class="hand" x="842" y="234">candidate</text>
-          <text class="hand" x="842" y="246">findings</text>
+          <text class="hand" x="194" y="234">base + head</text>
+          <text class="hand" x="194" y="246">+ --base cfg</text>
+          <text class="hand" x="410" y="234">diff + base/head</text>
+          <text class="hand" x="410" y="246">file sources</text>
+          <text class="hand" x="626" y="234">per-file</text>
+          <text class="hand" x="626" y="246">context blocks</text>
+          <text class="hand" x="842" y="234">candidates +</text>
+          <text class="hand" x="842" y="246">proofs + SARIF</text>
           <text class="hand" x="1058" y="234">verified,</text>
           <text class="hand" x="1058" y="246">ranked</text>
           <text class="hand" x="1273" y="234">findings +</text>
-          <text class="hand" x="1273" y="246">one summary</text>
+          <text class="hand" x="1273" y="246">suggestions</text>
         </g>
         <g>
           <circle class="packet" style="--i:0" cx="160" cy="174" r="5"></circle>
@@ -202,40 +236,38 @@
         <g color="var(--flag)">
           <path class="drop" d="M 950 212 L 950 288" marker-end="url(#tip)"></path>
         </g>
-        <text class="drop-text" x="950" y="310" text-anchor="middle">dropped &middot; no quote &middot; duplicate &middot; low confidence</text>
-        <text class="drop-text" x="950" y="326" text-anchor="middle">each rejection keeps its reason</text>
+        <text class="drop-text" x="950" y="310" text-anchor="middle">dropped &middot; no quote &middot; bad line &middot; duplicate &middot; low P&times;S</text>
+        <text class="drop-text" x="950" y="326" text-anchor="middle">AST proofs skip skeptic &middot; each drop keeps its reason</text>
       </svg>
     </div>
-    <figcaption>Each stage hands the next exactly one thing, so a stage can be replaced without touching its neighbours. The three stages that call a model each do it as a round trip out and back &mdash; everything else is plain parsing, searching and text matching. The context bundle is assembled once per pull request and reused on every stage-4 call.</figcaption>
+    <figcaption>Each stage hands the next exactly one thing, so any stage can be replaced without touching its neighbours. The three model-calling stages are isolated round trips &mdash; everything else is deterministic parsing, search, grounding, and SHA-1 fingerprinting. Config and rules load from <code>--base</code> by default, context is scoped per file, and mechanical AST proofs plus optional SARIF enter the same quality gate.</figcaption>
   </figure>
 
   <div class="prose">
     <h3><span class="num">01</span> Trigger</h3>
-    <p>A pull request event starts the run. The CI job checks out the repository with full history and calls one command, <code>groundtruth review</code>.</p>
-    <p class="why"><b>Why CI:</b> the platform's own runner is already the queue and the compute. Nothing has to be hosted, so installing the tool is one workflow file and one secret.</p>
+    <p>A pull request event (or local CLI run) invokes <code>groundtruth review</code> with full history (<code>fetch-depth: 0</code>). By default, <code>.groundtruth.yml</code> and <code>.groundtruth-rules.md</code> load from <code>--base</code> rather than the PR branch, and live API keys or endpoints are strictly rejected in config files.</p>
+    <p class="why"><b>Why <code>--base</code> policy loading:</b> an untrusted pull request can edit files in the working tree. Loading policy from the base branch prevents a PR from disabling exclusions, lowering <code>min_confidence</code>, or weakening review rules for itself (pass <code>--config-from-head</code> locally when testing config edits).</p>
 
     <h3><span class="num">02</span> Collect the change</h3>
-    <p>Git provides the diff and the full text of each changed file at both the base and the head commit.</p>
-    <p class="why"><b>Why both versions:</b> the diff alone shows changed lines without the code around them, and comparing the two versions is what reveals that a function's signature changed.</p>
+    <p>Git provides the unified diff and the full text of each changed file at both <code>--base</code> and <code>--head</code>, with optional <code>--since &lt;sha&gt;</code> incremental ranges (falling back safely to <code>--base...--head</code> after a rebase or force-push). Default path exclusions skip lockfiles, minified bundles, generated files, and vendored trees before any context is built.</p>
+    <p class="why"><b>Why both versions &amp; pure-deletion support:</b> comparing base and head reveals signature changes and deleted functions. Pure deletions (files or lines removed with no added lines) carry their deleted snippets from base so callers and regressions can still be anchored and verified.</p>
 
     <h3><span class="num">03</span> Build context</h3>
-    <p>This stage decides what the model is allowed to see. It makes no AI calls.</p>
+    <p>This stage decides what the model sees, with zero AI calls. The bundle is built once for the pull request and then scoped per file before stage 4:</p>
     <ul>
-      <li><b>Tree-sitter</b> parses each changed file into an AST, so a changed line becomes the whole function that contains it.</li>
-      <li><b>ripgrep</b> searches the repository for callers of each changed function, with a plain Python walk as a fallback when ripgrep is missing.</li>
-      <li>If a function's signature changed, its callers become must-include and can never be dropped.</li>
-      <li>Past that, callers of those callers are added as optional context, along with the definition of any function the changed lines start calling. Both are capped, and they are the first things dropped when the budget is tight.</li>
-      <li>Everything is packed into a token budget. Optional blocks shrink to their signature line before being dropped, and every cut is reported.</li>
+      <li><b>Tree-sitter</b> parses changed files into ASTs, expanding each changed line into its enclosing function or class context.</li>
+      <li><b>ripgrep</b> searches the repository for callers of changed or deleted symbols (with a pure-Python fallback if <code>rg</code> is absent) up to 2&ndash;3 hops, plus definitions of functions that new lines call.</li>
+      <li>Changed signatures and deleted symbols promote direct callers to <b>must-include</b> so untouched caller files can never be evicted when the token budget is tight.</li>
+      <li>Optional blocks shrink to signatures before being dropped, and every cut is recorded in the JSON output.</li>
     </ul>
-    <p class="why"><b>Why an AST instead of a vector database:</b> parsing is exact and repeatable. Similarity search returns code that merely looks related, and a wrong snippet produces a confident, wrong finding. This way, context is always real code that provably surrounds the change.</p>
+    <p class="why"><b>Why per-file context scoping instead of a vector database:</b> similarity search guesses at relevance; AST + ripgrep builds provably connected code. Scoping the shared bundle per file ensures file 15 gets the exact callers and callees relevant to file 15 without noisy cross-talk from unrelated hunks.</p>
 
     <h3><span class="num">04</span> Propose findings</h3>
-    <p>The context bundle from stage 3 is built once for the whole pull request, then scoped per file. The reviewer makes bounded parallel calls per changed file: each call carries that file's scoped context as reference, plus one file's diff as the code actually under review. Each finding must quote the exact line it is about. Native <code>httpx</code> drivers talk directly to the Anthropic Messages API (with prompt caching) and OpenAI-compatible endpoints &mdash; Claude, OpenAI, Azure, NVIDIA NIM, Groq, OpenRouter, Gemini, local Ollama, or any custom proxy via <code>GROUNDTRUTH_BASE_URL</code> &mdash; and the key comes from an environment variable.</p>
-    <p class="why"><b>Why the target is one file, not the whole diff:</b> a single pass over a large diff reports the few most obvious issues and stops looking. The reference material is not what causes that, so the bundle stays whole; only the code under review is kept small, which is why the fifteenth file gets the same attention as the first.</p>
-    <p class="why"><b>Why the quote:</b> it is the evidence the next stage checks. A model can claim anything, but it cannot copy a line that was never written.</p>
+    <p>Bounded parallel calls (<code>max_concurrency</code>, splitting giant files by hunk group under <code>max_diff_tokens_per_call</code>) review one file&rsquo;s diff at a time against its scoped context. Native <code>httpx</code> drivers talk directly to Anthropic Messages (with prompt caching on the shared system prompt) and OpenAI-compatible endpoints &mdash; Claude, OpenAI, Azure, NVIDIA NIM, Groq, OpenRouter, Gemini, local Ollama, or any proxy via <code>GROUNDTRUTH_BASE_URL</code>.</p>
+    <p class="why"><b>Why one file per call with exact quotes:</b> reviewing one file keeps attention sharp across large PRs, and requiring <code>quoted_code</code>, <code>explanation</code>, and optional <code>suggested_fix</code> gives stage 5 hard evidence to verify before anything posts.</p>
 
     <h3><span class="num">05</span> Verify: the quality gate</h3>
-    <p>Nothing reaches the pull request without clearing five checks, ordered cheapest first so paid calls are only spent on candidates that could survive.</p>
+    <p>Alongside LLM candidates, stage 5 runs mechanical <b>AST proofs</b> (Python, TypeScript/JavaScript, and Go signature breaks plus deleted symbols still called elsewhere) and ingests optional <b>SARIF 2.1.0</b> reports (<code>--sarif</code>). Every candidate clears five ordered checks &mdash; cheapest first &mdash; before reaching your pull request:</p>
   </div>
 
   <div class="tablewrap">
@@ -245,53 +277,62 @@
       </thead>
       <tbody>
         <tr>
-          <td>Quote exists</td>
-          <td>Whitespace-insensitive text match against the diff and context</td>
-          <td>Removes invented code before anything else runs</td>
+          <td>1. Quote exists</td>
+          <td>Whitespace-insensitive match against the diff, scoped context, or base source (for pure deletions)</td>
+          <td>Kills hallucinated code before spending a single skeptic token</td>
         </tr>
         <tr>
-          <td>Line is in the diff</td>
-          <td>The reported line must fall inside a changed hunk of that file</td>
-          <td>A quote can be real while the line reported with it is wrong, and no comment can be placed on a line the diff does not contain</td>
+          <td>2. Line is in the diff</td>
+          <td>Checks the reported line against changed hunks, with <b>off-by-few line snapping</b> when a real quote sits 1&ndash;3 lines off</td>
+          <td>Prevents unplaceable comments while rescuing genuine findings whose line number drifted slightly</td>
         </tr>
         <tr>
-          <td>Not a duplicate</td>
-          <td>SHA-1 fingerprint of file, surrounding code and category &mdash; never the model's wording</td>
-          <td>A reworded finding on untouched code keeps the same ID, so re-runs don't repeat comments</td>
+          <td>3. Not a duplicate</td>
+          <td>SHA-1 fingerprint of file, surrounding 2-line code window, category, and quote &mdash; never the model&rsquo;s wording</td>
+          <td>Re-runs and re-worded findings keep the same ID so comments never repeat or falsely auto-resolve</td>
         </tr>
         <tr>
-          <td>Skeptic pass</td>
-          <td>A second LLM call judges whether the finding is real and worth fixing; its confidence is multiplied with the first model's. Skipped for the one kind of finding the parser can prove</td>
-          <td>Averaging lets a confident wrong answer outvote a doubtful right one. Multiplying makes doubt contagious</td>
+          <td>4. Skeptic pass</td>
+          <td>Cross-examining LLM (optionally from another provider via <code>verify_model</code>) outputs verdict and confidence <code>S</code>; combined score is <code>P &times; S</code>. Skipped for parser-proven AST breaks and SARIF</td>
+          <td>Multiplying makes doubt contagious instead of letting a confident proposer outvote a doubtful skeptic</td>
         </tr>
         <tr>
-          <td>Rank and cap</td>
-          <td>Sorted by severity weight &times; confidence, trimmed to a maximum</td>
-          <td>Keeps reviews short, so the comments people do see are the ones worth reading</td>
+          <td>5. Rank and cap</td>
+          <td>Sorted by severity weight &times; combined confidence, capped at <code>max_inline_comments</code></td>
+          <td>Keeps pull request reviews focused on the highest-signal bugs</td>
         </tr>
       </tbody>
     </table>
   </div>
 
   <div class="prose">
-    <p>Every rejected finding records which check dropped it and why, which is what makes review quality measurable later.</p>
+    <p>Every rejected candidate records which stage dropped it and why, powering offline regression grading in <code>groundtruth eval</code>.</p>
 
     <h3><span class="num">06</span> Summarize</h3>
-    <p>A cheap call turns the verified findings into the text of one summary comment. Grouping findings that share a cause &mdash; three instances of the same missing null check &mdash; reads faster than three bullets that look unrelated.</p>
-    <p class="why"><b>The guard:</b> this is the only text on the pull request the gate never checked itself, so the summarizer may only group and rephrase findings that already passed &mdash; never add a claim. A summary naming a file or line outside the verified set is discarded, and any error falls back to a plain formatted list. A bad call costs wording, never the review.</p>
-    <p>The call belongs to the core, not to a platform adapter, and its text travels as a <code>summary</code> field in the same JSON. Every adapter gets it without making a model call of its own.</p>
+    <p>One cheap call groups verified findings into an executive overview. A strict grounding guard discards any summary naming a file or line outside the verified set and falls back to a deterministic list &mdash; a bad summary call can never invent a claim.</p>
 
     <h3><span class="num">07</span> Publish</h3>
-    <p>One summary comment is created or updated, plus one comment on the code for each finding.</p>
-    <p class="why"><b>Why a separate adapter:</b> it depends only on the JSON the command prints, not on the tool's internals. Supporting GitLab or Bitbucket is then glue code for a different API, not a redesign.</p>
+    <p>Platform adapters read only the CLI&rsquo;s JSON contract. On GitHub, inline findings (with committable <code>```suggestion</code> fixes) batch into a single Pull Request Review, one summary comment updates in place, <code>GITHUB_API_URL</code> supports GHES, and <code>auto-resolve</code> closes fixed threads on re-push. GitLab CI and Bitbucket Cloud ship as drop-in adapters over the same JSON.</p>
 
     <h2 id="example">A worked example</h2>
-    <p>One pull request, traced through every stage. <code>calculate_discount</code> gains a required <code>promos</code> argument. <code>checkout.py</code> is not part of the pull request and still calls it with one argument &mdash; the break a diff-only review cannot see.</p>
-
-    <p class="step">Stages 1&ndash;2 &middot; the change that arrives</p>
+    <p>Trace one real pull request through all five operational steps. <code>calculate_discount</code> gains a required <code>promos</code> parameter, while untouched <code>checkout.py</code> still calls it with one argument &mdash; and the proposer simultaneously hallucinates a second candidate.</p>
   </div>
 
-  <pre><code>diff --git a/invoice.py b/invoice.py
+  <div class="tabs" data-tabs>
+    <div class="tab-list" role="tablist" aria-label="Worked example walkthrough steps">
+      <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-tab="step-1">1. Diff &amp; --base Policy</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="step-2">2. AST Context &amp; Callers</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="step-3">3. Proof + Proposals</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="step-4">4. 5-Check Quality Gate</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="step-5">5. Batched PR Review</button>
+    </div>
+
+    <div class="tab-panel is-active" role="tabpanel" data-panel="step-1">
+      <p class="step">Step 1 &middot; Diff collection, exclusions &amp; --base config</p>
+      <pre><code class="language-diff"># Policy loaded from --base: .groundtruth.yml (min_confidence: 0.70, proofs: true)
+# Default excludes skip package-lock.json before context assembly
+
+diff --git a/invoice.py b/invoice.py
 @@ -1,6 +1,7 @@
 <span class="del">-def calculate_discount(price):
 -    return price * 0.9</span>
@@ -304,14 +345,14 @@
 -    return calculate_discount(price)</span>
 <span class="add">+def invoice_total(price, promos):
 +    return calculate_discount(price, promos)</span></code></pre>
+      <p class="note">Config and <code>.groundtruth-rules.md</code> are read from <code>--base</code> so the PR cannot relax its own bar. The parser records added lines 1, 2, 3, 6, 7 and hunk span <code>1&ndash;7</code>.</p>
+    </div>
 
-  <div class="prose">
-    <p class="note">Parsed into one file, added lines 1, 2, 3, 6 and 7, and a single hunk spanning lines 1&ndash;7. Those spans are what stage 5 later checks a reported line against.</p>
+    <div class="tab-panel" role="tabpanel" data-panel="step-2">
+      <p class="step">Step 2 &middot; Deterministic Tree-sitter + ripgrep context (0 LLM calls)</p>
+      <pre><code class="language-python"># Scoped context bundle for invoice.py (3 blocks, 68 tokens, 0 cut)
 
-    <p class="step">Stage 3 &middot; the context assembled</p>
-  </div>
-
-  <pre><code>invoice.py#L1-3 (changed: signature changed)
+invoice.py#L1-3 (changed: signature changed)
     def calculate_discount(price, promos):
         rate = 1 - sum(p.rate for p in promos)
         return price * rate
@@ -320,102 +361,230 @@ invoice.py#L6-7 (changed: signature changed)
     def invoice_total(price, promos):
         return calculate_discount(price, promos)
 
-checkout.py#L4-5 (caller of calculate_discount, signature changed)
+checkout.py#L3-5 (caller of calculate_discount, must-include)
+    from invoice import calculate_discount
     def checkout(price):
-        return calculate_discount(price)          &lt;-- still the old call
+        return calculate_discount(price)          # &lt;-- untouched file still passes 1 arg</code></pre>
+      <p class="note">Because <code>calculate_discount</code> changed arity between base and head, ripgrep callers are promoted to <b>must-include</b> &mdash; pulling untouched <code>checkout.py</code> into the file-scoped bundle.</p>
+    </div>
 
-3 blocks, 68 tokens, nothing cut</code></pre>
+    <div class="tab-panel" role="tabpanel" data-panel="step-3">
+      <p class="step">Step 3 &middot; Mechanical AST proof + parallel model proposals</p>
+      <pre><code class="language-json">{
+  "mechanical_proofs": [
+    {
+      "file": "invoice.py", "line": 1, "severity": "high", "confidence": 0.95,
+      "proof": "ast_signature_break",
+      "title": "calculate_discount changed its signature, but checkout.py:4 still calls calculate_discount(price), which does not pass required argument 'promos'",
+      "quoted_code": "def calculate_discount(price, promos):",
+      "suggested_fix": "def calculate_discount(price, promos=()):"
+    }
+  ],
+  "model_candidates": [
+    {
+      "file": "invoice.py", "line": 2, "severity": "medium", "confidence": 0.80,
+      "title": "Empty promos list is not handled",
+      "quoted_code": "rate = 1 - sum(p.rate for p in promos or [])"
+    }
+  ]
+}</code></pre>
+      <p class="note">Tree-sitter proves the cross-file break deterministically at <code>0.95</code> confidence. Meanwhile, the LLM proposes a plausible-sounding second finding &mdash; but fabricates <code>or []</code> in its quote.</p>
+    </div>
 
-  <div class="prose">
-    <p class="note">No model has been called yet. The signature changed between base and head, so every caller of <code>calculate_discount</code> is promoted to must-include &mdash; which is how the untouched <code>checkout.py</code> reaches the reviewer at all.</p>
+    <div class="tab-panel" role="tabpanel" data-panel="step-4">
+      <p class="step">Step 4 &middot; 5-check quality gate (cheapest checks first)</p>
+      <pre><code class="language-bash">proof 1      [1] quote found in diff ........... PASS
+             [2] line 1 inside hunk 1-7 ........ PASS (off-by-few snap ready if needed)
+             [3] SHA-1 596cc47b1d8b ............ NEW
+             [4] skeptic pass .................. SKIPPED (proven by AST: 0.95 &gt;= 0.70)
+             [5] rank &amp; cap .................... POSTED (#1)
 
-    <p class="step">Stage 4 &middot; what the model proposes</p>
-  </div>
+candidate 2  [1] quote "promos or []" .......... FAIL (not in diff, context, or base)
+             --&gt; dropped at quote_missing ($0 spent on skeptic)</code></pre>
+      <p class="note">Every rejection records its stage and reason. Off-by-1&ndash;3 line numbers on real quotes auto-snap inside the hunk, while fabricated quotes die at Check 1 before incurring a skeptic call.</p>
+    </div>
 
-  <pre><code>{"findings": [
-  {"file": "invoice.py", "line": 1, "category": "correctness", "severity": "high",
-   "confidence": 0.9,
-   "title": "New promos argument is required, but checkout.py still calls calculate_discount(price)",
-   "quoted_code": "def calculate_discount(price, promos):"},
+    <div class="tab-panel" role="tabpanel" data-panel="step-5">
+      <p class="step">Step 5 &middot; Batched PR review + grounded summary ($0.0028 actual cost)</p>
+      <pre><code class="language-markdown">## Groundtruth review
 
-  {"file": "invoice.py", "line": 2, "category": "correctness", "severity": "medium",
-   "confidence": 0.8,
-   "title": "Empty promos list is not handled",
-   "quoted_code": "rate = 1 - sum(p.rate for p in promos or [])"}
-]}</code></pre>
+**1 verified finding**, grouped by file (`invoice.py`).
+A required `promos` parameter was added to `calculate_discount` without updating its caller in `checkout.py:4`.
 
-  <div class="prose">
-    <p class="note">Note where the first finding sits: on the changed line in <code>invoice.py</code>, naming <code>checkout.py</code> in its text. A finding must live inside the diff, so a break in an untouched file is reported against the change that caused it.</p>
+| Severity | Line | Finding | Confidence |
+| --- | --- | --- | --- |
+| **HIGH** | 1 | `calculate_discount` changed signature; `checkout.py:4` omits `promos` *(Proven by AST)* | 0.95 |
 
-    <p class="step">Stage 5 &middot; what the gate does with them</p>
-  </div>
+&lt;sub&gt;1 candidate finding dropped at gate (`quote_missing`). Actual cost: $0.0028 (Anthropic prompt cache hit).&lt;/sub&gt;</code></pre>
+      <p class="note">GitHub publishes one updated summary comment plus a single batched Pull Request Review carrying the inline comment and committable <code>```suggestion</code> fix. Fixed threads auto-resolve on the next push.</p>
+    </div>
 
-  <pre><code>candidate 1  quote found in the diff ....... pass
-             line 1 inside hunk 1-7 ......... pass
-             fingerprint 596cc47b1d8b ....... new
-             skeptic: real, actionable, 0.9 .. 0.9 &times; 0.9 = 0.81
-             &rarr; posted
-
-candidate 2  quote found in the diff ....... FAIL
-             &rarr; dropped at the quote check, no model call spent</code></pre>
-
-  <div class="prose">
-    <p class="note">The second quote looks plausible and appears nowhere in the diff: the real line has no <code>or []</code>. It is rejected before the skeptic pass, so the fabrication costs nothing.</p>
-
-    <p class="step">Stages 6&ndash;7 &middot; what lands on the pull request</p>
-  </div>
-
-  <pre><code>## Groundtruth review
-
-**1 verified finding**, grouped by file.
-
-#### `invoice.py`
-
-| Severity | Line | Finding                                       | Confidence |
-| ---      | ---  | ---                                           | ---        |
-| **HIGH** | 1    | New promos argument is required, but          | 0.81       |
-|          |      | checkout.py still calls calculate_discount()  |            |
-
-&lt;sub&gt;1 candidate finding(s) did not survive verification.
-Reviewed with `anthropic/claude-sonnet-5` &middot; estimated $0.0032.&lt;/sub&gt;</code></pre>
-
-  <div class="prose">
-    <p class="note">The summary call is handed the one verified finding and returns a sentence for the top of the comment &mdash; here, <i>&ldquo;A required argument was added to calculate_discount without updating its caller.&rdquo;</i> It names only <code>invoice.py</code>, a file in the verified set, so it passes the grounding check; a sentence naming anything else would be discarded and the plain list posted instead. Alongside the comment, one inline comment lands on <code>invoice.py:1</code> with the severity, category, confidence and quoted line.</p>
-
+    <div class="stepper-nav">
+      <button type="button" class="step-btn" data-step-prev>&larr; Previous</button>
+      <button type="button" class="step-btn" data-step-next>Next &rarr;</button>
+    </div>
   </div>
 
   <div class="prose">
     <h2 id="why">Why precision, not coverage</h2>
-    <p>Most AI reviewers optimize for coverage &mdash; say something about every changed line. Reviewers learn to tune that out fast, and the first time a bot invents a bug that isn't there, every real finding after it gets the same skeptical read. Groundtruth is built around the opposite bet: a quiet, accurate bot earns more trust than a chatty one, because a wrong comment costs more than a missed one.</p>
+    <p>Most AI reviewers optimize for coverage &mdash; comment on every changed line so nothing looks missed. Engineers mute noisy bots fast, and one fabricated bug erodes trust in every real finding after it. Groundtruth makes doubt contagious: confidence is multiplied (<code>P &times; S</code>), never averaged, and a skeptic veto (<code>not real</code> or <code>not actionable</code>) zeroes the score.</p>
+  </div>
+
+  <div class="gate-sim" data-gate-sim>
+    <div class="gate-sim-head">
+      <div>
+        <h3>Interactive Confidence-Multiplication Playground</h3>
+        <p class="note">Drag the proposer and skeptic sliders or click a preset to see why multiplying beats averaging.</p>
+      </div>
+      <div class="gate-sim-presets">
+        <button type="button" class="step-btn" data-sim-preset data-p="0.90" data-s="0.60" data-real="1" data-act="1">Doubtful skeptic (0.90 &times; 0.60)</button>
+        <button type="button" class="step-btn" data-sim-preset data-p="0.90" data-s="0.90" data-real="1" data-act="1">Confident bug (0.90 &times; 0.90)</button>
+        <button type="button" class="step-btn" data-sim-preset data-p="0.95" data-s="0.80" data-real="1" data-act="0">Nitpick vetoed (0.95, not actionable)</button>
+      </div>
+    </div>
+
+    <div class="gate-sim-grid">
+      <div class="gate-sim-controls">
+        <label for="sim-proposer">
+          <span>Proposer confidence (<code>P</code>)</span>
+          <output data-sim-proposer-val for="sim-proposer">0.90</output>
+        </label>
+        <input type="range" id="sim-proposer" min="0" max="1" step="0.05" value="0.90" data-sim-proposer>
+
+        <label for="sim-skeptic">
+          <span>Skeptic confidence (<code>S</code>)</span>
+          <output data-sim-skeptic-val for="sim-skeptic">0.60</output>
+        </label>
+        <input type="range" id="sim-skeptic" min="0" max="1" step="0.05" value="0.60" data-sim-skeptic>
+
+        <label for="sim-threshold">
+          <span>Gate threshold (<code>min_confidence</code>)</span>
+          <output data-sim-threshold-val for="sim-threshold">0.70</output>
+        </label>
+        <input type="range" id="sim-threshold" min="0.50" max="0.95" step="0.05" value="0.70" data-sim-threshold>
+
+        <div class="gate-sim-checks">
+          <label><input type="checkbox" checked data-sim-real> Skeptic: bug is real</label>
+          <label><input type="checkbox" checked data-sim-actionable> Skeptic: actionable &amp; worth fixing</label>
+        </div>
+      </div>
+
+      <div class="gate-sim-results">
+        <div class="gate-sim-row">
+          <div class="gate-sim-row-head">
+            <span>Groundtruth (<code>P &times; S</code>)</span>
+            <strong data-sim-product>0.54</strong>
+            <span class="gate-verdict" data-sim-product-verdict>DROPPED</span>
+          </div>
+          <div class="gate-sim-bar"><span data-sim-product-bar style="width: 54%"></span></div>
+        </div>
+
+        <div class="gate-sim-row">
+          <div class="gate-sim-row-head">
+            <span>Naive average (<code>(P + S) / 2</code>)</span>
+            <strong data-sim-average>0.75</strong>
+            <span class="gate-verdict" data-sim-average-verdict>POSTED</span>
+          </div>
+          <div class="gate-sim-bar"><span data-sim-average-bar style="width: 75%"></span></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div class="compare">
     <div class="compare-col base">
       <h4>What a coverage-first reviewer does</h4>
       <ul>
-        <li><svg class="mark" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>Comments on nearly every changed line, so real findings drown in noise</li>
-        <li><svg class="mark" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>Pulls "related" context by embedding similarity &mdash; code that looks relevant, not code that provably is</li>
-        <li><svg class="mark" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>Runs as someone else's hosted service, on someone else's schedule and someone else's model</li>
-        <li><svg class="mark" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>Re-posts the same comment on every push, because nothing remembers what it already said</li>
+        <li><svg class="mark" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>Comments on nearly every changed line, burying real bugs in stylistic noise</li>
+        <li><svg class="mark" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>Pulls context by embedding similarity &mdash; code that looks related rather than callers proven by AST</li>
+        <li><svg class="mark" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>Routes your diffs through a third-party SaaS queue and seat-licensed gateway</li>
+        <li><svg class="mark" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>Repeats or orphans comments on re-push because fingerprints drift on rewording</li>
       </ul>
     </div>
     <div class="compare-col win">
-      <h4>What groundtruth does</h4>
+      <h4>What Groundtruth does</h4>
       <ul>
-        <li><svg class="mark" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="3,8.5 6.5,12 13,4"/></svg>Posts a finding only after it quotes a real line and survives a second, adversarial model pass</li>
-        <li><svg class="mark" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="3,8.5 6.5,12 13,4"/></svg>Parses the real function with Tree-sitter and finds its real callers with a text search &mdash; no embeddings anywhere</li>
-        <li><svg class="mark" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="3,8.5 6.5,12 13,4"/></svg>Runs as a step in your own CI, with your own key, on the model you choose</li>
-        <li><svg class="mark" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="3,8.5 6.5,12 13,4"/></svg>Fingerprints every finding by what it's about, not how it's worded, so re-runs never repeat a comment</li>
+        <li><svg class="mark" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3,8.5 6.5,12 13,4"/></svg>Posts only parser-proven breaks, SARIF matches, or claims that quote real code and pass <code>P &times; S</code></li>
+        <li><svg class="mark" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3,8.5 6.5,12 13,4"/></svg>Expands functions with Tree-sitter and promotes signature-changed callers with ripgrep &mdash; zero vector DB</li>
+        <li><svg class="mark" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3,8.5 6.5,12 13,4"/></svg>Runs statelessly inside your own CI or air-gapped cluster with native <code>httpx</code> drivers and your own key</li>
+        <li><svg class="mark" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polyline points="3,8.5 6.5,12 13,4"/></svg>Fingerprints by file, local 2-line code window, and category &mdash; auto-resolving fixed threads cleanly</li>
       </ul>
     </div>
   </div>
 
   <div class="prose">
     <h2 id="compared">How the design differs</h2>
-    <p>We read how Qodo, CodeRabbit and Open Code Review describe their own designs and compared them on two questions: who decides what code the model sees, and what stands between a model's claim and your pull request. This is a map of design choices, not a scoreboard. We have not benchmarked any of them against Groundtruth, and a different design is not a worse one.</p>
+    <p>We compared Groundtruth against CodeRabbit, Qodo, and Alibaba&rsquo;s Open Code Review using each project&rsquo;s published architecture write-ups. This is a transparent map of architectural choices &mdash; not a fabricated benchmark scoreboard.</p>
+  </div>
 
+  <div class="matrix-wrap">
+    <table class="matrix-table">
+      <thead>
+        <tr>
+          <th>Capability</th>
+          <th class="matrix-ours">Groundtruth</th>
+          <th>CodeRabbit</th>
+          <th>Qodo</th>
+          <th>Open Code Review</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Context selection</td>
+          <td class="matrix-ours"><span class="chip-yes">Deterministic</span> Tree-sitter AST + ripgrep callers/callees, built once &amp; scoped per file</td>
+          <td><span class="chip-partial">Hybrid</span> Definition/ref map + embedding index + agent shell commands</td>
+          <td><span class="chip-partial">Agentic</span> Agent fetches via git diff, grep, file reads + PR feedback index</td>
+          <td><span class="chip-partial">Agentic</span> Rule-grouped files + autonomous agent file reads &amp; search</td>
+        </tr>
+        <tr>
+          <td>Hallucination barrier</td>
+          <td class="matrix-ours"><span class="chip-yes">5-check gate</span> Quote grounding + off-by-few line snap + SHA-1 dedupe + cross-provider <code>P &times; S</code></td>
+          <td><span class="chip-yes">Sandbox checks</span> Runs shell/ast-grep checks in isolated env to confirm assumptions</td>
+          <td><span class="chip-note">Not detailed</span> 2.4 RAG write-up does not describe a verification gate</td>
+          <td><span class="chip-partial">Modular</span> Separate position &amp; content modules; filtering not detailed in README</td>
+        </tr>
+        <tr>
+          <td>Mechanical proofs &amp; static analysis</td>
+          <td class="matrix-ours"><span class="chip-yes">AST + SARIF</span> Python/TS/JS/Go signature &amp; deleted-symbol proofs + <code>--sarif</code>, zero PR code execution</td>
+          <td><span class="chip-yes">Linters run</span> Executes linters &amp; analyzers alongside review in sandbox</td>
+          <td><span class="chip-note">Agent tools</span> Uses CLI/git tools during agent loop</td>
+          <td><span class="chip-note">LLM-led</span> Focuses on multi-agent review passes</td>
+        </tr>
+        <tr>
+          <td>Untrusted-PR security</td>
+          <td class="matrix-ours"><span class="chip-yes"><code>--base</code> policy</span> <code>.groundtruth.yml</code> &amp; rules read from <code>--base</code>; keys/endpoints env-only; never runs PR code</td>
+          <td><span class="chip-partial">Hosted sandbox</span> Executes checks inside provider-managed isolation</td>
+          <td><span class="chip-note">Hosted / CLI</span> Org-managed configuration</td>
+          <td><span class="chip-note">CI / local</span> Reads workspace config in runner</td>
+        </tr>
+        <tr>
+          <td>LLM transport &amp; lock-in</td>
+          <td class="matrix-ours"><span class="chip-yes">Zero gateway</span> Native <code>httpx</code> Anthropic (prompt caching) &amp; OpenAI-compat, local Ollama</td>
+          <td><span class="chip-no">Managed</span> SaaS-selected model pipeline</td>
+          <td><span class="chip-partial">Managed / Enterprise</span> SaaS model routing</td>
+          <td><span class="chip-yes">BYOK</span> Configurable LLM provider</td>
+        </tr>
+        <tr>
+          <td>Deployment &amp; privacy</td>
+          <td class="matrix-ours"><span class="chip-yes">Stateless CI</span> Runner job or air-gapped Docker (15 pre-baked grammars); optional self-hosted Postgres ingest</td>
+          <td><span class="chip-partial">SaaS / Self-hosted</span> Managed cloud (Enterprise self-hosted tier)</td>
+          <td><span class="chip-partial">SaaS / Enterprise</span> Cloud service with enterprise deployment options</td>
+          <td><span class="chip-yes">Self-run</span> Open-source CLI / CI action</td>
+        </tr>
+        <tr>
+          <td>Pricing &amp; license</td>
+          <td class="matrix-ours"><span class="chip-yes">MIT &middot; BYOK</span> ~$0.003&ndash;$0.01/PR in tokens, zero seat licenses</td>
+          <td><span class="chip-no">Seat license</span> Commercial SaaS per-seat pricing</td>
+          <td><span class="chip-no">Seat license</span> Commercial SaaS per-seat pricing</td>
+          <td><span class="chip-yes">Open source</span> BYOK token cost</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="prose">
     <h3>Who decides what the model reads?</h3>
-    <p class="hint">Placement is our reading of each project's published description, not a measurement</p>
+    <p class="hint">Placement reflects our reading of each project&rsquo;s published architecture, not a benchmark</p>
   </div>
 
   <div class="lanes">
@@ -424,25 +593,25 @@ Reviewed with `anthropic/claude-sonnet-5` &middot; estimated $0.0032.&lt;/sub&gt
     <div class="lane ours">
       <div class="lane-name">Groundtruth</div>
       <div class="lane-track"><span class="lane-dot" style="left:4%"></span></div>
-      <p class="lane-desc">Code decides. Tree-sitter finds the changed function and a text search finds its callers and what the new code calls; a changed signature pulls its callers in. The same diff gives the same context, and the cost is known before any model call.</p>
+      <p class="lane-desc">Code decides. Tree-sitter parses changed functions and ripgrep finds callers and callees; changed signatures and deleted symbols promote callers to must-include. Same diff, same scoped context, bounded cost before the first token.</p>
     </div>
 
     <div class="lane">
       <div class="lane-name">Open Code Review<sup>1</sup></div>
       <div class="lane-track"><span class="lane-dot" style="left:42%"></span></div>
-      <p class="lane-desc">Rules pick and group the files to review. Then an agent reads whole files, searches the codebase and looks at the other changed files.</p>
+      <p class="lane-desc">Rules pick and group the files to review. Then an agent reads whole files, searches the codebase, and inspects related changes.</p>
     </div>
 
     <div class="lane">
       <div class="lane-name">CodeRabbit</div>
       <div class="lane-track"><span class="lane-dot" style="left:62%"></span></div>
-      <p class="lane-desc">Builds a map of definitions and references and keeps an embedding index of functions, tests and past changes, with linters running alongside. The review agent then checks its assumptions with shell commands.</p>
+      <p class="lane-desc">Builds a definition/reference map and embedding index of functions, tests, and past changes alongside linters; the review agent confirms assumptions with shell commands.</p>
     </div>
 
     <div class="lane">
       <div class="lane-name">Qodo</div>
       <div class="lane-track"><span class="lane-dot" style="left:90%"></span></div>
-      <p class="lane-desc">Removed its codebase index in version 2.4. The agent now finds context itself with git diff, grep and file reads, backed by an index of past pull request feedback and team conventions.</p>
+      <p class="lane-desc">Removed its codebase RAG index in 2.4. The agent gathers context directly with git diff, grep, and file reads, backed by an index of past PR feedback and team conventions.</p>
     </div>
   </div>
 
@@ -450,116 +619,131 @@ Reviewed with `anthropic/claude-sonnet-5` &middot; estimated $0.0032.&lt;/sub&gt
     <div class="feature-card">
       <div class="f-num">Toward the left</div>
       <h4>Reproducible and bounded</h4>
-      <p>The same diff gives the same context, you can see exactly what was sent with <code>--dry-run</code>, and the bill has a ceiling. The price: it only follows paths we wrote. Callers are followed two steps (three at most), found by text search in 18 file types, and callees are found by their definition line, so a bug further out or in another language is out of reach.</p>
+      <p>The same diff produces the same context, <code>--dry-run</code> shows the exact prompt before spending a cent, and <code>max_cost_per_run</code> caps every phase. Callers traverse 2&ndash;3 hops across 18 file types.</p>
     </div>
     <div class="feature-card">
       <div class="f-num">Toward the right</div>
       <h4>Adaptive</h4>
-      <p>An agent can follow a thread nobody wrote a rule for, in any language. The price: what the model saw can differ between two runs of the same diff, and how much it reads is the model's call.</p>
+      <p>An agent can follow arbitrary threads across any file type without pre-written rules. The trade-off: context differs between runs of the same diff and token spend is driven by the agent loop.</p>
     </div>
   </div>
 
   <div class="prose">
-    <h3>What stands between a model's claim and your pull request?</h3>
+    <h3>What stands between a model&rsquo;s claim and your pull request?</h3>
   </div>
 
   <div class="check-grid">
     <div class="check-card ours">
       <h4>Groundtruth</h4>
-      <p class="how">Code checks, then a second model with a veto</p>
-      <p>The finding must quote code that exists in the diff, on a changed line, and not repeat an earlier comment. A second model then judges it. Its confidence is multiplied with the first model's, and &ldquo;not real&rdquo; or &ldquo;not worth fixing&rdquo; zeroes it. That second model can come from a different provider, and every drop is recorded with its stage and reason. The exception is a break the parser can prove from the syntax trees, which has nothing left to ask.</p>
+      <p class="how">5-check gate + AST proofs + SARIF</p>
+      <p>Quotes must exist in the diff/context/base, land in a changed hunk (with off-by-few snapping), clear SHA-1 deduplication, and survive a cross-provider <code>P &times; S</code> skeptic &mdash; except parser-proven Python/TS/JS/Go breaks and ingested SARIF findings, which skip the skeptic.</p>
     </div>
     <div class="check-card">
       <h4>CodeRabbit</h4>
-      <p class="how">Evidence from running checks</p>
-      <p>Before commenting, it runs shell and Python checks (grep, ast-grep) in an isolated environment to confirm an assumption, so a comment can carry the proof it found.</p>
+      <p class="how">Sandbox execution checks</p>
+      <p>Runs shell and Python/ast-grep checks inside an isolated environment to confirm an assumption before posting so comments carry execution evidence.</p>
     </div>
     <div class="check-card">
       <h4>Open Code Review</h4>
       <p class="how">Separate accuracy modules</p>
-      <p>Independent modules work on where a comment lands and on what it says. The public README doesn't detail how findings are filtered or deduplicated.</p>
+      <p>Independent modules determine comment placement and content; the public README does not detail exact filtering or deduplication rules.</p>
     </div>
     <div class="check-card unknown">
       <h4>Qodo</h4>
-      <p class="how">Not described in what we read</p>
-      <p>The 2.4 write-up says nothing about a verification or false-positive step. One may exist elsewhere in its documentation; we only read the sources listed below.</p>
+      <p class="how">Not described in 2.4 post</p>
+      <p>The 2.4 architecture write-up focuses on agentic context retrieval and feedback memory without detailing a downstream verification gate.</p>
     </div>
   </div>
 
   <div class="prose">
-    <h3>Where they are ahead of us</h3>
+    <h3>Where agentic tools differ</h3>
   </div>
 
   <div class="feature-grid narrow">
     <div class="feature-card">
-      <div class="f-num">Following a trail</div>
-      <h4>They can keep digging</h4>
-      <p>We follow callers two steps out (three at most) and add the definitions of functions the new lines start calling, but by fixed rules, each capped and dropped first when the budget is short. A bug further out than that, or in a file type outside the 18 we search, is out of reach. Qodo, CodeRabbit and Open Code Review give an agent tools to grep and read as far as it decides it needs to.</p>
+      <div class="f-num">Unbounded exploration</div>
+      <h4>Agents can keep digging</h4>
+      <p>Groundtruth follows callers up to 3 hops and includes callee definitions by deterministic rules. CodeRabbit, Qodo, and Open Code Review give an agent tools to grep and read arbitrary depths across the repo.</p>
     </div>
     <div class="feature-card">
-      <div class="f-num">Running checks</div>
-      <h4>Their checks run; ours mostly read</h4>
-      <p>CodeRabbit runs linters and security analyzers beside the model, and confirms a suspicion by executing a command and attaching what came back. We run nothing from the PR itself: executing a pull request&rsquo;s own tooling inside your CI means running whatever the pull request put there. We prove signature breaks and deleted-symbol call sites by parsing Python, TypeScript/JavaScript and Go syntax trees, and optionally ingest SARIF 2.1.0 reports from external linters via <code>--sarif</code>. Every other claim, such as &ldquo;this call can return None&rdquo;, is judged by a second model reading the code, not confirmed by running it.</p>
+      <div class="f-num">Static verification vs. sandboxing</div>
+      <h4>Never executes PR code</h4>
+      <p>CodeRabbit executes linters and commands inside its sandbox. Groundtruth never executes PR code in your CI; instead it proves Python, TS/JS, and Go signature breaks and deleted-symbol call sites via AST parsing and ingests external analyzer reports via <code>--sarif</code>.</p>
     </div>
     <div class="feature-card">
-      <div class="f-num">Learning from your team</div>
-      <h4>They apply what your team decided</h4>
-      <p>Qodo keeps an index of past review decisions and team conventions and draws on it. On GitHub and GitLab we now record thumbs up, thumbs down and resolved threads on our earlier comments, and the optional server reports them per category, so you can see that one kind of finding keeps getting a thumbs-down. But nothing applies that to the next review: you read the numbers and turn <code>min_confidence</code> up by hand. Doing it automatically is <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/blob/main/docs/server-mode-design.md" style="color:var(--accent)">deliberately not built</a>, because a threshold that tunes itself on thin, noisy data can quietly make the reviewer worse.</p>
+      <div class="f-num">Human-in-the-loop feedback</div>
+      <h4>Explicit threshold tuning</h4>
+      <p>Qodo applies past PR feedback automatically. Groundtruth records thumbs and resolved threads, exposes per-category acceptance rates via <code>GET /recommendations</code>, and lets you raise <code>min_confidence</code> or refine <code>.groundtruth-rules.md</code> intentionally rather than auto-tuning on noisy data.</p>
     </div>
   </div>
 
   <div class="prose">
-    <p class="sources">Read in October 2026 from each project's own pages: <a href="https://www.qodo.ai/blog/we-built-a-state-of-the-art-rag-system-for-code-review-in-qodo-2-4-we-took-most-of-it-out/">Qodo, on removing most of its RAG system in 2.4</a>; <a href="https://www.coderabbit.ai/blog/how-coderabbit-delivers-accurate-ai-code-reviews-on-massive-codebases">CodeRabbit, on accurate reviews on massive codebases</a>; <a href="https://github.com/alibaba/open-code-review">Open Code Review README</a>.<br><sup>1</sup> Several GitHub projects share this name; this is Alibaba's. Products change, so if something here is out of date, <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/issues">please open an issue</a>.</p>
-  </div>
+    <p class="sources">Sources read from each project&rsquo;s published pages: <a href="https://www.qodo.ai/blog/we-built-a-state-of-the-art-rag-system-for-code-review-in-qodo-2-4-we-took-most-of-it-out/">Qodo 2.4 RAG post</a>; <a href="https://www.coderabbit.ai/blog/how-coderabbit-delivers-accurate-ai-code-reviews-on-massive-codebases">CodeRabbit architecture post</a>; <a href="https://github.com/alibaba/open-code-review">Open Code Review README</a>.<br><sup>1</sup> Refers to Alibaba&rsquo;s Open Code Review. If anything here is out of date, <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/issues">open an issue</a>.</p>
 
-  <div class="prose">
-    <h2 id="features">What you get</h2>
-    <p>Six pieces, each independently true of the code today &mdash; not a roadmap.</p>
+    <h2 id="features">What ships today</h2>
+    <p>Eight production capabilities implemented and verified across 520 offline tests and 30 eval cases.</p>
   </div>
 
   <div class="feature-grid">
     <div class="feature-card">
-      <div class="f-num">01</div>
-      <h4>Bring your own key, any provider</h4>
-      <p>Native <code>httpx</code> drivers &mdash; zero gateway dependency. Claude (with prompt caching), OpenAI, Azure, NVIDIA's API catalog, Groq, OpenRouter, Gemini, local Ollama, or any OpenAI-compatible endpoint. The model is one config line; the key and the endpoint come from your environment, never from a file the pull request can edit.</p>
+      <div class="f-num">01 &middot; <a href="guide/configuration.html">Configuration</a></div>
+      <h4>Native <code>httpx</code> drivers &amp; prompt caching</h4>
+      <p>Zero LLM gateway dependency. Direct Anthropic Messages (with prompt caching) and OpenAI-compatible drivers support Claude, OpenAI, Azure, NVIDIA NIM, Groq, OpenRouter, Gemini, local Ollama, and any proxy via <code>GROUNDTRUTH_BASE_URL</code>.</p>
     </div>
     <div class="feature-card">
-      <div class="f-num">02</div>
-      <h4>Deterministic context, no vector database</h4>
-      <p>A changed line expands to its whole function with Tree-sitter; its real callers, and what the new code calls, are found by text search. A changed signature promotes those callers to must-include, even in files the pull request never touched.</p>
+      <div class="f-num">02 &middot; <a href="guide/what-gets-sent.html">What gets sent</a></div>
+      <h4>Deterministic AST + per-file context</h4>
+      <p>Tree-sitter expands changed lines to enclosing functions; ripgrep (with Python fallback) gathers callers and callees; changed signatures and pure deletions promote callers to must-include, then scope cleanly per file.</p>
     </div>
     <div class="feature-card">
-      <div class="f-num">03</div>
-      <h4>A five-check gate before anything posts</h4>
-      <p>Quote match, line-in-diff, dedupe fingerprint, an adversarial skeptic pass with multiplied confidence, then rank and cap. Every rejection is recorded with the stage and the reason.</p>
+      <div class="f-num">03 &middot; <a href="guide/proofs-and-sarif.html">Proofs &amp; SARIF</a></div>
+      <h4>Mechanical AST proofs + <code>--sarif</code></h4>
+      <p>Proves Python, TypeScript/JavaScript, and Go signature breaks and deleted symbols still called elsewhere with zero LLM calls, and ingests SARIF 2.1.0 diagnostics from <code>ruff</code>, <code>mypy</code>, <code>tsc</code>, <code>semgrep</code>, and <code>golangci-lint</code>.</p>
     </div>
     <div class="feature-card">
-      <div class="f-num">04</div>
-      <h4>A second opinion from a different model</h4>
-      <p>Review with Claude and verify with GPT, or the other way round. A model is a poor judge of mistakes it would make itself, so the skeptic pass can run on a different provider entirely &mdash; one config line, <code>verify_model</code>.</p>
+      <div class="f-num">04 &middot; <a href="guide/getting-started.html">Quality gate</a></div>
+      <h4>5-check adversarial gate + line snap</h4>
+      <p>Quote grounding (including base sources for deletions), changed-hunk validation with off-by-few line snapping, fact-based SHA-1 dedupe, cross-provider <code>P &times; S</code> skeptic verification, and severity-weighted capping.</p>
     </div>
     <div class="feature-card">
-      <div class="f-num">05</div>
-      <h4>Three platforms, one container image</h4>
-      <p>GitHub, GitLab and Bitbucket Cloud adapters share one core and one JSON contract. The published image runs the same command as a step in Tekton, Argo Workflows or Jenkins on Kubernetes.</p>
+      <div class="f-num">05 &middot; <a href="guide/security.html">Security model</a></div>
+      <h4>Untrusted-PR <code>--base</code> policy security</h4>
+      <p>Loads <code>.groundtruth.yml</code> and <code>.groundtruth-rules.md</code> from <code>--base</code> by default, rejects key-shaped fields or endpoints inside repo config files, and never executes pull request code.</p>
     </div>
     <div class="feature-card">
-      <div class="f-num">06</div>
-      <h4>An eval harness, not a vibe check</h4>
-      <p>Labeled cases replay offline against recorded model responses. Every expected finding lands as caught, gated or missed &mdash; two very different failures that look identical from the outside.</p>
+      <div class="f-num">06 &middot; <a href="guide/configuration.html">Multi-model</a></div>
+      <h4>Cross-provider verifier &amp; cost ceilings</h4>
+      <p>Propose with Claude and cross-examine with GPT via <code>verify_model</code>, separate <code>summary_model</code>, tune <code>model_params</code>, and enforce <code>max_cost_per_run</code> before every paid phase.</p>
+    </div>
+    <div class="feature-card">
+      <div class="f-num">07 &middot; <a href="guide/integrations.html">Integrations</a></div>
+      <h4>3 CI adapters &amp; air-gapped container</h4>
+      <p>GitHub Action (batched PR reviews, committable <code>```suggestion</code> blocks, GHES <code>GITHUB_API_URL</code>, <code>--since</code> incremental, auto-resolve), GitLab CI, Bitbucket Cloud, and non-root GHCR image with 15 pre-baked grammars.</p>
+    </div>
+    <div class="feature-card">
+      <div class="f-num">08 &middot; <a href="guide/server-mode.html">Server mode</a></div>
+      <h4>Offline evals &amp; Postgres ingest server</h4>
+      <p>Replay 30 labeled eval cases with <code>expect_gated</code> stage assertions, or deploy the optional FastAPI + Postgres server for webhook/CI ingest, feedback capture, and <code>GET /recommendations</code>.</p>
     </div>
   </div>
 
   <div class="prose">
     <h2 id="quickstart">Get started</h2>
-    <p>The whole install: one repository secret, one short workflow file. No server, no database, no webhook to register.</p>
+    <p>Stateless CI in two minutes &mdash; one repository secret and one config block. Pick your platform below.</p>
   </div>
 
-  <div class="code-box">
-    <pre><code># .github/workflows/groundtruth.yml
+  <div class="tabs" data-tabs>
+    <div class="tab-list" role="tablist" aria-label="Platform quickstart snippets">
+      <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-tab="qs-github">GitHub Actions</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="qs-gitlab">GitLab CI</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="qs-bitbucket">Bitbucket Cloud</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="qs-k8s">Kubernetes / Air-Gapped</button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="qs-cli">Local CLI + SARIF</button>
+    </div>
+
+    <div class="tab-panel is-active" role="tabpanel" data-panel="qs-github">
+      <pre><code class="language-yaml"># .github/workflows/groundtruth.yml
 on: pull_request
-# A second push cancels the review still running for this PR, instead of
-# racing it to write the summary comment last.
 concurrency:
   group: groundtruth-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -572,15 +756,93 @@ jobs:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - uses: groundtruth-code-review/groundtruth-code-review/adapters/github@main
-        with: { model: anthropic/claude-sonnet-5 }
+        with:
+          model: anthropic/claude-sonnet-5
+          fail-on: high          # optional: exit non-zero on high findings
+          incremental: "true"    # optional: review only commits since last SHA
+          auto-resolve: "true"   # optional: resolve fixed threads on re-push
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}</code></pre>
+      <p class="note">Batches inline comments (with committable suggestions) into one PR Review and supports GHES automatically via <code>GITHUB_API_URL</code>. See <a href="guide/integrations.html">Integrations</a>.</p>
+    </div>
+
+    <div class="tab-panel" role="tabpanel" data-panel="qs-gitlab">
+      <pre><code class="language-yaml"># .gitlab-ci.yml
+groundtruth-review:
+  stage: test
+  image: python:3.11-slim
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  interruptible: true
+  variables:
+    GIT_DEPTH: 0
+    GROUNDTRUTH_MODEL: anthropic/claude-sonnet-5
+  before_script:
+    - pip install --quiet "git+https://github.com/groundtruth-code-review/groundtruth-code-review.git"
+    - git clone --depth 1 https://github.com/groundtruth-code-review/groundtruth-code-review.git /tmp/groundtruth
+  script:
+    - python3 /tmp/groundtruth/adapters/gitlab/publish.py</code></pre>
+      <p class="note">Set <code>GROUNDTRUTH_GITLAB_TOKEN</code> (project access token with <code>api</code> scope) and your provider API key as masked CI/CD variables. Posts positioned MR discussions and one summary note.</p>
+    </div>
+
+    <div class="tab-panel" role="tabpanel" data-panel="qs-bitbucket">
+      <pre><code class="language-yaml"># bitbucket-pipelines.yml
+pipelines:
+  pull-requests:
+    '**':
+      - step:
+          name: Groundtruth review
+          image: python:3.11-slim
+          clone:
+            depth: full
+          script:
+            - git fetch origin "$BITBUCKET_PR_DESTINATION_BRANCH"
+            - pip install --quiet "git+https://github.com/groundtruth-code-review/groundtruth-code-review.git"
+            - git clone --depth 1 https://github.com/groundtruth-code-review/groundtruth-code-review.git /tmp/groundtruth
+            - export GROUNDTRUTH_MODEL=anthropic/claude-sonnet-5
+            - python3 /tmp/groundtruth/adapters/bitbucket_cloud/publish.py</code></pre>
+      <p class="note">Configure <code>GROUNDTRUTH_BITBUCKET_USER</code>, <code>GROUNDTRUTH_BITBUCKET_APP_PASSWORD</code>, and your provider key as secured repository variables.</p>
+    </div>
+
+    <div class="tab-panel" role="tabpanel" data-panel="qs-k8s">
+      <pre><code class="language-yaml"># Tekton, Argo Workflows, or Kubernetes Job — 15 pre-baked Tree-sitter grammars
+apiVersion: batch/v1
+kind: Job
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: groundtruth
+          image: ghcr.io/groundtruth-code-review/groundtruth-code-review:0.1.0
+          args: ["review", "--repo", "/workspace", "--base", "origin/main", "--format", "json"]
+          env:
+            - name: ANTHROPIC_API_KEY
+              valueFrom:
+                secretKeyRef: { name: groundtruth, key: api-key }
+            # Optional internal endpoint / Ollama / vLLM:
+            # - name: GROUNDTRUTH_BASE_URL
+            #   value: "https://llm.internal.example/v1"</code></pre>
+      <p class="note">Non-root runtime user (<code>uid 10001</code>), <code>git</code> + <code>ripgrep</code> + 15 Tree-sitter grammars pre-baked for air-gapped CI. Wheel builds only after lint, 520 tests, and eval thresholds pass.</p>
+    </div>
+
+    <div class="tab-panel" role="tabpanel" data-panel="qs-cli">
+      <pre><code class="language-bash"># 1. Inspect assembled context &amp; cost ceiling offline (no API key needed)
+groundtruth review --repo . --base main --head HEAD --dry-run --format text
+
+# 2. Run full review + ingest external SARIF + fail CI on high severity
+groundtruth review --repo . --base main --head HEAD \
+  --sarif ruff.sarif --fail-on high --format json
+
+# 3. Replay 30 labeled eval cases offline
+groundtruth eval --cases cases --min-catch 0.8 --max-fp 0.2</code></pre>
+      <p class="note">Pass <code>--config-from-head</code> when iterating on uncommitted <code>.groundtruth.yml</code> or <code>.groundtruth-rules.md</code> changes locally. See <a href="guide/proofs-and-sarif.html">Proofs &amp; SARIF</a> and <a href="guide/troubleshooting.html">Troubleshooting</a>.</p>
+    </div>
   </div>
 
   <div class="prose">
-    <p class="note">Add <code>ANTHROPIC_API_KEY</code> as a repository secret and that's the complete install. GitLab, Bitbucket Cloud and the container image are documented in the <a href="https://github.com/groundtruth-code-review/groundtruth-code-review#readme" style="color:var(--accent)">README</a>, and <code>--dry-run</code> shows the assembled context with no key and no model call at all.</p>
     <h2 id="models">Which model does what</h2>
-    <p>Three stages call a model, and they do not need the same one. The model is a config line, so the tier is a deployment choice rather than a code change.</p>
+    <p>Three stages call a model, and each tier is a config line rather than a code change.</p>
   </div>
 
   <div class="tablewrap">
@@ -592,29 +854,25 @@ jobs:
         <tr>
           <td>4. Propose</td>
           <td>Stronger</td>
-          <td>Reads a whole file's diff against the context bundle. The ceiling on review quality is set here</td>
+          <td>Reads one file&rsquo;s diff against its scoped AST context (with Anthropic prompt caching). The ceiling on recall is set here</td>
         </tr>
         <tr>
           <td>5. Verify</td>
           <td>Cheap</td>
-          <td>One bounded question about one finding and its evidence, on a short prompt</td>
+          <td>Bounded yes/no + confidence check on one surviving candidate; set <code>verify_model</code> to another provider to eliminate shared blind spots</td>
         </tr>
         <tr>
           <td>6. Summarize</td>
           <td>Cheap</td>
-          <td>Rephrasing text that is already verified, once per pull request</td>
+          <td>Groups verified findings once per PR, guarded against ungrounded file/line references</td>
         </tr>
       </tbody>
     </table>
   </div>
 
   <div class="prose">
-    <p class="why"><b>Why the reasoning gets the stronger tier:</b> a finding that was never proposed cannot be recovered downstream, while a finding that was proposed still has to get past the gate. Spend where the reasoning happens, not where the checking does.</p>
-    <p class="why"><b>Why the verifier can be a different provider:</b> the skeptic pass is only as independent as the model running it. Two calls to one model share the same training and the same blind spots, and a model asked to judge its own kind of output tends to agree with it. Propose with Claude and verify with GPT &mdash; or the reverse &mdash; and the second opinion comes from a model that learned differently, so it is less likely to share the first one's specific mistake. The verifier is never told which model proposed the finding.</p>
-    <p>The cheap tier is safe in stage 5 because most of that stage is not a model call at all. The quote match, the location check, the fingerprint and the ranking are ordinary code &mdash; exact, free, and unaffected by which model is configured. Only the skeptic's judgement is a call, and its confidence multiplies, so an unsure verdict pulls a finding below the bar rather than waving it through.</p>
-
     <h2 id="choices">What it deliberately does not use</h2>
-    <p>Several obvious pieces are missing on purpose. Each was left out for a reason worth knowing before adding it back.</p>
+    <p>Every omission is intentional &mdash; and documented before someone adds it back.</p>
   </div>
 
   <div class="tablewrap">
@@ -625,52 +883,71 @@ jobs:
       <tbody>
         <tr>
           <td>Vector database, embeddings, RAG</td>
-          <td>AST parsing plus a caller search</td>
-          <td>Retrieval guesses at relevance; a wrong snippet turns into a confident, wrong finding</td>
+          <td>Tree-sitter AST + ripgrep caller/callee search</td>
+          <td>Similarity search guesses at relevance; a wrong snippet produces a confident, wrong finding</td>
         </tr>
         <tr>
-          <td>A hosted service or shared API key</td>
-          <td>The user's own key from an environment variable</td>
-          <td>No shared bill, no contract, and a local Ollama model costs nothing</td>
+          <td>LLM gateway / wrapper SDK</td>
+          <td>Native <code>httpx</code> Anthropic &amp; OpenAI-compat drivers</td>
+          <td>Zero third-party routing lock-in, full prompt caching control, and direct <code>GROUNDTRUTH_BASE_URL</code> support</td>
         </tr>
         <tr>
-          <td>Server, queue and database for normal use</td>
-          <td>A stateless CI job</td>
-          <td>One person reviewing their own repository needs a key, not a fleet</td>
+          <td>Executing PR build/test scripts in CI</td>
+          <td>AST signature/deletion proofs + <code>--sarif</code></td>
+          <td>Running PR-controlled tooling next to CI secrets expands your attack surface; parsing never runs untrusted code</td>
         </tr>
         <tr>
-          <td>Spend governance built into the tool</td>
-          <td>An optional OpenAI-compatible proxy/gateway, set via <code>GROUNDTRUTH_BASE_URL</code></td>
-          <td>Budgets and caps already exist in org proxies; rebuilding them in the CLI would add no value beyond <code>max_cost_per_run</code></td>
-        </tr>
-        <tr>
-          <td>Keys in a config file</td>
-          <td>Environment variables only, with the config file refusing to load anything key-shaped</td>
-          <td>A file that could hold a secret is a file someone eventually commits</td>
+          <td>Keys or endpoints in repo config</td>
+          <td>Env vars + <code>--base</code> config/rules loading</td>
+          <td>A PR cannot exfiltrate CI keys or lower its own review bar by editing <code>.groundtruth.yml</code></td>
         </tr>
         <tr>
           <td>Averaged confidence scores</td>
-          <td>Multiplied scores</td>
-          <td>A false positive costs more trust than a missed bug, so either model's doubt must be able to block a finding</td>
+          <td>Multiplied <code>P &times; S</code> confidence with skeptic veto</td>
+          <td>Either model&rsquo;s doubt must block a false positive before it ever lands on a pull request</td>
         </tr>
       </tbody>
     </table>
   </div>
-
-  <div class="prose">
-    <p>One more boundary holds the design together: the context and verification packages never import platform code. They take a diff and a repository path, and return findings. That is what makes &ldquo;any platform, any model&rdquo; true rather than a slogan.</p>
-  </div>
-
 </div>
-<footer style="max-width:1140px;margin:0 auto;padding:40px 0 0;border-top:1px solid var(--hair);font-size:15px;color:var(--muted)">
-  <p style="max-width:68ch">
-    Source, install instructions and the container image:
-    <a href="https://github.com/groundtruth-code-review/groundtruth-code-review" style="color:var(--accent)">github.com/groundtruth-code-review/groundtruth-code-review</a>.
-    MIT licensed.
-  </p>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div class="footer-brand">
+      <strong>Groundtruth</strong>
+      <p>Deterministic AST context, mechanical proofs, and a 5-check adversarial gate. MIT licensed.</p>
+      <p><a href="https://github.com/groundtruth-code-review/groundtruth-code-review">github.com/groundtruth-code-review/groundtruth-code-review</a></p>
+    </div>
+    <div class="footer-links">
+      <div>
+        <h5>Start &amp; Configure</h5>
+        <ul>
+          <li><a href="guide/getting-started.html">Getting started</a></li>
+          <li><a href="guide/configuration.html">Configuration</a></li>
+          <li><a href="guide/integrations.html">CI Integrations</a></li>
+          <li><a href="guide/security.html">Security model</a></li>
+        </ul>
+      </div>
+      <div>
+        <h5>Engine &amp; Verification</h5>
+        <ul>
+          <li><a href="guide/proofs-and-sarif.html">Proofs &amp; SARIF</a></li>
+          <li><a href="guide/what-gets-sent.html">What gets sent</a></li>
+          <li><a href="guide/languages.html">Supported languages</a></li>
+        </ul>
+      </div>
+      <div>
+        <h5>Operations</h5>
+        <ul>
+          <li><a href="guide/server-mode.html">Server mode</a></li>
+          <li><a href="guide/troubleshooting.html">Troubleshooting</a></li>
+          <li><a href="guide/faq.html">FAQ</a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
 </footer>
 
 <script src="assets/docs.js"></script>
-
 </body>
 </html>

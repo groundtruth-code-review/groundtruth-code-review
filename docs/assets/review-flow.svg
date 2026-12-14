@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -18 1516 384" role="img" aria-label="Seven-stage pipeline: a trigger passes base and head commits to git collection, which passes a diff and file versions to context building, which passes labeled code blocks to the review pass, which passes candidate findings to the quality gate, which passes verified findings to the summarize step and on to the publisher. Three stages call a model as a round trip: stage 4 sends a file diff and context and receives candidate findings on a stronger tier, stage 5 sends a finding and its evidence and receives a verdict and confidence on a cheap tier, stage 6 sends the verified findings and receives one grouped summary on a cheap tier. The gate drops findings that lack a quote, sit outside the diff, duplicate an earlier one, or score too low.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -18 1516 384" role="img" aria-label="Seven-stage pipeline: Trigger reads --base policy and starts git Collect; Context runs Tree-sitter and ripgrep to scope per-file context; Propose runs bounded parallel calls per file via native HTTPS drivers with prompt caching; Verify runs mechanical AST proofs, optional SARIF ingestion, quote grounding with line snapping, SHA-1 deduplication, and cross-provider P times S skeptic verification; Summarize grounds one grouped summary; Publish posts a batched PR review with committable suggestions and auto-resolve.">
 <style>
 /* ---- diagram marks ---- */
   .box { fill: #121a1b; stroke: #2b3a3b; stroke-width: 1.2; }
   .box.live { animation: pulse 14s linear infinite; animation-delay: calc(var(--i) * 2s); }
   .s-num { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 12px; fill: #5bd3c6; letter-spacing: .08em; }
   .s-name { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 17px; font-weight: 600; fill: #e8efed; }
-  .s-tech { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 11.5px; fill: #91a3a4; }
+  .s-tech { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: #91a3a4; }
   .wire { stroke: #2b3a3b; stroke-width: 1.2; fill: none; }
   .hand { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 12.5px; fill: #91a3a4; }
   .aside-label { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 12.5px; fill: #91a3a4; }
@@ -63,12 +63,12 @@
 
         <!-- the model and its tiers -->
         <rect class="pill" x="668" y="14" width="564" height="38" rx="19"></rect>
-        <text class="pill-text" x="950" y="38" text-anchor="middle">Native HTTPS drivers &#8212; your key</text>
+        <text class="pill-text" x="950" y="38" text-anchor="middle">Native HTTPS drivers &#183; prompt caching</text>
         <g>
           <rect class="tag" x="656" y="58" width="156" height="20" rx="10"></rect>
           <text class="tag-text" x="734" y="72" text-anchor="middle">stronger tier</text>
           <rect class="tag" x="876" y="58" width="148" height="20" rx="10"></rect>
-          <text class="tag-text" x="950" y="72" text-anchor="middle">cheap tier</text>
+          <text class="tag-text" x="950" y="72" text-anchor="middle">cheap tier (P&#215;S)</text>
           <rect class="tag" x="1092" y="58" width="148" height="20" rx="10"></rect>
           <text class="tag-text" x="1166" y="72" text-anchor="middle">cheap tier</text>
         </g>
@@ -83,8 +83,8 @@
           <line class="call" x1="1184" y1="84" x2="1184" y2="132" marker-end="url(#tip)"></line>
         </g>
         <g>
-          <text class="call-label" x="708" y="100" text-anchor="end">file diff +</text>
-          <text class="call-label" x="708" y="115" text-anchor="end">context &#8594;</text>
+          <text class="call-label" x="708" y="100" text-anchor="end">scoped diff</text>
+          <text class="call-label" x="708" y="115" text-anchor="end">+ context &#8594;</text>
           <text class="call-label" x="760" y="100">&#8592; candidate</text>
           <text class="call-label" x="760" y="115">findings</text>
           <text class="call-label" x="924" y="100" text-anchor="end">finding +</text>
@@ -93,7 +93,7 @@
           <text class="call-label" x="976" y="115">confidence</text>
           <text class="call-label" x="1140" y="100" text-anchor="end">verified</text>
           <text class="call-label" x="1140" y="115" text-anchor="end">findings &#8594;</text>
-          <text class="call-label" x="1192" y="100">&#8592; grouped</text>
+          <text class="call-label" x="1192" y="100">&#8592; grounded</text>
           <text class="call-label" x="1192" y="115">summary</text>
         </g>
         <g>
@@ -110,12 +110,12 @@
           <rect class="box live" style="--i:0" x="20" y="136" width="132" height="76" rx="5"></rect>
           <text class="s-num" x="36" y="160">01</text>
           <text class="s-name" x="36" y="182">Trigger</text>
-          <text class="s-tech" x="36" y="200">GitHub Actions</text>
+          <text class="s-tech" x="36" y="200">CI &#183; --base</text>
 
           <rect class="box live" style="--i:1" x="236" y="136" width="132" height="76" rx="5"></rect>
           <text class="s-num" x="252" y="160">02</text>
           <text class="s-name" x="252" y="182">Collect</text>
-          <text class="s-tech" x="252" y="200">git</text>
+          <text class="s-tech" x="252" y="200">git &#183; --since</text>
 
           <rect class="box live" style="--i:2" x="452" y="136" width="132" height="76" rx="5"></rect>
           <text class="s-num" x="468" y="160">03</text>
@@ -125,12 +125,13 @@
           <rect class="box live" style="--i:3" x="668" y="136" width="132" height="76" rx="5"></rect>
           <text class="s-num" x="684" y="160">04</text>
           <text class="s-name" x="684" y="182">Propose</text>
-          <text class="s-tech" x="684" y="200">1 call / file</text>
+          <text class="s-tech" x="684" y="200">parallel / file</text>
 
           <rect class="box live" style="--i:4" x="884" y="136" width="132" height="76" rx="5"></rect>
-          <text class="s-num" x="900" y="160">05</text>
-          <text class="s-name" x="900" y="182">Verify</text>
-          <text class="s-tech" x="900" y="200">gate &#183; SHA-1</text>
+          <text class="s-num" x="896" y="156">05</text>
+          <text class="s-name" x="896" y="177">Verify</text>
+          <text class="s-tech" x="896" y="193">gate &#183; AST proof</text>
+          <text class="s-tech" x="896" y="205">&#183; SARIF &#183; SHA-1</text>
 
           <rect class="box live" style="--i:5" x="1100" y="136" width="132" height="76" rx="5"></rect>
           <text class="s-num" x="1116" y="160">06</text>
@@ -140,7 +141,7 @@
           <rect class="box live" style="--i:6" x="1316" y="136" width="132" height="76" rx="5"></rect>
           <text class="s-num" x="1332" y="160">07</text>
           <text class="s-name" x="1332" y="182">Publish</text>
-          <text class="s-tech" x="1332" y="200">REST API</text>
+          <text class="s-tech" x="1332" y="200">batched review</text>
         </g>
 
         <!-- connectors, payload labels, travelling packets -->
@@ -153,18 +154,18 @@
           <line class="wire" x1="1232" y1="174" x2="1314" y2="174" marker-end="url(#tip)"></line>
         </g>
         <g text-anchor="middle">
-          <text class="hand" x="194" y="234">base +</text>
-          <text class="hand" x="194" y="251">head sha</text>
-          <text class="hand" x="410" y="234">diff +</text>
-          <text class="hand" x="410" y="251">file versions</text>
-          <text class="hand" x="626" y="234">labeled</text>
-          <text class="hand" x="626" y="251">code blocks</text>
-          <text class="hand" x="842" y="234">candidate</text>
-          <text class="hand" x="842" y="251">findings</text>
+          <text class="hand" x="194" y="234">base + head</text>
+          <text class="hand" x="194" y="251">+ --base cfg</text>
+          <text class="hand" x="410" y="234">diff + base/head</text>
+          <text class="hand" x="410" y="251">file sources</text>
+          <text class="hand" x="626" y="234">per-file</text>
+          <text class="hand" x="626" y="251">context blocks</text>
+          <text class="hand" x="842" y="234">candidates +</text>
+          <text class="hand" x="842" y="251">proofs + SARIF</text>
           <text class="hand" x="1058" y="234">verified,</text>
           <text class="hand" x="1058" y="251">ranked</text>
           <text class="hand" x="1273" y="234">findings +</text>
-          <text class="hand" x="1273" y="251">one summary</text>
+          <text class="hand" x="1273" y="251">suggestions</text>
         </g>
         <g>
           <circle class="packet" style="--i:0" cx="160" cy="174" r="5"></circle>
@@ -179,6 +180,6 @@
         <g color="#e39a63">
           <path class="drop" d="M 950 212 L 950 288" marker-end="url(#tip)"></path>
         </g>
-        <text class="drop-text" x="950" y="310" text-anchor="middle">dropped &#183; no quote &#183; duplicate &#183; low confidence</text>
-        <text class="drop-text" x="950" y="326" text-anchor="middle">each rejection keeps its reason</text>
+        <text class="drop-text" x="950" y="310" text-anchor="middle">dropped &#183; no quote &#183; bad line &#183; duplicate &#183; low P&#215;S</text>
+        <text class="drop-text" x="950" y="326" text-anchor="middle">AST proofs skip skeptic &#183; each drop keeps its reason</text>
       </svg>
