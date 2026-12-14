@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>What gets sent &middot; Groundtruth</title>
-<meta name="description" content="Exactly what leaves your repository on each model call, where it goes, and what never leaves at all.">
+<meta name="description" content="Per-file context scoping, per-finding skeptic evidence, Anthropic prompt caching, local pricing, and what never leaves your repo.">
 <meta name="color-scheme" content="light dark">
 <meta property="og:title" content="What gets sent &middot; Groundtruth">
-<meta property="og:description" content="Exactly what leaves your repository on each model call, where it goes, and what never leaves at all.">
+<meta property="og:description" content="Per-file context scoping, per-finding skeptic evidence, Anthropic prompt caching, local pricing, and what never leaves your repo.">
 <meta property="og:type" content="article">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='7' r='4.6' fill='none' stroke='%230c6b64' stroke-width='1.8'/%3E%3Cpath d='M10.4 10.4 L14 14' stroke='%230c6b64' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -17,12 +17,15 @@
 
 <nav class="topbar">
   <div class="topbar-inner">
+    <button type="button" class="icon-btn mobile-nav-btn" data-sidebar-toggle aria-label="Toggle navigation">&#9776;</button>
     <span class="brand"><a href="../index.html" style="color:inherit;text-decoration:none">Groundtruth</a></span>
     <span class="topnav">
       <a href="../index.html#stages">How it works</a>
       <a href="../index.html#why">Why</a>
       <a href="getting-started.html">Docs</a>
       <a href="https://github.com/groundtruth-code-review/groundtruth-code-review">GitHub</a>
+      <button type="button" class="search-trigger" data-search-open aria-label="Search docs"><span>Search docs</span><kbd>⌘K</kbd></button>
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle color theme" title="Toggle light/dark theme">&#9681;</button>
     </span>
   </div>
 </nav>
@@ -30,21 +33,37 @@
 <div class="wrap">
   <div class="doc-layout with-toc">
     <aside class="sidebar">
-      <h5>Guide</h5>
-      <ul>
-        <li><a href="getting-started.html">Getting started</a></li>
-        <li><a href="configuration.html">Configuration</a></li>
-        <li><a href="integrations.html">Integrations</a></li>
-        <li><a href="what-gets-sent.html" class="current">What gets sent</a></li>
-        <li><a href="languages.html">Language support</a></li>
-        <li><a href="troubleshooting.html">Troubleshooting</a></li>
-        <li><a href="faq.html">FAQ</a></li>
-      </ul>
+      <div class="sidebar-group"><h5>Start</h5>
+        <ul>
+          <li><a href="getting-started.html">Getting started</a></li>
+          <li><a href="configuration.html">Configuration</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Architecture</h5>
+        <ul>
+          <li><a href="proofs-and-sarif.html">Proofs & SARIF</a></li>
+          <li><a href="what-gets-sent.html" class="current">What gets sent</a></li>
+          <li><a href="languages.html">Language support</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Production</h5>
+        <ul>
+          <li><a href="integrations.html">Integrations</a></li>
+          <li><a href="security.html">Security & trust model</a></li>
+          <li><a href="server-mode.html">Server mode & feedback</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Reference</h5>
+        <ul>
+          <li><a href="troubleshooting.html">Troubleshooting</a></li>
+          <li><a href="faq.html">FAQ</a></li>
+        </ul>
+      </div>
     </aside>
 
     <main class="doc-body prose">
 <h1>What gets sent to the model</h1>
-      <p class="doc-lede">This is the question a security review asks first, so here it is precisely, per call, from the code that makes them.</p>
+      <p class="doc-lede">This is the question a security review asks first, so here it is precisely, per call, straight from the modules that build the prompts.</p>
 
       <h2 id="three-calls-and-what-each-carries">Three calls, and what each carries<a class="h-anchor" href="#three-calls-and-what-each-carries" aria-label="Link to this section">#</a></h2>
       <div class="tablewrap">
@@ -53,49 +72,54 @@
           <tbody>
             <tr>
               <td>Stage 4 &mdash; propose</td>
-              <td>One changed file's diff, plus the assembled context bundle: the enclosing functions of changed lines, the callers of any changed function and, by default, their callers, and the definitions of functions the changed lines call.</td>
-              <td>One per changed file</td>
+              <td>One changed file&rsquo;s diff (or hunk group if over <code>max_diff_tokens_per_call</code>), plus its <b>per-file scoped context</b> from <code>blocks_for_file</code>: enclosing functions, callers of changed functions, callees on added lines, and deleted-symbol blocks.</td>
+              <td>One per changed file (or hunk group), bounded by <code>max_concurrency</code></td>
             </tr>
             <tr>
               <td>Stage 5 &mdash; verify</td>
-              <td>One finding's title, category and quoted line, plus the evidence pool &mdash; the whole diff and every context block.</td>
-              <td>One per candidate finding that passed the free checks</td>
+              <td>One candidate finding&rsquo;s title, category, optional explanation, and quoted line, plus <b>per-finding scoped evidence</b>: that file&rsquo;s rendered diff and <code>blocks_for_file</code> context blocks.</td>
+              <td>One per unproved AI candidate that passed free checks</td>
             </tr>
             <tr>
               <td>Stage 6 &mdash; summarize</td>
-              <td>The verified findings only: severity, file, line, category, title and quoted line for each. No diff, no context.</td>
+              <td>Verified findings only: severity, file, line, category, title, quoted line, and explanation. No full diff, no context blocks.</td>
               <td>One per pull request</td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p>Stages 1, 2, 3 and 7 make no model call at all. Parsing, the caller search, the quote match, the fingerprinting and the ranking all happen locally.</p>
+      <p>Stages 1, 2, 3, and 7 make zero model calls. Git diffing, Tree-sitter parsing, caller/callee search, deterministic AST proofs, SARIF parsing, quote grounding, fingerprinting, and ranking all happen locally.</p>
+
+      <h2 id="per-file-scoping-and-pure-deletions">Per-file scoping and pure deletions<a class="h-anchor" href="#per-file-scoping-and-pure-deletions" aria-label="Link to this section">#</a></h2>
+      <p>Large pull requests often touch dozens of files across unrelated modules. Instead of sending every file&rsquo;s callers to every review call, <code>blocks_for_file(ctx.blocks, path)</code> tags each context block with its <code>source_files</code> so each file&rsquo;s review prompt &mdash; and each finding&rsquo;s stage-5 skeptic prompt &mdash; sees only the context relevant to that file.</p>
+      <p>For pure-deletion diffs (removing lines inside a function, removing a type definition, or deleting an entire file), <code>diffmap.py</code> tracks <code>deleted_lines</code> and <code>is_deleted</code>, and <code>engine.py</code> pulls the deleted function or type chunks from <code>base_sources</code> (labeled <code>#L..-.. (deleted)</code>). Callers of deleted functions are promoted to must-include, and deleted-line findings ground against base source rather than failing because the lines are gone from <code>HEAD</code>.</p>
+
+      <h2 id="anthropic-prompt-caching-local-cost-tracking">Anthropic prompt caching &amp; local cost tracking<a class="h-anchor" href="#anthropic-prompt-caching-local-cost-tracking" aria-label="Link to this section">#</a></h2>
+      <p>When calling Anthropic&rsquo;s Messages API (<code>anthropic/...</code> or <code>claude-...</code>), <code>llm/providers.py</code> automatically attaches <code>cache_control: {"type": "ephemeral"}</code> to the system prompt (which carries <code>.groundtruth-rules.md</code>) and any shared <code>cache_context</code> block. Across multi-file PRs and parallel skeptic checks, repeated prefixes hit Anthropic&rsquo;s prompt cache instead of paying full input rate on every call.</p>
+      <div class="callout ok"><b>Pricing and estimates stay 100% local.</b> Token estimates (~3.5 chars/token) and cost calculations use Groundtruth&rsquo;s bundled pricing registry (<code>src/groundtruth_review/llm/pricing.py</code>) &mdash; zero external gateway calls. Every run reports both pre-flight <code>estimated_cost_usd</code> and provider-reported usage (<code>actual_prompt_tokens</code>, <code>actual_completion_tokens</code>, <code>actual_cached_tokens</code>, and <code>actual_cost_usd</code>) in its JSON output.</div>
 
       <h2 id="what-never-leaves">What never leaves<a class="h-anchor" href="#what-never-leaves" aria-label="Link to this section">#</a></h2>
       <ul>
-        <li><b>Files outside the diff and outside the context bundle.</b> The rest of the repository is never read into a prompt. A file is only included if it was changed, if it contains a caller of a changed function or a caller of that caller, or if it defines a function the changed lines call. <code>caller_depth: 1</code> and <code>include_callees: false</code> narrow that to direct callers, and <code>--dry-run</code> lists exactly what would be sent.</li>
-        <li><b>Your key, anywhere but the provider.</b> It is read from the environment and used to authenticate the call to the provider you chose. It is never written to a file, never logged, and the config loader refuses to start if it finds something key-shaped in <code>.groundtruth.yml</code>.</li>
-        <li><b>To a server the reviewed code chooses.</b> The endpoint cannot be set from <code>.groundtruth.yml</code>, because that file can be edited by the pull request under review. Only the environment and the command line &mdash; the place your key lives &mdash; can say where requests go.</li>
-        <li><b>Telemetry.</b> There is none. There is no service operated by this project for anything to be sent to &mdash; no accounts, no hosted component, no phone-home.</li>
+        <li><b>Files outside the diff and assembled context.</b> Unrelated files in the repository are never read into a prompt. Setting <code>caller_depth: 1</code> and <code>include_callees: false</code> narrows context further to direct callers only, and <code>--dry-run</code> previews the exact context before any network call.</li>
+        <li><b>Your API key, anywhere except the provider header.</b> Keys are read only from environment variables, scrubbed from error logs by <code>redact.py</code>, and banned from <code>.groundtruth.yml</code>.</li>
+        <li><b>To an endpoint chosen by the pull request.</b> Endpoints cannot live in <code>.groundtruth.yml</code>; only environment variables and CLI flags set by the runner owner decide where requests go.</li>
+        <li><b>Telemetry.</b> Groundtruth has no telemetry, no analytics ping, and no project-operated backend.</li>
       </ul>
 
-      <div class="callout ok"><b>The cost estimate is local.</b> Token counting and pricing use Groundtruth's built-in heuristic tokenizer and bundled local price table (<code>llm/pricing.py</code>) &mdash; zero external gateway dependencies. Estimating a review &mdash; including <code>--dry-run</code> &mdash; makes no network call, which is why a dry run works with no key at all.</div>
-
-      <h2 id="where-it-goes">Where it goes<a class="h-anchor" href="#where-it-goes" aria-label="Link to this section">#</a></h2>
+      <h2 id="where-requests-go">Where requests go<a class="h-anchor" href="#where-requests-go" aria-label="Link to this section">#</a></h2>
       <ul>
-        <li><b>Straight to your provider</b> by default via native <code>httpx</code> drivers (Anthropic Messages API with prompt caching, or OpenAI-compatible Chat Completions for OpenAI, Azure, NVIDIA NIM, Groq, OpenRouter, and Gemini), called directly from the CI job with your key.</li>
-        <li><b>To any endpoint you name</b> with <code>GROUNDTRUTH_BASE_URL</code> or <code>--base-url</code> &mdash; NVIDIA's API catalog, Azure, a model on your own hardware, or any self-hosted OpenAI-compatible proxy/gateway (authenticated with <code>GROUNDTRUTH_API_KEY</code> or <code>OPENAI_API_KEY</code>). Point it at a proxy you run and nothing talks to a provider except infrastructure you control, which is also where org-wide spend caps and audit logs belong.</li>
-        <li><b>Nowhere at all</b> if you point <code>model</code> at <code>ollama/&lt;model&gt;</code>. Every call goes to a local endpoint, no key exists, and no code leaves the machine running the review.</li>
+        <li><b>Directly to your configured provider</b> via Groundtruth&rsquo;s native <code>httpx</code> client (Anthropic Messages, OpenAI Chat Completions, Azure OpenAI, NVIDIA NIM, Groq, OpenRouter, or Gemini).</li>
+        <li><b>To an internal proxy or self-hosted endpoint</b> via <code>GROUNDTRUTH_BASE_URL</code> / <code>--base-url</code> (authenticated with <code>GROUNDTRUTH_API_KEY</code>, <code>OPENAI_API_KEY</code>, or the stage&rsquo;s provider key), letting org gateways enforce spend limits and central audit logs.</li>
+        <li><b>Nowhere at all</b> with <code>model: ollama/&lt;model&gt;</code>, where every call stays on <code>http://localhost:11434/v1</code> (or <code>OLLAMA_API_BASE</code>) and no code leaves your runner.</li>
       </ul>
 
       <h2 id="the-optional-ingest-server">The optional ingest server<a class="h-anchor" href="#the-optional-ingest-server" aria-label="Link to this section">#</a></h2>
-      <p>Only if you set <code>GROUNDTRUTH_INGEST_URL</code>, which is unset by default. After the review has posted, the adapter then sends that run's result to the URL you gave: each finding's file, line, category, severity, title and quoted line of code, the summary, the model and the cost estimate. On GitHub and GitLab it also sends the fingerprints of its earlier findings with counts of the thumbs up, thumbs down and resolved threads they received; that part carries no code. The server is one you run yourself, so none of this goes to this project. Unset, nothing is sent and the adapter makes no extra calls to your platform.</p>
+      <p>Only if you explicitly set <code>GROUNDTRUTH_INGEST_URL</code> (and <code>GROUNDTRUTH_INGEST_TOKEN</code>). When configured, the CI adapter POSTs the run&rsquo;s JSON outcome &mdash; findings, dropped candidates, model/cost stats, and any collected thumbs-up/down or resolved-thread signals on GitHub/GitLab &mdash; to your own self-hosted <a href="server-mode.html">server mode</a> instance. Leave it unset and nothing is emitted beyond PR comments.</p>
 
       <h2 id="retention">Retention<a class="h-anchor" href="#retention" aria-label="Link to this section">#</a></h2>
-      <p>Groundtruth stores nothing. It is a process that starts, reads a diff and exits &mdash; no database, no cache, no artifacts beyond the comments it posts. The one piece of state it keeps between runs is the list of fingerprints in the summary comment on your own pull request, and a fingerprint is a SHA-1 of the file path, the surrounding code and the category &mdash; not the code itself.</p>
-      <p>What your provider retains is your provider's policy, and worth reading. If that answer is unacceptable for your codebase, the local-model path exists precisely for that case.</p>
+      <p>The CLI process is stateless: it starts, reads a diff, prints JSON/text, and exits. The only state carried between pushes without server mode is a list of SHA-1 finding fingerprints and the last-reviewed SHA inside hidden HTML comments in the PR&rsquo;s summary comment.</p>
       <div class="doc-nextprev">
-        <span>&larr; <a href="integrations.html">Integrations</a></span>
+        <span>&larr; <a href="proofs-and-sarif.html">Proofs & SARIF</a></span>
         <span><a href="languages.html">Language support</a> &rarr;</span>
       </div>
     </main>
@@ -103,8 +127,10 @@
       <h5>On this page</h5>
       <ul>
           <li><a href="#three-calls-and-what-each-carries">Three calls, and what each carries</a></li>
+          <li><a href="#per-file-scoping-and-pure-deletions">Per-file scoping and pure deletions</a></li>
+          <li><a href="#anthropic-prompt-caching-local-cost-tracking">Anthropic prompt caching &amp; local cost tracking</a></li>
           <li><a href="#what-never-leaves">What never leaves</a></li>
-          <li><a href="#where-it-goes">Where it goes</a></li>
+          <li><a href="#where-requests-go">Where requests go</a></li>
           <li><a href="#the-optional-ingest-server">The optional ingest server</a></li>
           <li><a href="#retention">Retention</a></li>
       </ul>

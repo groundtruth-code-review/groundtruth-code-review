@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Security & trust model &middot; Groundtruth</title>
+<meta name="description" content="Untrusted PR threat model, --base config loading, env-only secrets and endpoints, zero code execution, log redaction, and non-root runtime.">
+<meta name="color-scheme" content="light dark">
+<meta property="og:title" content="Security & trust model &middot; Groundtruth">
+<meta property="og:description" content="Untrusted PR threat model, --base config loading, env-only secrets and endpoints, zero code execution, log redaction, and non-root runtime.">
+<meta property="og:type" content="article">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='7' r='4.6' fill='none' stroke='%230c6b64' stroke-width='1.8'/%3E%3Cpath d='M10.4 10.4 L14 14' stroke='%230c6b64' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+
+<nav class="topbar">
+  <div class="topbar-inner">
+    <button type="button" class="icon-btn mobile-nav-btn" data-sidebar-toggle aria-label="Toggle navigation">&#9776;</button>
+    <span class="brand"><a href="../index.html" style="color:inherit;text-decoration:none">Groundtruth</a></span>
+    <span class="topnav">
+      <a href="../index.html#stages">How it works</a>
+      <a href="../index.html#why">Why</a>
+      <a href="getting-started.html">Docs</a>
+      <a href="https://github.com/groundtruth-code-review/groundtruth-code-review">GitHub</a>
+      <button type="button" class="search-trigger" data-search-open aria-label="Search docs"><span>Search docs</span><kbd>⌘K</kbd></button>
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle color theme" title="Toggle light/dark theme">&#9681;</button>
+    </span>
+  </div>
+</nav>
+
+<div class="wrap">
+  <div class="doc-layout with-toc">
+    <aside class="sidebar">
+      <div class="sidebar-group"><h5>Start</h5>
+        <ul>
+          <li><a href="getting-started.html">Getting started</a></li>
+          <li><a href="configuration.html">Configuration</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Architecture</h5>
+        <ul>
+          <li><a href="proofs-and-sarif.html">Proofs & SARIF</a></li>
+          <li><a href="what-gets-sent.html">What gets sent</a></li>
+          <li><a href="languages.html">Language support</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Production</h5>
+        <ul>
+          <li><a href="integrations.html">Integrations</a></li>
+          <li><a href="security.html" class="current">Security & trust model</a></li>
+          <li><a href="server-mode.html">Server mode & feedback</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Reference</h5>
+        <ul>
+          <li><a href="troubleshooting.html">Troubleshooting</a></li>
+          <li><a href="faq.html">FAQ</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="doc-body prose">
+<h1>Security &amp; trust model</h1>
+      <p class="doc-lede">Code review bots run in CI with access to provider API keys and repository write tokens while reading diffs authored by untrusted contributors. Groundtruth is engineered around that boundary from the config loader out.</p>
+
+      <h2 id="the-untrusted-pr-threat-model">The untrusted-PR threat model<a class="h-anchor" href="#the-untrusted-pr-threat-model" aria-label="Link to this section">#</a></h2>
+      <p>When a pull request comes from a fork &mdash; especially on workflows using <code>pull_request_target</code> so the job can post comments back to the PR &mdash; the PR author controls the diff, <code>.groundtruth.yml</code>, <code>.groundtruth-rules.md</code>, and every script or build tool inside the checked-out branch, while your CI environment holds live LLM API keys and SCM tokens.</p>
+      <p>Groundtruth treats everything inside the PR&rsquo;s head commit as untrusted input and isolates secrets, endpoints, and execution away from it.</p>
+
+      <h2 id="config-rules-loaded-from-base-by-default">Config &amp; rules loaded from --base by default<a class="h-anchor" href="#config-rules-loaded-from-base-by-default" aria-label="Link to this section">#</a></h2>
+      <p><code>cli.py</code> reads both <code>.groundtruth.yml</code> and <code>.groundtruth-rules.md</code> from <code>--base</code> via <code>git show &lt;base&gt;:...</code> unless you explicitly pass <code>--config</code> or <code>--config-from-head</code>.</p>
+      <p>Because the PR cannot modify the base branch, an untrusted contributor cannot:</p>
+      <ul>
+        <li>Inject prompt-override instructions into <code>.groundtruth-rules.md</code> (e.g., telling the reviewer to ignore security issues in a backdoored file).</li>
+        <li>Lower <code>min_confidence</code>, disable <code>proofs</code>, or add <code>exclude_paths</code> to hide malicious files from review.</li>
+        <li>Raise <code>max_cost_per_run</code> or crank up <code>max_tokens</code> to run up your API bill.</li>
+      </ul>
+      <p>Use <code>--config-from-head</code> only when testing your own local config changes before they land on <code>main</code>.</p>
+
+      <h2 id="api-keys-and-endpoints-are-env-only">API keys and endpoints are env-only<a class="h-anchor" href="#api-keys-and-endpoints-are-env-only" aria-label="Link to this section">#</a></h2>
+      <p><code>src/groundtruth_review/config.py</code> enforces two hard invariants on <code>.groundtruth.yml</code>:</p>
+      <ul>
+        <li><b>No keys in config.</b> Any string matching common key prefixes (<code>sk-...</code>) or opaque 32+ character tokens causes <code>ConfigError</code> at startup, naming the offending field so secrets are never accidentally committed.</li>
+        <li><b>No endpoints in config.</b> Keys that control request destinations (<code>llm_base_url</code>, <code>base_url</code>, <code>api_base</code>, <code>verify_base_url</code>, <code>summary_base_url</code>) are rejected by name. An endpoint decides where your <code>Authorization</code> or <code>x-api-key</code> header is transmitted; only the runner&rsquo;s environment (<code>GROUNDTRUTH_BASE_URL</code>, <code>GROUNDTRUTH_VERIFY_BASE_URL</code>, <code>GROUNDTRUTH_SUMMARY_BASE_URL</code>) or CLI flags can set it.</li>
+        <li><b>Strict parameter allowlist.</b> <code>model_params</code> accepts only <code>temperature</code> (0&ndash;2), <code>top_p</code> (0&ndash;1), and <code>max_tokens</code> (1&ndash;65,536), and rejects <code>stream</code> &mdash; preventing extra HTTP headers or arbitrary client kwargs from being smuggled through YAML.</li>
+      </ul>
+
+      <h2 id="zero-execution-of-pr-code">Zero execution of PR code<a class="h-anchor" href="#zero-execution-of-pr-code" aria-label="Link to this section">#</a></h2>
+      <p>Unlike agentic reviewers that run test suites, linters, or shell commands inside the repository under review, Groundtruth <b>never executes code from the repository</b>:</p>
+      <ul>
+        <li>It invokes only <code>git</code> (for diffs and <code>git show</code>) and optionally <code>rg</code> (for text search).</li>
+        <li>AST chunking and deterministic proofs parse syntax trees in memory with Tree-sitter; nothing is imported or evaluated.</li>
+        <li>If you want linter checks, run your linter in a separate sandboxed CI step (with no LLM secrets in its environment) and pass its SARIF JSON file to Groundtruth via <code>--sarif</code>.</li>
+      </ul>
+
+      <h2 id="prompt-injection-and-output-boundaries">Prompt-injection and output boundaries<a class="h-anchor" href="#prompt-injection-and-output-boundaries" aria-label="Link to this section">#</a></h2>
+      <p>Even if malicious comments or strings in a diff attempt prompt injection against stage 4, structural guards constrain what can reach a pull request:</p>
+      <ul>
+        <li>Stage 4 findings must quote verbatim code inside <code>&lt;diff&gt;</code> and resolve to a line inside a changed hunk (enforced deterministically by <code>hallucination.py</code>).</li>
+        <li>Stage 6 (<code>summary.py</code>) uses a whitelist check (<code>mentions_only_verified_files</code>) so summary text naming any file outside the verified set is discarded.</li>
+        <li>Logs go to <code>stderr</code> and findings go to <code>stdout</code> as structured JSON &mdash; adapters never eval or shell-interpolate model output.</li>
+      </ul>
+
+      <h2 id="secret-redaction-in-logs">Secret redaction in logs<a class="h-anchor" href="#secret-redaction-in-logs" aria-label="Link to this section">#</a></h2>
+      <p>Public repositories expose CI logs to the world, and upstream HTTP errors occasionally echo authentication headers or partial keys. Two layers protect logs:</p>
+      <ul>
+        <li><code>src/groundtruth_review/redact.py</code> masks <code>sk-*</code>, <code>nvapi-*</code>, GitHub tokens (<code>ghp_</code>, <code>gho_</code>, <code>ghu_</code>, <code>ghs_</code>, <code>ghr_</code>), AWS keys (<code>AKIA...</code>), <code>Bearer &lt;token&gt;</code>, and 32+ character opaque strings with <code>[redacted]</code>, keeping only the first line truncated to 240 characters.</li>
+        <li><code>src/groundtruth_review/llm/errors.py</code> explicitly scrubs the active <code>api_key</code> via <code>sanitize_error_text</code> before raising or logging <code>LlmAuthError</code>, <code>LlmRateLimitError</code>, or <code>LlmResponseError</code>.</li>
+      </ul>
+
+      <h2 id="non-root-container-server-auth">Non-root container &amp; server auth<a class="h-anchor" href="#non-root-container-server-auth" aria-label="Link to this section">#</a></h2>
+      <ul>
+        <li><b>Unprivileged container user:</b> the runtime stage in <code>Dockerfile</code> drops root privileges to <code>USER reviewer</code> (<code>uid 10001</code>), pre-bakes 15 grammars so no network fetches occur at runtime, and sets <code>git safe.directory '*'</code> globally for read-only mounted workspaces.</li>
+        <li><b>Fail-closed ingest server:</b> the optional <a href="server-mode.html">server mode</a> API requires <code>GROUNDTRUTH_INGEST_TOKEN</code> verified via constant-time <code>hmac.compare_digest</code>, failing closed with HTTP <code>503</code> when unset unless <code>GROUNDTRUTH_ALLOW_UNAUTHENTICATED=1</code> is explicitly enabled for local dev.</li>
+      </ul>
+      <div class="doc-nextprev">
+        <span>&larr; <a href="integrations.html">Integrations</a></span>
+        <span><a href="server-mode.html">Server mode & feedback</a> &rarr;</span>
+      </div>
+    </main>
+    <aside class="toc">
+      <h5>On this page</h5>
+      <ul>
+          <li><a href="#the-untrusted-pr-threat-model">The untrusted-PR threat model</a></li>
+          <li><a href="#config-rules-loaded-from-base-by-default">Config &amp; rules loaded from --base by default</a></li>
+          <li><a href="#api-keys-and-endpoints-are-env-only">API keys and endpoints are env-only</a></li>
+          <li><a href="#zero-execution-of-pr-code">Zero execution of PR code</a></li>
+          <li><a href="#prompt-injection-and-output-boundaries">Prompt-injection and output boundaries</a></li>
+          <li><a href="#secret-redaction-in-logs">Secret redaction in logs</a></li>
+          <li><a href="#non-root-container-server-auth">Non-root container &amp; server auth</a></li>
+      </ul>
+    </aside>
+  </div>
+</div>
+
+<footer style="max-width:1140px;margin:0 auto;padding:40px 20px 0;border-top:1px solid var(--hair);font-size:15px;color:var(--muted)">
+  <p style="max-width:68ch">
+    Source and issues:
+    <a href="https://github.com/groundtruth-code-review/groundtruth-code-review" style="color:var(--accent)">github.com/groundtruth-code-review/groundtruth-code-review</a>.
+    MIT licensed. This guide is generated from <code>docs/build_guide.py</code>.
+  </p>
+</footer>
+
+<script src="../assets/docs.js"></script>
+</body>
+</html>

@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Getting started &middot; Groundtruth</title>
-<meta name="description" content="How to install Groundtruth on GitHub, GitLab, Bitbucket Cloud or any container CI, and run your first review.">
+<meta name="description" content="Install Groundtruth on GitHub, GitLab, Bitbucket Cloud or container CI, run --dry-run, and see what lands on a PR.">
 <meta name="color-scheme" content="light dark">
 <meta property="og:title" content="Getting started &middot; Groundtruth">
-<meta property="og:description" content="How to install Groundtruth on GitHub, GitLab, Bitbucket Cloud or any container CI, and run your first review.">
+<meta property="og:description" content="Install Groundtruth on GitHub, GitLab, Bitbucket Cloud or container CI, run --dry-run, and see what lands on a PR.">
 <meta property="og:type" content="article">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='7' r='4.6' fill='none' stroke='%230c6b64' stroke-width='1.8'/%3E%3Cpath d='M10.4 10.4 L14 14' stroke='%230c6b64' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -17,12 +17,15 @@
 
 <nav class="topbar">
   <div class="topbar-inner">
+    <button type="button" class="icon-btn mobile-nav-btn" data-sidebar-toggle aria-label="Toggle navigation">&#9776;</button>
     <span class="brand"><a href="../index.html" style="color:inherit;text-decoration:none">Groundtruth</a></span>
     <span class="topnav">
       <a href="../index.html#stages">How it works</a>
       <a href="../index.html#why">Why</a>
       <a href="getting-started.html">Docs</a>
       <a href="https://github.com/groundtruth-code-review/groundtruth-code-review">GitHub</a>
+      <button type="button" class="search-trigger" data-search-open aria-label="Search docs"><span>Search docs</span><kbd>⌘K</kbd></button>
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle color theme" title="Toggle light/dark theme">&#9681;</button>
     </span>
   </div>
 </nav>
@@ -30,47 +33,72 @@
 <div class="wrap">
   <div class="doc-layout with-toc">
     <aside class="sidebar">
-      <h5>Guide</h5>
-      <ul>
-        <li><a href="getting-started.html" class="current">Getting started</a></li>
-        <li><a href="configuration.html">Configuration</a></li>
-        <li><a href="integrations.html">Integrations</a></li>
-        <li><a href="what-gets-sent.html">What gets sent</a></li>
-        <li><a href="languages.html">Language support</a></li>
-        <li><a href="troubleshooting.html">Troubleshooting</a></li>
-        <li><a href="faq.html">FAQ</a></li>
-      </ul>
+      <div class="sidebar-group"><h5>Start</h5>
+        <ul>
+          <li><a href="getting-started.html" class="current">Getting started</a></li>
+          <li><a href="configuration.html">Configuration</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Architecture</h5>
+        <ul>
+          <li><a href="proofs-and-sarif.html">Proofs & SARIF</a></li>
+          <li><a href="what-gets-sent.html">What gets sent</a></li>
+          <li><a href="languages.html">Language support</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Production</h5>
+        <ul>
+          <li><a href="integrations.html">Integrations</a></li>
+          <li><a href="security.html">Security & trust model</a></li>
+          <li><a href="server-mode.html">Server mode & feedback</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Reference</h5>
+        <ul>
+          <li><a href="troubleshooting.html">Troubleshooting</a></li>
+          <li><a href="faq.html">FAQ</a></li>
+        </ul>
+      </div>
     </aside>
 
     <main class="doc-body prose">
 <h1>Getting started</h1>
-      <p class="doc-lede">A review is one command that reads a diff and exits. There is no server to run, no database to provision and no webhook to register &mdash; so installing it means adding a job to CI you already have.</p>
+      <p class="doc-lede">A review is one CLI command that reads a diff and exits. There is no server required, no database to provision and no webhook to register &mdash; so installing it means adding a job to the CI you already run.</p>
 
       <h2 id="what-you-need">What you need<a class="h-anchor" href="#what-you-need" aria-label="Link to this section">#</a></h2>
       <ul>
-        <li><b>Python 3.10 or newer</b>, if you are running the CLI directly. The GitHub Action and the container image bring their own.</li>
-        <li><b>A full clone.</b> The review diffs against the base branch, which a shallow clone does not contain. Every integration page says how to turn shallow clones off.</li>
+        <li><b>Python 3.10 or newer</b>, if you are running the CLI directly. The GitHub Action and the published container image bring their own runtime.</li>
+        <li><b>A full git clone.</b> Groundtruth diffs against the base ref (<code>base...head</code>), which a shallow clone does not contain. Every <a href="integrations.html">integration guide</a> shows how to turn shallow clones off.</li>
         <li><b>An API key for one provider</b> &mdash; Anthropic, OpenAI, Azure, NVIDIA NIM, Groq, OpenRouter, Gemini &mdash; or a local Ollama model, which needs no key and costs nothing.</li>
-        <li><b>ripgrep</b> is optional. It makes the caller search much faster; without it a pure-Python walk does the same work with the same results.</li>
+        <li><b>ripgrep (<code>rg</code>)</b> is optional. It makes cross-file caller search fast on large repositories; without it, a pure-Python walk applies the exact same filters and returns the same hits.</li>
       </ul>
 
-      <h2 id="try-it-first-without-a-key">Try it first without a key<a class="h-anchor" href="#try-it-first-without-a-key" aria-label="Link to this section">#</a></h2>
-      <p>Before wiring anything into CI, see what the pipeline assembles. <code>--dry-run</code> stops before the first model call, so it needs no key and costs nothing:</p>
+      <h2 id="install-the-cli">Install the CLI<a class="h-anchor" href="#install-the-cli" aria-label="Link to this section">#</a></h2>
+      <p>Install the package from PyPI (once published for your pinned release) or directly from the repository:</p>
       <div class="code-box">
-        <pre><code>pip install "git+https://github.com/groundtruth-code-review/groundtruth-code-review.git"
+        <pre><code class="language-bash"># From PyPI
+pip install groundtruth-review
 
-groundtruth review \
+# Or directly from git
+pip install "git+https://github.com/groundtruth-code-review/groundtruth-code-review.git"</code></pre>
+      </div>
+      <p>If you run reviews inside Kubernetes, Tekton, Argo, or air-gapped runners, skip <code>pip</code> and pull the container image instead: <code>ghcr.io/groundtruth-code-review/groundtruth-code-review:0.1.0</code> ships <code>git</code>, <code>ripgrep</code>, and 15 pre-baked Tree-sitter grammars.</p>
+
+      <h2 id="try-it-first-without-a-key">Try it first without a key<a class="h-anchor" href="#try-it-first-without-a-key" aria-label="Link to this section">#</a></h2>
+      <p>Before wiring anything into CI, inspect what the context engine assembles on a real branch diff. <code>--dry-run</code> stops before the first model call, so it needs no API key and spends nothing:</p>
+      <div class="code-box">
+        <pre><code class="language-bash">groundtruth review \
   --repo /path/to/your/repo \
   --base main \
   --head HEAD \
   --dry-run --format text</code></pre>
       </div>
-      <p>You get the cost estimate for the review pass and the list of context that would have been sent. If that looks wrong &mdash; wrong files, missing callers &mdash; fix it here, before spending anything.</p>
+      <p>You get the prompt token count, the local cost estimate for the review pass, any context blocks cut or degraded to fit <code>context_token_budget</code>, and any excluded files. If the right files or callers are missing, fix that here before making paid calls.</p>
 
-      <h2 id="add-it-to-github">Add it to GitHub<a class="h-anchor" href="#add-it-to-github" aria-label="Link to this section">#</a></h2>
-      <p>One workflow file and one repository secret:</p>
+      <h2 id="add-it-to-ci">Add it to CI<a class="h-anchor" href="#add-it-to-ci" aria-label="Link to this section">#</a></h2>
+      <p>On GitHub Actions, a complete install is one workflow file and one repository secret:</p>
       <div class="code-box">
-        <pre><code># .github/workflows/groundtruth.yml
+        <pre><code class="language-yaml"># .github/workflows/groundtruth.yml
 on: pull_request
 concurrency:
   group: groundtruth-${{ github.event.pull_request.number }}
@@ -88,23 +116,30 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}</code></pre>
       </div>
-      <p>Add <code>ANTHROPIC_API_KEY</code> under <b>Settings &rarr; Secrets and variables &rarr; Actions</b>, and that is the whole install. <a href="integrations.html">GitLab, Bitbucket Cloud and Kubernetes</a> take about the same.</p>
+      <p>Add <code>ANTHROPIC_API_KEY</code> under <b>Settings &rarr; Secrets and variables &rarr; Actions</b>. GitLab CI, Bitbucket Cloud, and container CI follow the same pattern &mdash; see <a href="integrations.html">Integrations</a> for copy-paste configs and token requirements.</p>
 
-      <div class="callout ok"><b>Three settings people miss.</b> <code>fetch-depth: 0</code> gives the job the history it needs to diff against the base ref. <code>pull-requests: write</code> lets it post; without it the review runs and then fails at the last step. <code>concurrency</code> cancels the review for a pull request's previous push instead of letting two runs race to write the same summary comment &mdash; see <a href="faq.html#what-happens-if-i-push-twice-quickly">what happens if I push twice quickly</a>.</div>
+      <div class="callout ok"><b>Three settings people miss.</b> <code>fetch-depth: 0</code> gives the job the history it needs to diff against the base ref. <code>pull-requests: write</code> lets the job's <code>GITHUB_TOKEN</code> post reviews and summary comments. <code>concurrency</code> cancels an older run when you push again so two jobs never race to overwrite the summary marker &mdash; see <a href="faq.html#what-happens-if-i-push-twice-quickly">what happens if I push twice quickly</a>.</div>
 
-      <h2 id="what-happens-on-the-pull-request">What happens on the pull request<a class="h-anchor" href="#what-happens-on-the-pull-request" aria-label="Link to this section">#</a></h2>
-      <p>Two things, and only ever these two:</p>
+      <h2 id="what-lands-on-a-pull-request">What lands on a pull request<a class="h-anchor" href="#what-lands-on-a-pull-request" aria-label="Link to this section">#</a></h2>
+      <p>Every platform adapter reads the same JSON from <code>groundtruth review --format json</code> and posts two things:</p>
       <ul>
-        <li><b>One summary comment</b>, created on the first run and edited in place on every push after. It never stacks up.</li>
-        <li><b>One inline comment per finding</b>, on the line the finding quotes, carrying the severity, the category, the confidence and the quoted line.</li>
+        <li><b>One summary comment</b>, created on the first run and updated in place on later pushes. It groups findings by file, reports model and cost metadata, and carries hidden fingerprint and last-reviewed-SHA HTML markers.</li>
+        <li><b>One batched PR review (and inline comments)</b> on the exact changed lines quoted by each surviving finding. On GitHub, inline findings post together in a single Pull Request Review (<code>POST /pulls/{pr}/reviews</code>) so your team gets one notification instead of ten.</li>
       </ul>
-      <p>If nothing clears the quality gate, you get the summary comment saying so and no inline comments at all. That is the normal, intended outcome on a clean diff.</p>
+      <p>Each inline comment carries four parts when available:</p>
+      <ul>
+        <li><b>Severity, category, and confidence</b> (for example, <code>HIGH &middot; correctness &middot; confidence 0.81</code>) plus the finding title.</li>
+        <li><b>A concise explanation</b> saying why the bug happens and what can go wrong.</li>
+        <li><b>The exact quoted code</b> and, when a drop-in replacement exists, a <b>committable <code>suggestion</code> block</b> you can apply directly from the GitHub UI.</li>
+        <li><b>A proof badge</b> when a finding was established mechanically rather than guessed by a model &mdash; either from Tree-sitter AST proofs or from an ingested <code>--sarif</code> static analyzer report.</li>
+      </ul>
+      <p>If nothing clears the quality gate, Groundtruth updates the summary comment to say so and posts zero inline comments. Silence on a clean diff is the intended outcome.</p>
 
       <h2 id="next">Next<a class="h-anchor" href="#next" aria-label="Link to this section">#</a></h2>
       <ul>
-        <li><a href="configuration.html">Configuration</a> &mdash; every setting, and how to make it quieter or louder.</li>
-        <li><a href="what-gets-sent.html">What gets sent to the model</a> &mdash; the answer your security review will ask for.</li>
-        <li><a href="languages.html">Language support</a> &mdash; what works fully, and what degrades.</li>
+        <li><a href="configuration.html">Configuration</a> &mdash; build a <code>.groundtruth.yml</code> interactively, tune thresholds, and split model tiers.</li>
+        <li><a href="proofs-and-sarif.html">Proofs &amp; SARIF</a> &mdash; see what the AST parser proves without a model and how to attach <code>ruff</code>, <code>mypy</code>, <code>tsc</code>, <code>semgrep</code>, or <code>golangci-lint</code>.</li>
+        <li><a href="security.html">Security &amp; trust model</a> &mdash; how Groundtruth stays safe on fork pull requests and <code>pull_request_target</code> workflows.</li>
       </ul>
       <div class="doc-nextprev">
         <span></span>
@@ -115,9 +150,10 @@ jobs:
       <h5>On this page</h5>
       <ul>
           <li><a href="#what-you-need">What you need</a></li>
+          <li><a href="#install-the-cli">Install the CLI</a></li>
           <li><a href="#try-it-first-without-a-key">Try it first without a key</a></li>
-          <li><a href="#add-it-to-github">Add it to GitHub</a></li>
-          <li><a href="#what-happens-on-the-pull-request">What happens on the pull request</a></li>
+          <li><a href="#add-it-to-ci">Add it to CI</a></li>
+          <li><a href="#what-lands-on-a-pull-request">What lands on a pull request</a></li>
           <li><a href="#next">Next</a></li>
       </ul>
     </aside>

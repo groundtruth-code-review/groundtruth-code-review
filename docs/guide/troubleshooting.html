@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Troubleshooting &middot; Groundtruth</title>
-<meta name="description" content="Why a review posted nothing, why a comment failed to place, and every other failure mode with its actual cause.">
+<meta name="description" content="Every common error message, exit code, provider routing pitfall, air-gapped setup issue, and server status code with its exact cause.">
 <meta name="color-scheme" content="light dark">
 <meta property="og:title" content="Troubleshooting &middot; Groundtruth">
-<meta property="og:description" content="Why a review posted nothing, why a comment failed to place, and every other failure mode with its actual cause.">
+<meta property="og:description" content="Every common error message, exit code, provider routing pitfall, air-gapped setup issue, and server status code with its exact cause.">
 <meta property="og:type" content="article">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='7' r='4.6' fill='none' stroke='%230c6b64' stroke-width='1.8'/%3E%3Cpath d='M10.4 10.4 L14 14' stroke='%230c6b64' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -17,12 +17,15 @@
 
 <nav class="topbar">
   <div class="topbar-inner">
+    <button type="button" class="icon-btn mobile-nav-btn" data-sidebar-toggle aria-label="Toggle navigation">&#9776;</button>
     <span class="brand"><a href="../index.html" style="color:inherit;text-decoration:none">Groundtruth</a></span>
     <span class="topnav">
       <a href="../index.html#stages">How it works</a>
       <a href="../index.html#why">Why</a>
       <a href="getting-started.html">Docs</a>
       <a href="https://github.com/groundtruth-code-review/groundtruth-code-review">GitHub</a>
+      <button type="button" class="search-trigger" data-search-open aria-label="Search docs"><span>Search docs</span><kbd>⌘K</kbd></button>
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle color theme" title="Toggle light/dark theme">&#9681;</button>
     </span>
   </div>
 </nav>
@@ -30,147 +33,175 @@
 <div class="wrap">
   <div class="doc-layout">
     <aside class="sidebar">
-      <h5>Guide</h5>
-      <ul>
-        <li><a href="getting-started.html">Getting started</a></li>
-        <li><a href="configuration.html">Configuration</a></li>
-        <li><a href="integrations.html">Integrations</a></li>
-        <li><a href="what-gets-sent.html">What gets sent</a></li>
-        <li><a href="languages.html">Language support</a></li>
-        <li><a href="troubleshooting.html" class="current">Troubleshooting</a></li>
-        <li><a href="faq.html">FAQ</a></li>
-      </ul>
+      <div class="sidebar-group"><h5>Start</h5>
+        <ul>
+          <li><a href="getting-started.html">Getting started</a></li>
+          <li><a href="configuration.html">Configuration</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Architecture</h5>
+        <ul>
+          <li><a href="proofs-and-sarif.html">Proofs & SARIF</a></li>
+          <li><a href="what-gets-sent.html">What gets sent</a></li>
+          <li><a href="languages.html">Language support</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Production</h5>
+        <ul>
+          <li><a href="integrations.html">Integrations</a></li>
+          <li><a href="security.html">Security & trust model</a></li>
+          <li><a href="server-mode.html">Server mode & feedback</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Reference</h5>
+        <ul>
+          <li><a href="troubleshooting.html" class="current">Troubleshooting</a></li>
+          <li><a href="faq.html">FAQ</a></li>
+        </ul>
+      </div>
     </aside>
 
     <main class="doc-body prose">
 <h1>Troubleshooting</h1>
 
 
-      <p class="doc-lede">Each of these is a real message from the code, with what actually causes it.</p>
+      <p class="doc-lede">Each entry below is a real message or status code from the codebase, with what actually causes it and how to fix it.</p>
 
       
 
 <details id="no-findings-survived-the-quality-gate">
   <summary>&ldquo;No findings survived the quality gate&rdquo;<a class="h-anchor" href="#no-findings-survived-the-quality-gate" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>Often correct &mdash; a clean diff should produce silence. To tell a clean diff from a misconfiguration, read the rest of that line:</p>
+<p>Often correct &mdash; a clean diff should produce silence. To tell a clean diff from a threshold issue, run with <code>--format text</code> and read the drop breakdown:</p>
       <div class="code-box">
-        <pre><code>No findings survived the quality gate &mdash; 4 dropped (3 low confidence, 1 hallucination).</code></pre>
+        <pre><code class="language-text">No findings survived the quality gate &mdash; 4 dropped (3 low confidence, 1 hallucination).</code></pre>
       </div>
       <div class="tablewrap">
         <table class="compact">
           <thead><tr><th>Stage named</th><th>What happened</th><th>What to do</th></tr></thead>
           <tbody>
-            <tr><td>(no drops at all)</td><td>The reviewer proposed nothing. Not a gate problem.</td><td>Check the context was assembled: re-run with <code>--dry-run --format text</code>. If the changed functions are missing, see <a href="languages.html">language support</a>.</td></tr>
-            <tr><td>low confidence</td><td>Proposed, then scored below <code>min_confidence</code> once the skeptic's confidence was multiplied in.</td><td>Lower <code>min_confidence</code> toward 0.6 if you want more through.</td></tr>
-            <tr><td>hallucination</td><td>The finding quoted code that is not in the diff or the context. It was dropped before any paid call.</td><td>Nothing &mdash; this is the gate doing its job. Frequent hits suggest a weaker model on stage 4.</td></tr>
-            <tr><td>bad location</td><td>The quote was real, the line number was not inside a changed hunk.</td><td>Nothing. The comment could not have been placed anyway.</td></tr>
-            <tr><td>dedupe</td><td>Already posted on this pull request in an earlier run.</td><td>Nothing. This is what stops repeat comments on every push.</td></tr>
+            <tr><td>(no drops at all)</td><td>Stage 4 proposed nothing (or all calls failed &mdash; check <code>review_incomplete</code>).</td><td>Inspect context with <code>--dry-run --format text</code>. Check file extensions against <a href="languages.html">language support</a>.</td></tr>
+            <tr><td><code>low confidence</code></td><td>Proposed by stage 4, then fell below <code>min_confidence</code> after multiplying by the skeptic&rsquo;s score.</td><td>Lower <code>min_confidence</code> toward <code>0.6</code> if you want more findings through.</td></tr>
+            <tr><td><code>hallucination</code></td><td>Quoted code did not appear in the diff, source file, or context. Dropped free before paid verification.</td><td>Nothing &mdash; the gate caught a fabricated line. Frequent hits point to a weak stage-4 model.</td></tr>
+            <tr><td><code>bad location</code></td><td>The quote existed, but its line fell outside any changed hunk (even after off-by-few snapping).</td><td>Nothing &mdash; platforms reject inline comments outside diff hunks.</td></tr>
+            <tr><td><code>dedupe</code></td><td>Fingerprint matched a finding already posted on this PR.</td><td>Nothing &mdash; this prevents repeat comments across pushes.</td></tr>
           </tbody>
         </table>
       </div>
   </div>
 </details>
 
-<details id="no-changes-to-review">
-  <summary>&ldquo;no changes to review&rdquo;<a class="h-anchor" href="#no-changes-to-review" aria-label="Link to this question">#</a></summary>
+<details id="edits-to-groundtruth-yml-or-groundtruth-rules-md-in-a-pr-didn-t-apply">
+  <summary>Edits to .groundtruth.yml or .groundtruth-rules.md in a PR didn&rsquo;t apply<a class="h-anchor" href="#edits-to-groundtruth-yml-or-groundtruth-rules-md-in-a-pr-didn-t-apply" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>The diff came back empty. Either the base ref is wrong, or the branch really has no changes against it. On CI, the usual cause is a shallow clone: the job has no base commit, so the diff is empty rather than an error.</p>
+<p>By design, <code>cli.py</code> loads both <code>.groundtruth.yml</code> and <code>rules_file</code> from <code>--base</code> by default so an untrusted pull request cannot weaken its own review gate. Changes take effect once merged to the base branch. When testing config changes locally before merging, pass <code>--config-from-head</code> (or <code>--config path/to/file.yml</code>).</p>
   </div>
 </details>
 
-<details id="git-diff-failed">
-  <summary>&ldquo;git diff ... failed&rdquo;<a class="h-anchor" href="#git-diff-failed" aria-label="Link to this question">#</a></summary>
+<details id="warning-all-n-review-call-s-failed-http-retries">
+  <summary>&ldquo;WARNING: all N review call(s) failed&rdquo; / HTTP retries<a class="h-anchor" href="#warning-all-n-review-call-s-failed-http-retries" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>A <code>GitError</code> carrying git's own message. Almost always a shallow clone. Set <code>fetch-depth: 0</code> on GitHub, <code>GIT_DEPTH: 0</code> on GitLab, or <code>clone: depth: full</code> on Bitbucket.</p>
+<p>Groundtruth&rsquo;s native <code>httpx</code> client retries <code>429</code>, <code>500</code>, <code>502</code>, <code>503</code>, <code>504</code>, and transient connection/timeout errors with <code>Retry-After</code> + exponential backoff + jitter (default 3 retries). If every stage-4 call still fails, Groundtruth sets <code>review_incomplete: true</code> and prints a warning rather than pretending the diff is clean. Check the error line on <code>stderr</code> for auth (<code>401</code>/<code>403</code>), rate limits (<code>429</code>), or malformed model ids, and pass <code>--fail-on-incomplete</code> if CI should fail red when the LLM is unreachable.</p>
   </div>
 </details>
 
-<details id="detected-dubious-ownership">
-  <summary>&ldquo;detected dubious ownership&rdquo;<a class="h-anchor" href="#detected-dubious-ownership" aria-label="Link to this question">#</a></summary>
+<details id="ci-job-exits-with-code-2">
+  <summary>CI job exits with code 2<a class="h-anchor" href="#ci-job-exits-with-code-2" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>Git refusing to operate on a checkout owned by a different user, which happens when a container runs as a non-root user against a mounted workspace. The published image already marks mounted paths as safe; if you built your own, add <code>git config --system --add safe.directory '*'</code> to it.</p>
+<p>Exit code <code>2</code> is an intentional policy failure triggered after printing JSON and posting PR comments, caused by either <code>--fail-on &lt;severity&gt;</code> (at least one verified finding met or exceeded the threshold) or <code>--fail-on-incomplete</code> (<code>review_incomplete: true</code>). Actual runtime errors &mdash; bad config, git errors, or exceeding <code>max_cost_per_run</code> &mdash; exit with code <code>1</code>.</p>
+  </div>
+</details>
+
+<details id="no-changes-to-review-or-git-diff-failed">
+  <summary>&ldquo;no changes to review&rdquo; or &ldquo;git diff ... failed&rdquo;<a class="h-anchor" href="#no-changes-to-review-or-git-diff-failed" aria-label="Link to this question">#</a></summary>
+  <div class="details-body">
+<p>Either the branch has no diff against <code>--base</code> (or all changed files matched <code>use_default_excludes</code> / <code>exclude_paths</code>), or the CI clone is shallow and lacks the base commit. Set <code>fetch-depth: 0</code> on GitHub, <code>GIT_DEPTH: 0</code> on GitLab, or <code>clone: depth: full</code> on Bitbucket.</p>
+  </div>
+</details>
+
+<details id="detected-dubious-ownership-in-a-container">
+  <summary>&ldquo;detected dubious ownership&rdquo; in a container<a class="h-anchor" href="#detected-dubious-ownership-in-a-container" aria-label="Link to this question">#</a></summary>
+  <div class="details-body">
+<p>Git refusing to read a workspace owned by a different host UID. The official container image sets <code>git config --system --add safe.directory '*'</code>. If you build a custom image running as a non-root user, include that same configuration.</p>
+  </div>
+</details>
+
+<details id="air-gapped-ci-fails-trying-to-download-a-tree-sitter-grammar">
+  <summary>Air-gapped CI fails trying to download a Tree-sitter grammar<a class="h-anchor" href="#air-gapped-ci-fails-trying-to-download-a-tree-sitter-grammar" aria-label="Link to this question">#</a></summary>
+  <div class="details-body">
+<p><code>tree_sitter_language_pack</code> fetches uncached grammars on first parse when network access exists. In offline or air-gapped CI, use <code>ghcr.io/groundtruth-code-review/groundtruth-code-review:0.1.0</code>, which pre-bakes 15 grammars for the <code>reviewer</code> user, or pre-populate the cache during your image build.</p>
   </div>
 </details>
 
 <details id="looks-like-it-contains-a-live-api-key">
   <summary>&ldquo;looks like it contains a live API key&rdquo;<a class="h-anchor" href="#looks-like-it-contains-a-live-api-key" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>A <code>ConfigError</code>, naming the field. Something key-shaped is in <code>.groundtruth.yml</code>. Move it to an environment variable &mdash; that check is what makes the config file safe to commit, so it fails loudly rather than skipping quietly.</p>
+<p>A <code>ConfigError</code> naming the field. <code>config.py</code> refuses to load any YAML containing key-shaped values (<code>sk-...</code> or 32+ char tokens). Move the credential to its environment variable (<code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code>, etc.).</p>
   </div>
 </details>
 
 <details id="would-set-where-your-api-key-is-sent">
   <summary>&ldquo;would set where your API key is sent&rdquo;<a class="h-anchor" href="#would-set-where-your-api-key-is-sent" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>A <code>ConfigError</code>: <code>.groundtruth.yml</code> names an endpoint (<code>llm_base_url</code>, <code>base_url</code>, <code>api_base</code>, or a per-stage one). Endpoints are refused in that file because the pull request under review can edit it. Move the value to <code>GROUNDTRUTH_BASE_URL</code> in the environment or <code>--base-url</code> on the command line. See <a href="configuration.html">configuration</a> for why.</p>
+<p>A <code>ConfigError</code>: <code>.groundtruth.yml</code> includes an endpoint key (<code>llm_base_url</code>, <code>base_url</code>, <code>api_base</code>, <code>verify_base_url</code>, or <code>summary_base_url</code>). Endpoints are rejected in repo YAML for security; move them to <code>GROUNDTRUTH_BASE_URL</code> in your runner environment or <code>--base-url</code> on the CLI.</p>
   </div>
 </details>
 
-<details id="review-calls-fail-with-a-reasoning-model">
-  <summary>Review calls fail with a reasoning model<a class="h-anchor" href="#review-calls-fail-with-a-reasoning-model" aria-label="Link to this question">#</a></summary>
+<details id="review-calls-fail-with-a-reasoning-model-or-http-400">
+  <summary>Review calls fail with a reasoning model or HTTP 400<a class="h-anchor" href="#review-calls-fail-with-a-reasoning-model-or-http-400" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>The run reports failed calls, but the key and endpoint are right. Reasoning models spend part of <code>max_tokens</code> thinking, so the default 4096 can run out before the JSON is finished &mdash; and a reply cut off mid-object cannot be parsed. Raise it in <code>model_params</code>, and set <code>temperature: 1</code> if the model's own documentation asks for it. See <a href="configuration.html">sampling settings</a>.</p>
+<p><code>LlmClient</code> adapts common HTTP 400 parameter incompatibilities automatically (such as swapping <code>max_tokens</code> to <code>max_completion_tokens</code> or dropping unsupported <code>temperature</code>/<code>top_p</code>/<code>response_format</code>). If a reasoning model still returns truncated JSON, it is exhausting <code>max_tokens</code> while thinking &mdash; raise <code>max_tokens</code> (e.g., <code>16384</code>) in <code>model_params</code> and set <code>temperature: 1</code> if required by the model.</p>
   </div>
 </details>
 
 <details id="is-sent-to-nvidia-s-api-catalog-but-is-not-prefixed-nvidia-nim">
-  <summary>&ldquo;is sent to NVIDIA's API catalog but is not prefixed 'nvidia_nim/'&rdquo;<a class="h-anchor" href="#is-sent-to-nvidia-s-api-catalog-but-is-not-prefixed-nvidia-nim" aria-label="Link to this question">#</a></summary>
+  <summary>&ldquo;is sent to NVIDIA&rsquo;s API catalog but is not prefixed &lsquo;nvidia_nim/&rsquo;&rdquo;<a class="h-anchor" href="#is-sent-to-nvidia-s-api-catalog-but-is-not-prefixed-nvidia-nim" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>The model name is missing its provider prefix. NVIDIA's ids include their vendor, so <code>openai/gpt-oss-20b</code> is read as provider <code>openai</code>, model <code>gpt-oss-20b</code> &mdash; the wrong provider, the wrong key, and a model NVIDIA does not serve. Put <code>nvidia_nim/</code> in front of the whole id: <code>nvidia_nim/openai/gpt-oss-20b</code>. The error names the corrected spelling.</p>
-  </div>
-</details>
-
-<details id="authentication-fails-against-nvidia-s-endpoint">
-  <summary>Authentication fails against NVIDIA's endpoint<a class="h-anchor" href="#authentication-fails-against-nvidia-s-endpoint" aria-label="Link to this question">#</a></summary>
-  <div class="details-body">
-<p>Two usual causes. The key variable is <code>NVIDIA_NIM_API_KEY</code> (or <code>NVIDIA_API_KEY</code>), not <code>OPENAI_API_KEY</code>, even though the endpoint speaks the OpenAI protocol. And the base URL must be exactly <code>https://integrate.api.nvidia.com/v1</code> &mdash; Groundtruth checks that exact URL when validating the <code>nvidia_nim/</code> prefix. Groundtruth trims a trailing slash for you, but a different path will fall back to generic OpenAI-compatible handling (<code>GROUNDTRUTH_API_KEY</code> / <code>OPENAI_API_KEY</code>) and read the wrong key.</p>
+<p>NVIDIA catalog ids already include a vendor segment (such as <code>openai/gpt-oss-20b</code> or <code>moonshotai/kimi-k3</code>). Without <code>nvidia_nim/</code> in front of the full id, Groundtruth routes the first segment as the provider. Prefix the full id (<code>nvidia_nim/moonshotai/kimi-k3</code>), set <code>GROUNDTRUTH_BASE_URL=https://integrate.api.nvidia.com/v1</code>, and use <code>NVIDIA_NIM_API_KEY</code> (or <code>NVIDIA_API_KEY</code>).</p>
   </div>
 </details>
 
 <details id="estimated-cost-exceeds-max-cost-per-run">
   <summary>&ldquo;estimated cost ... exceeds max_cost_per_run&rdquo;<a class="h-anchor" href="#estimated-cost-exceeds-max-cost-per-run" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>The run stopped before spending past your ceiling. The message names which phase it stopped at, because the ceiling is re-checked before the verification pass and again before the summary &mdash; the number of those calls is not knowable until the review returns. Raise the ceiling, shrink the diff, or inspect with <code>--dry-run</code>.</p>
+<p>The pre-flight check stopped before exceeding your USD ceiling. Because the number of skeptic calls is only known after stage 4 returns candidates, the ceiling is re-checked before stage 4 and again before stage 5. (If stage 6 would cross it, the summary is skipped rather than discarding already-verified findings.) Raise <code>max_cost_per_run</code>, split cheap verifier models, or inspect tokens with <code>--dry-run</code>.</p>
   </div>
 </details>
 
-<details id="a-finding-posted-but-no-inline-comment-appeared">
-  <summary>A finding posted, but no inline comment appeared<a class="h-anchor" href="#a-finding-posted-but-no-inline-comment-appeared" aria-label="Link to this question">#</a></summary>
+<details id="github-enterprise-server-comments-or-auto-resolve-fail">
+  <summary>GitHub Enterprise Server comments or auto-resolve fail<a class="h-anchor" href="#github-enterprise-server-comments-or-auto-resolve-fail" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>The adapter logs a warning and continues. Usually a force-push race: the head commit moved between the review and the post, so the platform no longer considers that line part of the diff. The summary comment still lists the finding. Re-running on the new head resolves it.</p>
+<p>Make sure <code>GITHUB_API_URL</code> is set to your GHES REST base (for example <code>https://github.example.com/api/v3</code>). <code>adapters/github/publish.py</code> automatically derives the GraphQL URL (<code>https://github.example.com/api/graphql</code>) for thread resolution when <code>GITHUB_API_URL</code> ends in <code>/api/v3</code>.</p>
   </div>
 </details>
 
 <details id="gitlab-runs-clean-and-posts-nothing">
   <summary>GitLab runs clean and posts nothing<a class="h-anchor" href="#gitlab-runs-clean-and-posts-nothing" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>Almost always the token. <code>CI_JOB_TOKEN</code> cannot post notes on a merge request. Use a project access token with the <code>api</code> scope as <code>GROUNDTRUTH_GITLAB_TOKEN</code>.</p>
+<p><code>CI_JOB_TOKEN</code> cannot post merge-request notes. Create a project access token with the <code>api</code> scope and export it as <code>GROUNDTRUTH_GITLAB_TOKEN</code>.</p>
   </div>
 </details>
 
-<details id="the-same-comment-appeared-twice">
-  <summary>The same comment appeared twice<a class="h-anchor" href="#the-same-comment-appeared-twice" aria-label="Link to this question">#</a></summary>
+<details id="a-finding-posted-in-summary-but-no-inline-comment-appeared">
+  <summary>A finding posted in summary, but no inline comment appeared<a class="h-anchor" href="#a-finding-posted-in-summary-but-no-inline-comment-appeared" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>The review's memory lives in a hidden marker inside its own summary comment. If that comment is deleted, the memory goes with it and the next run has no way to know what it already said. Edit the summary comment freely &mdash; just do not delete it.</p>
+<p>Usually a force-push race or a diff line the platform API rejected as outside its hunk context. The adapter logs a warning and still posts the summary comment and remaining findings.</p>
   </div>
 </details>
 
-<details id="no-caller-context-ever">
-  <summary>No caller context, ever<a class="h-anchor" href="#no-caller-context-ever" aria-label="Link to this question">#</a></summary>
+<details id="ingest-server-returns-http-413-503-or-401">
+  <summary>Ingest server returns HTTP 413, 503, or 401<a class="h-anchor" href="#ingest-server-returns-http-413-503-or-401" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>Check your file extension against the <a href="languages.html">18 the caller search covers</a>. Outside that list you get enclosing functions but no cross-file callers.</p>
-  </div>
-</details>
-
-<details id="it-costs-more-than-expected-on-big-pull-requests">
-  <summary>It costs more than expected on big pull requests<a class="h-anchor" href="#it-costs-more-than-expected-on-big-pull-requests" aria-label="Link to this question">#</a></summary>
-  <div class="details-body">
-<p>Stage 4 makes one call per changed file, so cost scales with files touched, not with repository size. A file whose diff exceeds <code>max_diff_tokens_per_call</code> is split into hunk groups, adding calls. Set <code>max_cost_per_run</code> to make that a hard stop rather than a surprise, and split the tiers so only stage 4 uses the expensive model.</p>
+<ul>
+        <li><b>HTTP <code>503</code> on <code>/reviews</code>, <code>/stats</code>, or <code>/recommendations</code>:</b> <code>GROUNDTRUTH_INGEST_TOKEN</code> is unset and the server failed closed. Set the token (or <code>GROUNDTRUTH_ALLOW_UNAUTHENTICATED=1</code> for local dev only).</li>
+        <li><b>HTTP <code>503</code> on <code>/healthz</code>:</b> Postgres is unreachable or <code>GROUNDTRUTH_DB_URL</code> is misconfigured.</li>
+        <li><b>HTTP <code>401</code>:</b> missing or mismatched <code>Authorization: Bearer &lt;token&gt;</code> header.</li>
+        <li><b>HTTP <code>413</code>:</b> payload exceeded <code>GROUNDTRUTH_MAX_BODY_BYTES</code> (default <code>5242880</code> bytes / 5 MiB). Raise the limit if ingesting unusually large PR outcomes.</li>
+      </ul>
   </div>
 </details>
       <div class="doc-nextprev">
-        <span>&larr; <a href="languages.html">Language support</a></span>
+        <span>&larr; <a href="server-mode.html">Server mode & feedback</a></span>
         <span><a href="faq.html">FAQ</a> &rarr;</span>
       </div>
     </main>

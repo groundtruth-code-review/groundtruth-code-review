@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Server mode & feedback &middot; Groundtruth</title>
+<meta name="description" content="Optional self-hosted FastAPI + Postgres ingest API, Docker Compose quickstart, database schema, hardening settings, and human-in-the-loop feedback.">
+<meta name="color-scheme" content="light dark">
+<meta property="og:title" content="Server mode & feedback &middot; Groundtruth">
+<meta property="og:description" content="Optional self-hosted FastAPI + Postgres ingest API, Docker Compose quickstart, database schema, hardening settings, and human-in-the-loop feedback.">
+<meta property="og:type" content="article">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='7' r='4.6' fill='none' stroke='%230c6b64' stroke-width='1.8'/%3E%3Cpath d='M10.4 10.4 L14 14' stroke='%230c6b64' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+
+<nav class="topbar">
+  <div class="topbar-inner">
+    <button type="button" class="icon-btn mobile-nav-btn" data-sidebar-toggle aria-label="Toggle navigation">&#9776;</button>
+    <span class="brand"><a href="../index.html" style="color:inherit;text-decoration:none">Groundtruth</a></span>
+    <span class="topnav">
+      <a href="../index.html#stages">How it works</a>
+      <a href="../index.html#why">Why</a>
+      <a href="getting-started.html">Docs</a>
+      <a href="https://github.com/groundtruth-code-review/groundtruth-code-review">GitHub</a>
+      <button type="button" class="search-trigger" data-search-open aria-label="Search docs"><span>Search docs</span><kbd>⌘K</kbd></button>
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle color theme" title="Toggle light/dark theme">&#9681;</button>
+    </span>
+  </div>
+</nav>
+
+<div class="wrap">
+  <div class="doc-layout with-toc">
+    <aside class="sidebar">
+      <div class="sidebar-group"><h5>Start</h5>
+        <ul>
+          <li><a href="getting-started.html">Getting started</a></li>
+          <li><a href="configuration.html">Configuration</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Architecture</h5>
+        <ul>
+          <li><a href="proofs-and-sarif.html">Proofs & SARIF</a></li>
+          <li><a href="what-gets-sent.html">What gets sent</a></li>
+          <li><a href="languages.html">Language support</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Production</h5>
+        <ul>
+          <li><a href="integrations.html">Integrations</a></li>
+          <li><a href="security.html">Security & trust model</a></li>
+          <li><a href="server-mode.html" class="current">Server mode & feedback</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Reference</h5>
+        <ul>
+          <li><a href="troubleshooting.html">Troubleshooting</a></li>
+          <li><a href="faq.html">FAQ</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="doc-body prose">
+<h1>Server mode &amp; feedback</h1>
+      <p class="doc-lede">Groundtruth runs completely stateless in CI by default. Server mode is an optional, self-hosted FastAPI + Postgres component for teams that want cross-PR review history, drop-stage analytics, and human feedback tracking.</p>
+
+      <h2 id="what-is-built-today-and-what-isn-t">What is built today (and what isn&rsquo;t)<a class="h-anchor" href="#what-is-built-today-and-what-isn-t" aria-label="Link to this section">#</a></h2>
+      <p>Per <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/blob/main/docs/server-mode-design.md">docs/server-mode-design.md</a>, server mode is strictly additive:</p>
+      <ul>
+        <li><b>Built &amp; tested against real Postgres:</b> the ingest API (<code>POST /reviews</code>), health probe (<code>GET /healthz</code>), per-repo analytics (<code>GET /stats</code>), read-only tuning advisories (<code>GET /recommendations</code>), and GitHub/GitLab adapter feedback polling (<code>+1</code>, <code>-1</code>, and resolved threads).</li>
+        <li><b>Not yet built:</b> the Bitbucket Data Center webhook receiver + <code>arq</code> job queue (Phase 2), and automatic mutation of <code>.groundtruth.yml</code> from feedback (deliberately excluded &mdash; see below).</li>
+      </ul>
+      <p>When <code>GROUNDTRUTH_INGEST_URL</code> is unset, CI adapters make zero calls to any ingest server.</p>
+
+      <h2 id="docker-compose-quickstart">Docker Compose quickstart<a class="h-anchor" href="#docker-compose-quickstart" aria-label="Link to this section">#</a></h2>
+      <p>Start Postgres 16 and the ingest server locally from the repository root:</p>
+      <div class="code-box">
+        <pre><code class="language-bash">docker compose -f deploy/docker-compose.yml up</code></pre>
+      </div>
+      <p>Or install and run the server directly with the optional extra:</p>
+      <div class="code-box">
+        <pre><code class="language-bash">pip install "groundtruth-review[server]"
+export GROUNDTRUTH_DB_URL="postgresql://groundtruth:groundtruth@localhost:5432/groundtruth"
+export GROUNDTRUTH_INGEST_TOKEN="replace-with-strong-random-token"
+groundtruth-server   # or: uvicorn groundtruth_review.server.app:app --port 8000</code></pre>
+      </div>
+      <p>Then configure your CI adapter to report runs to it:</p>
+      <div class="code-box">
+        <pre><code class="language-yaml">        env:
+          GROUNDTRUTH_INGEST_URL: https://groundtruth-ingest.internal.example/reviews
+          GROUNDTRUTH_INGEST_TOKEN: ${{ secrets.GROUNDTRUTH_INGEST_TOKEN }}</code></pre>
+      </div>
+
+      <h2 id="http-api-reference">HTTP API reference<a class="h-anchor" href="#http-api-reference" aria-label="Link to this section">#</a></h2>
+      <div class="tablewrap">
+        <table class="compact">
+          <thead><tr><th>Endpoint</th><th>Auth</th><th>Behavior</th></tr></thead>
+          <tbody>
+            <tr><td><code>GET /healthz</code></td><td>None</td><td>Runs <code>SELECT 1</code> against Postgres; returns <code>200 {"status": "ok"}</code> or <code>503</code> if the database is unreachable.</td></tr>
+            <tr><td><code>POST /reviews</code></td><td>Bearer token</td><td>Stores the CLI JSON payload + adapter <code>feedback</code> array. Upserts idempotently by <code>(platform, repo, head_sha)</code>.</td></tr>
+            <tr><td><code>GET /stats?repo=owner/name&amp;days=30</code></td><td>Bearer token</td><td>Returns review totals, cost sums, per-category posted/dropped counts, parser proofs, and feedback counts (<code>days</code> 1&ndash;3650).</td></tr>
+            <tr><td><code>GET /recommendations?repo=owner/name</code></td><td>Bearer token</td><td>Computes read-only tuning advisories (<code>days=30</code>, <code>min_samples=10</code>, <code>high_fp_threshold=0.4</code>), reporting <code>insufficient_data</code>, <code>action_recommended</code>, or <code>healthy</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="database-schema">Database schema<a class="h-anchor" href="#database-schema" aria-label="Link to this section">#</a></h2>
+      <p><code>src/groundtruth_review/server/schema.sql</code> applies idempotently at startup via <code>init_db()</code> and maintains three tables:</p>
+      <div class="tablewrap">
+        <table class="compact">
+          <thead><tr><th>Table</th><th>Key Columns &amp; Purpose</th></tr></thead>
+          <tbody>
+            <tr><td><code>reviews</code></td><td>One row per run keyed by unique <code>(platform, repo, head_sha)</code>: models, timestamps, <code>review_incomplete</code>, call/failure counts, <code>estimated_cost_usd</code>, and full <code>raw_outcome JSONB</code>.</td></tr>
+            <tr><td><code>findings</code></td><td>Every candidate the gate evaluated (posted or dropped): <code>fingerprint</code>, <code>file</code>, <code>line</code>, <code>category</code>, <code>severity</code>, <code>confidence</code>, <code>posted</code>, <code>dropped_at</code>, <code>dropped_reason</code>, and <code>proof</code>.</td></tr>
+            <tr><td><code>feedback</code></td><td>Latest reaction/resolution count per <code>(finding_id, kind, source)</code> (e.g. <code>github:-1</code>, <code>github:+1</code>, <code>github:resolved</code>), updated in place on subsequent adapter runs.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="production-hardening-environment-variables">Production hardening &amp; environment variables<a class="h-anchor" href="#production-hardening-environment-variables" aria-label="Link to this section">#</a></h2>
+      <div class="tablewrap">
+        <table class="compact">
+          <thead><tr><th>Variable</th><th>Default</th><th>What it controls</th></tr></thead>
+          <tbody>
+            <tr><td><code>GROUNDTRUTH_DB_URL</code> (or <code>DATABASE_URL</code>)</td><td><em>required</em></td><td>Postgres DSN. Fails loudly at startup if unset so a server never guesses a local DB.</td></tr>
+            <tr><td><code>GROUNDTRUTH_INGEST_TOKEN</code></td><td><em>required</em></td><td>Bearer token checked with <code>hmac.compare_digest</code>. Protected endpoints fail closed with HTTP <code>503</code> when unset.</td></tr>
+            <tr><td><code>GROUNDTRUTH_ALLOW_UNAUTHENTICATED</code></td><td>unset</td><td>Set to <code>1</code>/<code>true</code>/<code>yes</code> only for local development without a token (emits a startup security warning).</td></tr>
+            <tr><td><code>GROUNDTRUTH_DB_POOL_MIN</code></td><td><code>1</code></td><td>Minimum connections in <code>psycopg_pool.ConnectionPool</code> (falls back to direct <code>psycopg.connect</code> if pool package is absent).</td></tr>
+            <tr><td><code>GROUNDTRUTH_DB_POOL_MAX</code></td><td><code>10</code></td><td>Maximum connections in <code>psycopg_pool.ConnectionPool</code>.</td></tr>
+            <tr><td><code>GROUNDTRUTH_MAX_BODY_BYTES</code></td><td><code>5242880</code> (5 MiB)</td><td>Enforced by <code>RequestHardeningMiddleware</code> on both <code>Content-Length</code> and chunked bodies; returns HTTP <code>413</code> when exceeded.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Every HTTP request emits one structured single-line JSON access log entry (<code>timestamp</code>, <code>method</code>, <code>path</code>, <code>status</code>, <code>duration_ms</code>, plus <code>repo</code> and <code>review_id</code> on ingest) without logging <code>Authorization</code> headers or tokens.</p>
+
+      <h2 id="how-human-in-the-loop-tuning-works">How human-in-the-loop tuning works<a class="h-anchor" href="#how-human-in-the-loop-tuning-works" aria-label="Link to this section">#</a></h2>
+      <p>On GitHub and GitLab, each inline comment carries a hidden marker (<code>&lt;!-- groundtruth-review:finding &lt;fp&gt; --&gt;</code>). On the next push, the adapter reads thumbs-up (<code>+1</code>), thumbs-down (<code>-1</code>), and resolved threads on earlier comments and posts those counts alongside the new review JSON. (Bitbucket Cloud does not expose comment reactions.)</p>
+      <p>Once a repository accumulates at least <code>min_samples</code> findings in a category, <code>GET /recommendations</code> flags categories whose thumbs-down rate exceeds <code>high_fp_threshold</code> and suggests raising <code>min_confidence</code> or narrowing <code>dimensions</code>. Configuration is <b>never mutated automatically</b> &mdash; reaction signals are noisy and low-volume, so a human decides whether and how to adjust <code>.groundtruth.yml</code>.</p>
+      <div class="doc-nextprev">
+        <span>&larr; <a href="security.html">Security & trust model</a></span>
+        <span><a href="troubleshooting.html">Troubleshooting</a> &rarr;</span>
+      </div>
+    </main>
+    <aside class="toc">
+      <h5>On this page</h5>
+      <ul>
+          <li><a href="#what-is-built-today-and-what-isn-t">What is built today (and what isn&rsquo;t)</a></li>
+          <li><a href="#docker-compose-quickstart">Docker Compose quickstart</a></li>
+          <li><a href="#http-api-reference">HTTP API reference</a></li>
+          <li><a href="#database-schema">Database schema</a></li>
+          <li><a href="#production-hardening-environment-variables">Production hardening &amp; environment variables</a></li>
+          <li><a href="#how-human-in-the-loop-tuning-works">How human-in-the-loop tuning works</a></li>
+      </ul>
+    </aside>
+  </div>
+</div>
+
+<footer style="max-width:1140px;margin:0 auto;padding:40px 20px 0;border-top:1px solid var(--hair);font-size:15px;color:var(--muted)">
+  <p style="max-width:68ch">
+    Source and issues:
+    <a href="https://github.com/groundtruth-code-review/groundtruth-code-review" style="color:var(--accent)">github.com/groundtruth-code-review/groundtruth-code-review</a>.
+    MIT licensed. This guide is generated from <code>docs/build_guide.py</code>.
+  </p>
+</footer>
+
+<script src="../assets/docs.js"></script>
+</body>
+</html>
