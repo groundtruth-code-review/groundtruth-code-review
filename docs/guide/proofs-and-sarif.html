@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Proofs & SARIF &middot; Groundtruth</title>
+<meta name="description" content="Deterministic Tree-sitter AST proofs for signature breaks and deleted symbols, plus SARIF 2.1.0 static-analyzer ingestion.">
+<meta name="color-scheme" content="light dark">
+<meta property="og:title" content="Proofs & SARIF &middot; Groundtruth">
+<meta property="og:description" content="Deterministic Tree-sitter AST proofs for signature breaks and deleted symbols, plus SARIF 2.1.0 static-analyzer ingestion.">
+<meta property="og:type" content="article">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='7' r='4.6' fill='none' stroke='%230c6b64' stroke-width='1.8'/%3E%3Cpath d='M10.4 10.4 L14 14' stroke='%230c6b64' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+
+<nav class="topbar">
+  <div class="topbar-inner">
+    <button type="button" class="icon-btn mobile-nav-btn" data-sidebar-toggle aria-label="Toggle navigation">&#9776;</button>
+    <span class="brand"><a href="../index.html" style="color:inherit;text-decoration:none">Groundtruth</a></span>
+    <span class="topnav">
+      <a href="../index.html#stages">How it works</a>
+      <a href="../index.html#why">Why</a>
+      <a href="getting-started.html">Docs</a>
+      <a href="https://github.com/groundtruth-code-review/groundtruth-code-review">GitHub</a>
+      <button type="button" class="search-trigger" data-search-open aria-label="Search docs"><span>Search docs</span><kbd>⌘K</kbd></button>
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle color theme" title="Toggle light/dark theme">&#9681;</button>
+    </span>
+  </div>
+</nav>
+
+<div class="wrap">
+  <div class="doc-layout with-toc">
+    <aside class="sidebar">
+      <div class="sidebar-group"><h5>Start</h5>
+        <ul>
+          <li><a href="getting-started.html">Getting started</a></li>
+          <li><a href="configuration.html">Configuration</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Architecture</h5>
+        <ul>
+          <li><a href="proofs-and-sarif.html" class="current">Proofs & SARIF</a></li>
+          <li><a href="what-gets-sent.html">What gets sent</a></li>
+          <li><a href="languages.html">Language support</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Production</h5>
+        <ul>
+          <li><a href="integrations.html">Integrations</a></li>
+          <li><a href="security.html">Security & trust model</a></li>
+          <li><a href="server-mode.html">Server mode & feedback</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Reference</h5>
+        <ul>
+          <li><a href="troubleshooting.html">Troubleshooting</a></li>
+          <li><a href="faq.html">FAQ</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="doc-body prose">
+<h1>Proofs &amp; SARIF</h1>
+      <p class="doc-lede">Most findings start as an LLM hypothesis that a skeptic model has to cross-examine. Two sources skip that guesswork because the answer is mechanical: Tree-sitter AST proofs and external static-analyzer SARIF reports.</p>
+
+      <h2 id="why-deterministic-proofs-beat-llm-guessing">Why deterministic proofs beat LLM guessing<a class="h-anchor" href="#why-deterministic-proofs-beat-llm-guessing" aria-label="Link to this section">#</a></h2>
+      <p>Asking a language model &ldquo;did any caller break because of this parameter change?&rdquo; fails in two predictable ways: either a relevant caller fell outside a tight token budget, or one of the two models hedges and drops a real break below <code>min_confidence</code>.</p>
+      <p>When a claim can be checked directly against syntax trees or an external analyzer&rsquo;s SARIF output, Groundtruth attaches a <code>proof</code> string and places the finding ahead of LLM proposals in the pipeline:</p>
+      <ul>
+        <li><b>Skips the skeptic LLM call.</b> There is no opinion to second-guess &mdash; and if the LLM also proposes the same break, fingerprint dedupe keeps the proven finding and drops the duplicate.</li>
+        <li><b>Still passes all free gate checks.</b> Proven and SARIF findings still go through quote grounding, diff-hunk location verification, and fingerprint deduplication before posting.</li>
+        <li><b>Runs with zero code execution.</b> Everything happens by parsing source files in memory or reading a SARIF JSON report produced earlier in your CI job.</li>
+      </ul>
+
+      <h2 id="ast-signature-break-proofs">AST signature-break proofs<a class="h-anchor" href="#ast-signature-break-proofs" aria-label="Link to this section">#</a></h2>
+      <p><code>prove_signature_breaks</code> in <code>src/groundtruth_review/proof.py</code> compares the base and head ASTs of every function whose signature changed in <b>Python</b>, <b>TypeScript / TSX / JavaScript / JSX</b>, and <b>Go</b>.</p>
+      <p>For each changed function, it inspects up to 20 callers across the repository and tests whether each call site binds to the new parameter list:</p>
+      <ul>
+        <li>Missing required positional or keyword/named arguments.</li>
+        <li>Too many positional arguments passed to a tightened signature.</li>
+        <li>Unknown keyword arguments whose parameter name was renamed or removed.</li>
+      </ul>
+      <p>A call is only reported if it fails to bind to the head signature <i>and</i> <b>could have bound to the base signature</b>. Pre-existing bugs that were already broken before the PR are ignored. Proven findings report confidence <code>0.95</code>, anchor on the changed signature line in the diff, and cite up to three broken call sites in the title and proof string.</p>
+
+      <h2 id="deleted-symbol-proofs">Deleted-symbol proofs<a class="h-anchor" href="#deleted-symbol-proofs" aria-label="Link to this section">#</a></h2>
+      <p><code>prove_deleted_symbols</code> catches a failure mode diff-only reviewers routinely miss: deleting a top-level function (or deleting an entire file) while callers elsewhere in the repository still invoke it.</p>
+      <p>When a top-level function disappears in Python, TypeScript/JavaScript, or Go, Groundtruth searches the repository for remaining call sites, verifies that the symbol is no longer defined anywhere in the codebase, anchors the finding on the deleted header line (grounded against base source), and attaches the live call sites as proof.</p>
+
+      <h2 id="conservatism-and-honesty-rules">Conservatism and honesty rules<a class="h-anchor" href="#conservatism-and-honesty-rules" aria-label="Link to this section">#</a></h2>
+      <p>Name-based search finds text that looks like a call, not necessarily the symbol you changed. To keep false positives near zero, <code>proof.py</code> declines to claim a proof whenever ambiguity exists:</p>
+      <ul>
+        <li><b>Unique definition required.</b> The symbol name must be defined <code>1</code> time in the repository for signature changes, or <code>0</code> times for deleted symbols. If two unrelated modules define <code>process()</code>, proofs stand down and the LLM/skeptic path handles it.</li>
+        <li><b>Import / module binding across files.</b> Cross-file callers must visibly import the symbol from the changed file&rsquo;s module (or, in Go, import the changed file&rsquo;s package using <code>go.mod</code> module resolution). A bare <code>loads(x)</code> imported from stdlib <code>json</code> will never be confused with a local <code>loads()</code>.</li>
+        <li><b>Python methods scoped to <code>self</code>.</b> Instance methods are only proved against <code>self.method(...)</code> calls in the same file, because <code>obj.method(...)</code> cannot be bound reliably without whole-program type inference.</li>
+        <li><b>Dynamic call shapes skipped.</b> Calls passing <code>*args</code>, <code>**kwargs</code>, JS/TS <code>...spread</code>, or Go variadic <code>xs...</code> are skipped because their arity is unknown statically.</li>
+        <li><b>Decorated functions skipped.</b> Decorators can wrap or alter effective parameters at runtime, so decorated definitions are left to the model.</li>
+      </ul>
+      <p>You can turn AST proofs off via <code>proofs: false</code> in <code>.groundtruth.yml</code> or <code>--no-proofs</code> on the CLI (including <code>groundtruth eval --live --no-proofs</code> when benchmarking model recall alone).</p>
+
+      <h2 id="sarif-2-1-0-ingestion-sarif">SARIF 2.1.0 ingestion (--sarif)<a class="h-anchor" href="#sarif-2-1-0-ingestion-sarif" aria-label="Link to this section">#</a></h2>
+      <p>Pass one or more SARIF 2.1.0 files with <code>--sarif &lt;path&gt;</code> (repeatable) to merge deterministic static-analyzer findings into the exact same PR review:</p>
+      <div class="code-box">
+        <pre><code class="language-bash">groundtruth review   --repo .   --base origin/main   --head HEAD   --sarif ruff.sarif   --sarif semgrep.sarif   --format json</code></pre>
+      </div>
+      <p><code>src/groundtruth_review/sarif.py</code> processes each SARIF <code>run</code> with strict diff scoping:</p>
+      <ul>
+        <li><b>Changed-hunk filter:</b> artifact URIs are normalized to repo-relative POSIX paths, and results outside the PR&rsquo;s changed hunks are dropped &mdash; so turning on a linter never floods a PR with pre-existing legacy warnings.</li>
+        <li><b>Suppression &amp; status respect:</b> results with <code>kind: "pass"</code> / <code>"notApplicable"</code> or non-empty <code>suppressions</code> are skipped.</li>
+        <li><b>Quote grounding:</b> the source line at <code>startLine</code> is read from head source (minimum 8 characters) so every SARIF finding passes the same grounding check.</li>
+        <li><b>Severity &amp; category mapping:</b> SARIF levels map to Groundtruth severities (<code>error</code> &rarr; <code>high</code>, <code>warning</code> &rarr; <code>medium</code>, <code>note</code> &rarr; <code>low</code>, <code>none</code> &rarr; <code>info</code>), and rules with <code>security-severity</code>, security tags, or CWE patterns map to <code>security</code> (otherwise <code>correctness</code>).</li>
+        <li><b>Proof badge &amp; confidence:</b> findings carry <code>proof: "Reported by static analyzer: &lt;tool&gt; (&lt;rule_id&gt;)"</code> and confidence <code>0.95</code>.</li>
+      </ul>
+
+      <h2 id="ci-recipes-for-popular-analyzers">CI recipes for popular analyzers<a class="h-anchor" href="#ci-recipes-for-popular-analyzers" aria-label="Link to this section">#</a></h2>
+      <p>Generate SARIF in a preceding CI step, then hand the file(s) to <code>groundtruth review</code>:</p>
+      <div class="code-box">
+        <pre><code class="language-bash"># Python: Ruff
+ruff check --output-format sarif -o ruff.sarif .
+
+# Python: Mypy (via mypy-to-sarif / sarif-om converter or CI wrapper)
+mypy src/ --no-error-summary | mypy-sarif > mypy.sarif
+
+# TypeScript: tsc (via microsoft/sarif-sdk or @microsoft/ts-sarif)
+npx tsc --noEmit --pretty false | npx sarif-tsc -o tsc.sarif
+
+# Multi-language security: Semgrep
+semgrep scan --config auto --sarif --output semgrep.sarif
+
+# Go: golangci-lint (v1 --out-format sarif; v2 --output.sarif.path)
+golangci-lint run --out-format sarif > golangci.sarif</code></pre>
+      </div>
+      <p>Combine multiple reports in one review run:</p>
+      <div class="code-box">
+        <pre><code class="language-bash">groundtruth review   --repo .   --base origin/main   --head HEAD   --sarif ruff.sarif   --sarif semgrep.sarif   --fail-on high</code></pre>
+      </div>
+      <div class="doc-nextprev">
+        <span>&larr; <a href="configuration.html">Configuration</a></span>
+        <span><a href="what-gets-sent.html">What gets sent</a> &rarr;</span>
+      </div>
+    </main>
+    <aside class="toc">
+      <h5>On this page</h5>
+      <ul>
+          <li><a href="#why-deterministic-proofs-beat-llm-guessing">Why deterministic proofs beat LLM guessing</a></li>
+          <li><a href="#ast-signature-break-proofs">AST signature-break proofs</a></li>
+          <li><a href="#deleted-symbol-proofs">Deleted-symbol proofs</a></li>
+          <li><a href="#conservatism-and-honesty-rules">Conservatism and honesty rules</a></li>
+          <li><a href="#sarif-2-1-0-ingestion-sarif">SARIF 2.1.0 ingestion (--sarif)</a></li>
+          <li><a href="#ci-recipes-for-popular-analyzers">CI recipes for popular analyzers</a></li>
+      </ul>
+    </aside>
+  </div>
+</div>
+
+<footer style="max-width:1140px;margin:0 auto;padding:40px 20px 0;border-top:1px solid var(--hair);font-size:15px;color:var(--muted)">
+  <p style="max-width:68ch">
+    Source and issues:
+    <a href="https://github.com/groundtruth-code-review/groundtruth-code-review" style="color:var(--accent)">github.com/groundtruth-code-review/groundtruth-code-review</a>.
+    MIT licensed. This guide is generated from <code>docs/build_guide.py</code>.
+  </p>
+</footer>
+
+<script src="../assets/docs.js"></script>
+</body>
+</html>

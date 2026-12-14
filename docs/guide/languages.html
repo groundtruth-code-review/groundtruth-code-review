@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Language support &middot; Groundtruth</title>
-<meta name="description" content="Which languages Groundtruth parses, which ones get cross-file caller context, and what degrades when yours is not covered.">
+<meta name="description" content="All 18 searchable languages, AST callee/type extraction, Python/TS/JS/Go proof matrix, and the 15 pre-baked Docker grammars.">
 <meta name="color-scheme" content="light dark">
 <meta property="og:title" content="Language support &middot; Groundtruth">
-<meta property="og:description" content="Which languages Groundtruth parses, which ones get cross-file caller context, and what degrades when yours is not covered.">
+<meta property="og:description" content="All 18 searchable languages, AST callee/type extraction, Python/TS/JS/Go proof matrix, and the 15 pre-baked Docker grammars.">
 <meta property="og:type" content="article">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='7' r='4.6' fill='none' stroke='%230c6b64' stroke-width='1.8'/%3E%3Cpath d='M10.4 10.4 L14 14' stroke='%230c6b64' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -17,12 +17,15 @@
 
 <nav class="topbar">
   <div class="topbar-inner">
+    <button type="button" class="icon-btn mobile-nav-btn" data-sidebar-toggle aria-label="Toggle navigation">&#9776;</button>
     <span class="brand"><a href="../index.html" style="color:inherit;text-decoration:none">Groundtruth</a></span>
     <span class="topnav">
       <a href="../index.html#stages">How it works</a>
       <a href="../index.html#why">Why</a>
       <a href="getting-started.html">Docs</a>
       <a href="https://github.com/groundtruth-code-review/groundtruth-code-review">GitHub</a>
+      <button type="button" class="search-trigger" data-search-open aria-label="Search docs"><span>Search docs</span><kbd>⌘K</kbd></button>
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle color theme" title="Toggle light/dark theme">&#9681;</button>
     </span>
   </div>
 </nav>
@@ -30,88 +33,127 @@
 <div class="wrap">
   <div class="doc-layout with-toc">
     <aside class="sidebar">
-      <h5>Guide</h5>
-      <ul>
-        <li><a href="getting-started.html">Getting started</a></li>
-        <li><a href="configuration.html">Configuration</a></li>
-        <li><a href="integrations.html">Integrations</a></li>
-        <li><a href="what-gets-sent.html">What gets sent</a></li>
-        <li><a href="languages.html" class="current">Language support</a></li>
-        <li><a href="troubleshooting.html">Troubleshooting</a></li>
-        <li><a href="faq.html">FAQ</a></li>
-      </ul>
+      <div class="sidebar-group"><h5>Start</h5>
+        <ul>
+          <li><a href="getting-started.html">Getting started</a></li>
+          <li><a href="configuration.html">Configuration</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Architecture</h5>
+        <ul>
+          <li><a href="proofs-and-sarif.html">Proofs & SARIF</a></li>
+          <li><a href="what-gets-sent.html">What gets sent</a></li>
+          <li><a href="languages.html" class="current">Language support</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Production</h5>
+        <ul>
+          <li><a href="integrations.html">Integrations</a></li>
+          <li><a href="security.html">Security & trust model</a></li>
+          <li><a href="server-mode.html">Server mode & feedback</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Reference</h5>
+        <ul>
+          <li><a href="troubleshooting.html">Troubleshooting</a></li>
+          <li><a href="faq.html">FAQ</a></li>
+        </ul>
+      </div>
     </aside>
 
     <main class="doc-body prose">
 <h1>Language support</h1>
-      <p class="doc-lede">Two different mechanisms build the context, and they do not cover the same set of languages. The difference matters, so it is spelled out here rather than discovered.</p>
+      <p class="doc-lede">Three layers decide how deeply Groundtruth understands a file: Tree-sitter AST chunking, 18-language caller search, and deterministic AST proofs. Knowing where each layer stops avoids surprises.</p>
 
-      <h2 id="the-two-mechanisms">The two mechanisms<a class="h-anchor" href="#the-two-mechanisms" aria-label="Link to this section">#</a></h2>
+      <h2 id="three-capability-layers">Three capability layers<a class="h-anchor" href="#three-capability-layers" aria-label="Link to this section">#</a></h2>
       <div class="tablewrap">
         <table>
-          <thead><tr><th>Mechanism</th><th>Coverage</th><th>What it gives you</th></tr></thead>
+          <thead><tr><th>Layer</th><th>Coverage</th><th>What it gives you</th></tr></thead>
           <tbody>
             <tr>
-              <td>Chunking (Tree-sitter)</td>
-              <td>300+ grammars, detected from the file path</td>
-              <td>A changed line expands to the whole function containing it</td>
+              <td>AST chunking &amp; type extraction</td>
+              <td>Tree-sitter grammars (15 pre-baked in Docker image)</td>
+              <td>Expands changed lines to enclosing functions/classes/types and tracks signature changes.</td>
             </tr>
             <tr>
-              <td>Caller search</td>
-              <td>18 file extensions, listed below</td>
-              <td>The functions elsewhere in the repo that call a changed function</td>
+              <td>Cross-file caller &amp; callee search</td>
+              <td>18 file extensions (listed below)</td>
+              <td>Finds callers of changed/deleted symbols across the repo and definitions of newly called functions.</td>
+            </tr>
+            <tr>
+              <td>Deterministic AST proofs</td>
+              <td>Python, TypeScript/TSX, JavaScript/JSX, Go</td>
+              <td>Mechanically proves broken caller bindings and deleted-symbol call sites without asking a second LLM.</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <h2 id="extensions-the-caller-search-covers">Extensions the caller search covers<a class="h-anchor" href="#extensions-the-caller-search-covers" aria-label="Link to this section">#</a></h2>
+      <h2 id="language-support-matrix">Language support matrix<a class="h-anchor" href="#language-support-matrix" aria-label="Link to this section">#</a></h2>
+      <div class="tablewrap">
+        <table class="compact">
+          <thead><tr><th>Language / Extensions</th><th>AST Chunking</th><th>Caller Search</th><th>Callee / Type Extraction</th><th>AST Proofs</th></tr></thead>
+          <tbody>
+            <tr><td>Python (<code>.py</code>)</td><td>Yes</td><td>Yes</td><td>Yes (<code>def</code>, <code>class</code>, <code>self.</code>/<code>cls.</code>)</td><td>Signature breaks + deleted symbols</td></tr>
+            <tr><td>TypeScript / TSX (<code>.ts</code>, <code>.tsx</code>)</td><td>Yes</td><td>Yes</td><td>Yes (<code>function</code>, arrow/const, <code>class</code>, <code>interface</code>, <code>type</code>, <code>this.</code>)</td><td>Signature breaks + deleted symbols</td></tr>
+            <tr><td>JavaScript / JSX (<code>.js</code>, <code>.jsx</code>)</td><td>Yes</td><td>Yes</td><td>Yes (<code>function</code>, arrow/const, <code>class</code>, <code>this.</code>)</td><td>Signature breaks + deleted symbols</td></tr>
+            <tr><td>Go (<code>.go</code>)</td><td>Yes</td><td>Yes</td><td>Yes (<code>func</code>, receiver methods, <code>type struct/interface</code>)</td><td>Signature breaks + deleted symbols</td></tr>
+            <tr><td>Rust (<code>.rs</code>)</td><td>Yes</td><td>Yes</td><td>Yes (<code>fn</code>, <code>struct</code>, <code>trait</code>, <code>enum</code>)</td><td>LLM + <code>--sarif</code></td></tr>
+            <tr><td>Java, C#, Kotlin, Swift, Scala (<code>.java</code>, <code>.cs</code>, <code>.kt</code>, <code>.swift</code>, <code>.scala</code>)</td><td>Yes</td><td>Yes</td><td>Type chunks (<code>class</code>/<code>interface</code>/<code>struct</code>); method callees partial</td><td>LLM + <code>--sarif</code></td></tr>
+            <tr><td>C, C++, Ruby, PHP (<code>.c</code>, <code>.h</code>, <code>.cpp</code>, <code>.hpp</code>, <code>.rb</code>, <code>.php</code>)</td><td>Yes</td><td>Yes</td><td><code>def</code> (Ruby), type chunks</td><td>LLM + <code>--sarif</code></td></tr>
+            <tr><td>Other Tree-sitter languages (e.g. Bash, SQL, HCL)</td><td>If grammar available</td><td>No</td><td>Enclosing block only</td><td>LLM + <code>--sarif</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>See <a href="proofs-and-sarif.html">Proofs &amp; SARIF</a> for how signature-break and deleted-symbol proofs work, and how <code>--sarif</code> brings deterministic checks to any language.</p>
+
+      <h2 id="all-18-caller-search-extensions">All 18 caller-search extensions<a class="h-anchor" href="#all-18-caller-search-extensions" aria-label="Link to this section">#</a></h2>
       <div class="code-box">
-        <pre><code>.py   .js   .jsx  .ts   .tsx  .go
+        <pre><code class="language-text">.py   .js   .jsx  .ts   .tsx  .go
 .java .rb   .rs   .c    .h    .cpp
 .hpp  .cs   .php  .kt   .swift .scala</code></pre>
       </div>
+      <div class="callout"><b>Outside those 18 extensions</b>, Groundtruth still parses enclosing chunks if a grammar exists and reviews the diff, but will not search other files for callers &mdash; so cross-file contract breaks are only caught on the 18 extensions above.</div>
 
-      <div class="callout"><b>If your language is not in that list</b>, the reviewer still parses your changed functions and reviews them &mdash; but it will not find callers in other files, which means the cross-file contract break is exactly the class of bug it stops catching for you. That is the headline capability, so know it up front.</div>
-
-      <h2 id="what-degrades-and-how">What degrades, and how<a class="h-anchor" href="#what-degrades-and-how" aria-label="Link to this section">#</a></h2>
+      <h2 id="ast-callee-and-type-extraction">AST callee and type extraction<a class="h-anchor" href="#ast-callee-and-type-extraction" aria-label="Link to this section">#</a></h2>
+      <p>Two deterministic context rules go beyond simple line matching:</p>
       <ul>
-        <li><b>No grammar for the language:</b> chunking returns nothing for that file and the reviewer sees the raw diff without enclosing functions. The review still runs.</li>
-        <li><b>A file that fails to parse:</b> same &mdash; that one file degrades, the rest of the review is unaffected. Nothing crashes over one bad file.</li>
-        <li><b>Extension outside the caller list:</b> no caller context, so no signature-change promotion for that language.</li>
-        <li><b>A language whose functions don't start with <code>def</code>, <code>function</code>, <code>func</code> or <code>fn</code>:</b> no callee context. A Java or C# method is not found by its definition line, so the reviewer sees what the changed code calls only if the code is written that way.</li>
-        <li><b>ripgrep missing:</b> no degradation at all. A pure-Python walk applies the same skip list, the same extension filter and the same size cap, and returns the same hits.</li>
+        <li><b>Callee lookup on added lines:</b> when added lines call <code>name(...)</code> or <code>self.name(...)</code> / <code>cls.name(...)</code> / <code>this.name(...)</code>, <code>engine.py</code> searches for uniquely defined functions matching <code>def</code>, <code>function</code>, <code>func</code>, <code>fn</code>, TS/JS <code>const/let/var</code> function/arrow assignments, Go receiver methods, or class/struct/interface/type definitions, and attaches their definitions as context.</li>
+        <li><b>Type chunks on deleted or non-function edits:</b> <code>parse_type_chunks</code> extracts <code>class</code>, <code>struct</code>, <code>interface</code>, and <code>type</code> blocks when edits or deletions fall outside a function body (such as changing a struct field or deleting an interface).</li>
       </ul>
 
-      <h2 id="directories-never-searched">Directories never searched<a class="h-anchor" href="#directories-never-searched" aria-label="Link to this section">#</a></h2>
-      <p>Regardless of language, the caller search skips <code>.git</code>, <code>node_modules</code>, <code>vendor</code>, <code>.venv</code>, <code>venv</code>, <code>__pycache__</code>, <code>dist</code>, <code>build</code>, <code>.mypy_cache</code> and <code>.pytest_cache</code>, and ignores files over 2&nbsp;MB. Third-party code should not consume a review's context budget, and a finding raised against vendored code is a finding nobody in your repository can act on.</p>
+      <h2 id="air-gapped-ci-pre-baked-docker-grammars">Air-gapped CI &amp; pre-baked Docker grammars<a class="h-anchor" href="#air-gapped-ci-pre-baked-docker-grammars" aria-label="Link to this section">#</a></h2>
+      <p><code>tree_sitter_language_pack</code> downloads missing language grammars on demand when running locally, which fails in air-gapped or restricted CI environments without outbound internet access. The published container image (<code>Dockerfile</code>) pre-bakes <b>15 Tree-sitter grammars</b> directly into the non-root <code>reviewer</code> user&rsquo;s cache during build:</p>
+      <div class="code-box">
+        <pre><code class="language-text">python   javascript  typescript  tsx    go
+java     rust        ruby        c      cpp
+csharp   php         kotlin      swift  scala</code></pre>
+      </div>
+      <p>Those 15 grammars cover all 18 caller-search extensions (<code>.h</code>/<code>.hpp</code> map to C/C++, <code>.jsx</code> maps to JavaScript), so containerized runs work completely offline against internal model endpoints or Ollama.</p>
 
-      <h2 id="findings-the-parser-proves">Findings the parser proves<a class="h-anchor" href="#findings-the-parser-proves" aria-label="Link to this section">#</a></h2>
-      <p>For signature breaks and deleted symbols, the reviewer does not need a model's opinion. When a Python, TypeScript/JavaScript, or Go function's signature changes &mdash; or when a top-level function is deleted &mdash; each place that calls it is parsed and tested against the new parameter list (or existence). A call that can no longer bind &mdash; a missing required argument, one too many, an unknown keyword, or a call to a deleted function &mdash; and that <i>could</i> have bound to the old signature is a break this change caused. It is reported on the changed signature (or deleted line) with the evidence attached, and it skips the second model, because there is nothing left to ask. Nothing is executed: the code is only parsed.</p>
-      <p>It is deliberately quiet. A call is only judged when it can be tied to the function it names:</p>
+      <h2 id="what-degrades-and-directories-skipped">What degrades, and directories skipped<a class="h-anchor" href="#what-degrades-and-directories-skipped" aria-label="Link to this section">#</a></h2>
       <ul>
-        <li>the repository defines that name exactly once (or zero times for deleted functions);</li>
-        <li>a call from another file imports the name (or Go package) from the changed file's module;</li>
-        <li>a Python method is only checked against <code>self.name(...)</code> in its own file;</li>
-        <li>a call using <code>*args</code> / <code>**kwargs</code> / <code>...spread</code> / <code>xs...</code>, a decorated function, and a call that was already wrong before the change are all skipped.</li>
+        <li><b>Missing or unparseable grammar:</b> that single file degrades to raw diff lines; the rest of the review continues normally.</li>
+        <li><b><code>ripgrep</code> absent:</b> pure-Python directory walk uses the exact same constants (<code>_SKIP_DIRS</code>, <code>_SEARCHABLE_EXT</code>, 2&nbsp;MB max file size) and returns identical hits.</li>
+        <li><b>Skipped directories:</b> caller search always ignores <code>.git</code>, <code>node_modules</code>, <code>vendor</code>, <code>.venv</code>, <code>venv</code>, <code>__pycache__</code>, <code>dist</code>, <code>build</code>, <code>.mypy_cache</code>, and <code>.pytest_cache</code>, and skips files over 2&nbsp;MB.</li>
       </ul>
-      <p>Supports Python, TypeScript/JavaScript, and Go. In any other language the model proposes and the second model decides, as before. You can also feed external static-analyzer results via <code>--sarif &lt;path&gt;</code>; findings inside changed hunks enter the same grounding and dedupe checks as proven findings.</p>
 
       <h2 id="adding-a-language">Adding a language<a class="h-anchor" href="#adding-a-language" aria-label="Link to this section">#</a></h2>
-      <p>The caller list is one set in <code>src/groundtruth_review/context_engine/callers.py</code>. Adding an extension there is a one-line change, and both search paths read the same constant, so they cannot fall out of step. A pull request adding your language is welcome; a case in <code>cases/</code> exercising it is even more welcome.</p>
+      <p><code>_SEARCHABLE_EXT</code> in <code>src/groundtruth_review/context_engine/callers.py</code> is a single set shared by both the <code>rg</code> and pure-Python search paths. Adding an extension there is a one-line change; adding deterministic proof rules in <code>src/groundtruth_review/proof.py</code> and test fixtures in <code>cases/</code> is equally self-contained.</p>
       <div class="doc-nextprev">
         <span>&larr; <a href="what-gets-sent.html">What gets sent</a></span>
-        <span><a href="troubleshooting.html">Troubleshooting</a> &rarr;</span>
+        <span><a href="integrations.html">Integrations</a> &rarr;</span>
       </div>
     </main>
     <aside class="toc">
       <h5>On this page</h5>
       <ul>
-          <li><a href="#the-two-mechanisms">The two mechanisms</a></li>
-          <li><a href="#extensions-the-caller-search-covers">Extensions the caller search covers</a></li>
-          <li><a href="#what-degrades-and-how">What degrades, and how</a></li>
-          <li><a href="#directories-never-searched">Directories never searched</a></li>
-          <li><a href="#findings-the-parser-proves">Findings the parser proves</a></li>
+          <li><a href="#three-capability-layers">Three capability layers</a></li>
+          <li><a href="#language-support-matrix">Language support matrix</a></li>
+          <li><a href="#all-18-caller-search-extensions">All 18 caller-search extensions</a></li>
+          <li><a href="#ast-callee-and-type-extraction">AST callee and type extraction</a></li>
+          <li><a href="#air-gapped-ci-pre-baked-docker-grammars">Air-gapped CI &amp; pre-baked Docker grammars</a></li>
+          <li><a href="#what-degrades-and-directories-skipped">What degrades, and directories skipped</a></li>
           <li><a href="#adding-a-language">Adding a language</a></li>
       </ul>
     </aside>

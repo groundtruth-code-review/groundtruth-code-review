@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>FAQ &middot; Groundtruth</title>
-<meta name="description" content="Straight answers about monorepos, large pull requests, local models, data handling, and how mature this actually is.">
+<meta name="description" content="Honest answers on CodeRabbit/Qodo differences, native httpx drivers vs litellm, prompt caching, incremental --since rebases, SARIF vs linters, and maturity.">
 <meta name="color-scheme" content="light dark">
 <meta property="og:title" content="FAQ &middot; Groundtruth">
-<meta property="og:description" content="Straight answers about monorepos, large pull requests, local models, data handling, and how mature this actually is.">
+<meta property="og:description" content="Honest answers on CodeRabbit/Qodo differences, native httpx drivers vs litellm, prompt caching, incremental --since rebases, SARIF vs linters, and maturity.">
 <meta property="og:type" content="article">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='7' r='4.6' fill='none' stroke='%230c6b64' stroke-width='1.8'/%3E%3Cpath d='M10.4 10.4 L14 14' stroke='%230c6b64' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -17,12 +17,15 @@
 
 <nav class="topbar">
   <div class="topbar-inner">
+    <button type="button" class="icon-btn mobile-nav-btn" data-sidebar-toggle aria-label="Toggle navigation">&#9776;</button>
     <span class="brand"><a href="../index.html" style="color:inherit;text-decoration:none">Groundtruth</a></span>
     <span class="topnav">
       <a href="../index.html#stages">How it works</a>
       <a href="../index.html#why">Why</a>
       <a href="getting-started.html">Docs</a>
       <a href="https://github.com/groundtruth-code-review/groundtruth-code-review">GitHub</a>
+      <button type="button" class="search-trigger" data-search-open aria-label="Search docs"><span>Search docs</span><kbd>⌘K</kbd></button>
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle color theme" title="Toggle light/dark theme">&#9681;</button>
     </span>
   </div>
 </nav>
@@ -30,123 +33,144 @@
 <div class="wrap">
   <div class="doc-layout">
     <aside class="sidebar">
-      <h5>Guide</h5>
-      <ul>
-        <li><a href="getting-started.html">Getting started</a></li>
-        <li><a href="configuration.html">Configuration</a></li>
-        <li><a href="integrations.html">Integrations</a></li>
-        <li><a href="what-gets-sent.html">What gets sent</a></li>
-        <li><a href="languages.html">Language support</a></li>
-        <li><a href="troubleshooting.html">Troubleshooting</a></li>
-        <li><a href="faq.html" class="current">FAQ</a></li>
-      </ul>
+      <div class="sidebar-group"><h5>Start</h5>
+        <ul>
+          <li><a href="getting-started.html">Getting started</a></li>
+          <li><a href="configuration.html">Configuration</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Architecture</h5>
+        <ul>
+          <li><a href="proofs-and-sarif.html">Proofs & SARIF</a></li>
+          <li><a href="what-gets-sent.html">What gets sent</a></li>
+          <li><a href="languages.html">Language support</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Production</h5>
+        <ul>
+          <li><a href="integrations.html">Integrations</a></li>
+          <li><a href="security.html">Security & trust model</a></li>
+          <li><a href="server-mode.html">Server mode & feedback</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Reference</h5>
+        <ul>
+          <li><a href="troubleshooting.html">Troubleshooting</a></li>
+          <li><a href="faq.html" class="current">FAQ</a></li>
+        </ul>
+      </div>
     </aside>
 
     <main class="doc-body prose">
 <h1>FAQ</h1>
 
+<details id="how-does-groundtruth-compare-to-coderabbit-and-qodo">
+  <summary>How does Groundtruth compare to CodeRabbit and Qodo?<a class="h-anchor" href="#how-does-groundtruth-compare-to-coderabbit-and-qodo" aria-label="Link to this question">#</a></summary>
+  <div class="details-body">
+<p>They sit on opposite ends of two architectural axes, documented in detail on the <a href="../index.html#compared">comparison section</a>:</p>
+      <ul>
+        <li><b>Context selection:</b> CodeRabbit (embedding index + definition/reference map + agent shell tools) and Qodo (agentic grep/diff/file reads + team feedback index) let an agent decide how far to explore. Groundtruth fixes context deterministically in code via Tree-sitter + 18-language caller search (up to 3 hops) &mdash; less adaptive across huge dependency chains, but 100% reproducible and previewable with <code>--dry-run</code>.</li>
+        <li><b>Execution &amp; verification:</b> CodeRabbit executes linters and shell checks in an isolated sandbox to confirm suspicions. Groundtruth never executes PR code &mdash; it proves structural breaks via Tree-sitter ASTs (Python, TS/JS, Go), optionally ingests <code>--sarif</code> reports from your own CI steps, and puts every LLM claim through quote grounding, line-in-diff checks, and an adversarial cross-provider skeptic with multiplied confidence.</li>
+        <li><b>Deployment &amp; billing:</b> Groundtruth is MIT-licensed, brings your own key in CI with zero hosted SaaS or per-seat fee, and works offline with Ollama.</li>
+      </ul>
+  </div>
+</details>
+
+<details id="why-is-there-no-litellm-or-llm-gateway-library">
+  <summary>Why is there no litellm or LLM gateway library?<a class="h-anchor" href="#why-is-there-no-litellm-or-llm-gateway-library" aria-label="Link to this question">#</a></summary>
+  <div class="details-body">
+<p>Groundtruth only needs two wire protocols: Anthropic&rsquo;s Messages API and OpenAI-compatible Chat Completions (plus Azure&rsquo;s deployment URL). Writing native <code>httpx</code> drivers in <code>src/groundtruth_review/llm/</code> (~900 lines total with tests) eliminated a heavy dependency tree, avoided third-party telemetry or surprise routing defaults, gave first-class control over Anthropic <code>cache_control</code> blocks and 400 parameter adaptation, and pairs with a local bundled pricing table so <code>--dry-run</code> never touches the network. If your organization already runs an internal LiteLLM proxy or OpenAI-compatible gateway, point <code>GROUNDTRUTH_BASE_URL</code> at it.</p>
+  </div>
+</details>
+
+<details id="how-much-does-anthropic-prompt-caching-save">
+  <summary>How much does Anthropic prompt caching save?<a class="h-anchor" href="#how-much-does-anthropic-prompt-caching-save" aria-label="Link to this question">#</a></summary>
+  <div class="details-body">
+<p>When using <code>anthropic/...</code> or <code>claude-...</code> models, Groundtruth marks the system prompt (which includes <code>.groundtruth-rules.md</code>) and shared context blocks with <code>cache_control: {"type": "ephemeral"}</code>. On multi-file PRs and multi-finding skeptic passes, cached prefix reads are billed at roughly 10% of standard input token rates in Anthropic&rsquo;s pricing (e.g. $0.30/1M vs $3.00/1M on Claude Sonnet), and Groundtruth reports the exact <code>actual_cached_tokens</code> and <code>actual_cost_usd</code> in JSON output.</p>
+  </div>
+</details>
+
+<details id="how-does-incremental-since-behave-on-rebases-or-force-pushes">
+  <summary>How does incremental --since behave on rebases or force-pushes?<a class="h-anchor" href="#how-does-incremental-since-behave-on-rebases-or-force-pushes" aria-label="Link to this question">#</a></summary>
+  <div class="details-body">
+<p>Adapters record the last reviewed commit SHA in a hidden marker inside the summary comment (<code>&lt;!-- groundtruth-review:last-sha ... --&gt;</code>). On the next push with incremental mode enabled, Groundtruth runs <code>git merge-base --is-ancestor &lt;since&gt; &lt;head&gt;</code>. If the previous SHA is still an ancestor of the new head, it diffs only <code>&lt;since&gt;..&lt;head&gt;</code> so already-reviewed commits aren&rsquo;t re-billed; if the author rebased or force-pushed and rewrote history, it automatically falls back to the full PR diff (<code>--base...--head</code>).</p>
+  </div>
+</details>
+
+<details id="why-pass-sarif-instead-of-just-letting-linters-post-in-ci">
+  <summary>Why pass --sarif instead of just letting linters post in CI?<a class="h-anchor" href="#why-pass-sarif-instead-of-just-letting-linters-post-in-ci" aria-label="Link to this question">#</a></summary>
+  <div class="details-body">
+<p>Raw linters report across the whole repository or spam CI logs, and separate PR comments lack deduplication against AI findings. Passing <code>--sarif</code> filters analyzer output strictly to the PR&rsquo;s changed hunks, grounds lines, deduplicates by fingerprint alongside AI and AST-proof findings, and presents one unified, severity-ranked review.</p>
+  </div>
+</details>
+
 <details id="does-it-block-merges">
   <summary>Does it block merges?<a class="h-anchor" href="#does-it-block-merges" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>By default, no &mdash; it posts comments and exits 0. If you want findings to fail a check, pass <code>--fail-on &lt;severity&gt;</code> (<code>high</code>, <code>medium</code>, <code>low</code>, <code>info</code>) or <code>--fail-on-incomplete</code> (when all review LLM calls failed); the CLI exits with code <code>2</code> after printing JSON and posting comments. Actual errors (bad config, git failure, cost ceiling) exit <code>1</code>.</p>
+<p>By default, no &mdash; it posts comments and exits <code>0</code>. Pass <code>--fail-on &lt;severity&gt;</code> (<code>high</code>, <code>medium</code>, <code>low</code>, <code>info</code>) or <code>--fail-on-incomplete</code> to exit with code <code>2</code> after printing JSON and posting comments. Runtime errors exit <code>1</code>.</p>
   </div>
 </details>
 
-<details id="will-it-work-on-a-monorepo">
-  <summary>Will it work on a monorepo?<a class="h-anchor" href="#will-it-work-on-a-monorepo" aria-label="Link to this question">#</a></summary>
+<details id="will-it-work-on-a-monorepo-or-a-200-file-pull-request">
+  <summary>Will it work on a monorepo or a 200-file pull request?<a class="h-anchor" href="#will-it-work-on-a-monorepo-or-a-200-file-pull-request" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>Yes, and the design assumes it. Review cost scales with the files a pull request changes, not with how large the repository is. The caller search walks the tree, which is where repository size shows up, and it skips vendor directories and anything over 2&nbsp;MB.</p>
-  </div>
-</details>
-
-<details id="what-happens-on-a-200-file-pull-request">
-  <summary>What happens on a 200-file pull request?<a class="h-anchor" href="#what-happens-on-a-200-file-pull-request" aria-label="Link to this question">#</a></summary>
-  <div class="details-body">
-<p>Stage 4 makes one call per changed file, so that is 200 review calls plus one skeptic call per surviving candidate. That is exactly the situation <code>max_cost_per_run</code> exists for. The reason it is not one giant call: a single pass over a huge diff reports a few obvious things and stops looking, so the fiftieth file would get no real attention.</p>
+<p>Yes. Review cost scales with the number of changed files and hunks, not repository size. Caller search skips <code>node_modules</code>, <code>vendor</code>, build artifacts, and files over 2&nbsp;MB. On huge PRs, stage 4 reviews one file (or hunk group) per call in bounded parallel (<code>max_concurrency</code>) so the 50th file gets the same attention as the 1st, while <code>max_cost_per_run</code> enforces a hard dollar ceiling.</p>
   </div>
 </details>
 
 <details id="does-it-re-comment-on-every-push">
   <summary>Does it re-comment on every push?<a class="h-anchor" href="#does-it-re-comment-on-every-push" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>No. Every finding gets a fingerprint built from the file, the surrounding code and the category &mdash; deliberately not the model's wording, so rephrasing the same finding does not make it look new. Fingerprints already posted are carried in the summary comment and passed back on the next run.</p>
+<p>No. Every finding receives a SHA-1 fingerprint built from its file path, a narrow 2-line window of added code around its line, its category, and its quoted code &mdash; deliberately excluding the model&rsquo;s prose wording so rephrasing never creates duplicates. Posted fingerprints travel in the summary comment and are filtered out before stage-5 verification on subsequent pushes.</p>
   </div>
 </details>
 
 <details id="what-happens-if-i-push-twice-quickly">
   <summary>What happens if I push twice quickly?<a class="h-anchor" href="#what-happens-if-i-push-twice-quickly" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>There is no queue, so both pushes can trigger a review that runs at the same time. Each one reads the pull request's summary comment for the fingerprints already posted, adds its own, and writes the result back &mdash; and if both reads happen before either write, the second write can overwrite the first one's additions. The cost is narrow: a finding that is still present can get re-posted once on a later push, never a finding that no longer applies. <a href="getting-started.html">The sample workflow</a> sets GitHub's <code>concurrency</code> so a second push cancels the review still running for the same pull request rather than racing it; GitLab's equivalent is <code>interruptible: true</code> plus the project's auto-cancel setting. Bitbucket Pipelines has no equivalent primitive, so the fingerprint marker is the only protection there.</p>
+<p>Without job cancellation, two runs can read the same summary comment before either writes back, letting the second overwrite the first&rsquo;s newly added fingerprints. On GitHub, use <code>concurrency: cancel-in-progress: true</code>; on GitLab, set <code>interruptible: true</code> with project auto-cancel enabled. Bitbucket Cloud lacks cancellation, so fingerprint markers alone mitigate duplicates there.</p>
   </div>
 </details>
 
 <details id="does-it-ever-post-a-finding-without-asking-a-second-model">
   <summary>Does it ever post a finding without asking a second model?<a class="h-anchor" href="#does-it-ever-post-a-finding-without-asking-a-second-model" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>Yes, for deterministic proofs and SARIF reports. When a Python, TypeScript/JavaScript, or Go function's signature changes (or a top-level function is deleted) and a caller can no longer satisfy it, the parser proves that from the syntax trees and skips the skeptic call. The same applies to SARIF 2.1.0 findings ingested via <code>--sarif</code> inside changed hunks. Both still pass the free checks (quote grounding, diff-hunk location, and dedupe). Anything a model proposes still goes through the second model. <code>--no-proofs</code> turns the parser's findings off. See <a href="languages.html#findings-the-parser-proves">what it proves, and what it declines to say</a>.</p>
+<p>Yes, for deterministic Tree-sitter AST proofs (signature breaks and deleted symbols in Python, TypeScript/JavaScript, and Go) and external static-analyzer results ingested via <code>--sarif</code>. Both still pass quote grounding, diff-hunk location, and dedupe checks. Every LLM-proposed finding goes through the skeptic pass.</p>
   </div>
 </details>
 
-<details id="can-i-run-it-with-no-api-cost-at-all">
-  <summary>Can I run it with no API cost at all?<a class="h-anchor" href="#can-i-run-it-with-no-api-cost-at-all" aria-label="Link to this question">#</a></summary>
+<details id="can-i-run-it-with-zero-api-cost">
+  <summary>Can I run it with zero API cost?<a class="h-anchor" href="#can-i-run-it-with-zero-api-cost" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>Yes. Set <code>model: ollama/&lt;model&gt;</code> and every call goes to a local endpoint. No key, no spend, and no code leaves the machine. Review quality then depends on the local model you run.</p>
-  </div>
-</details>
-
-<details id="does-it-store-my-code-anywhere">
-  <summary>Does it store my code anywhere?<a class="h-anchor" href="#does-it-store-my-code-anywhere" aria-label="Link to this question">#</a></summary>
-  <div class="details-body">
-<p>No. There is no database, no cache and no service operated by this project. See <a href="what-gets-sent.html">what gets sent to the model</a> for exactly what leaves the repository and where it goes.</p>
-  </div>
-</details>
-
-<details id="how-is-this-different-from-a-linter">
-  <summary>How is this different from a linter?<a class="h-anchor" href="#how-is-this-different-from-a-linter" aria-label="Link to this question">#</a></summary>
-  <div class="details-body">
-<p>A linter matches patterns it was taught in advance, which is why it is fast and deterministic and why it cannot notice that a function's new required argument broke a caller three files away. Groundtruth is built for that second kind of finding. They are complements &mdash; run both.</p>
+<p>Yes. Set <code>model: ollama/&lt;model&gt;</code> and run Ollama locally. Every call stays on your machine with no API key and zero spend; review quality then depends on the local model you run.</p>
   </div>
 </details>
 
 <details id="why-no-vector-database">
   <summary>Why no vector database?<a class="h-anchor" href="#why-no-vector-database" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>Because retrieval guesses. Similarity search returns code that <i>looks</i> related, and a wrong snippet produces a confident, wrong finding &mdash; the exact failure this tool is built to avoid. Parsing the actual function and searching for actual callers is exact, repeatable and free.</p>
+<p>Similarity retrieval guesses at relevance and pulls plausible-looking unrelated snippets that lead models into confident false positives. Parsing enclosing functions with Tree-sitter and searching exact callers/callees is deterministic, debuggable with <code>--dry-run</code>, and free.</p>
   </div>
 </details>
 
-<details id="is-it-deterministic">
-  <summary>Is it deterministic?<a class="h-anchor" href="#is-it-deterministic" aria-label="Link to this question">#</a></summary>
+<details id="which-model-and-verifier-should-i-use">
+  <summary>Which model and verifier should I use?<a class="h-anchor" href="#which-model-and-verifier-should-i-use" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>The context is: the same diff assembles the same context every time. The model calls are not, which is the reason the verification stages are ordinary code rather than more model calls. The quote check, the location check, the fingerprint and the ranking give the same answer on every run.</p>
-  </div>
-</details>
-
-<details id="which-model-should-i-use">
-  <summary>Which model should I use?<a class="h-anchor" href="#which-model-should-i-use" aria-label="Link to this question">#</a></summary>
-  <div class="details-body">
-<p>Start with one strong model everywhere, then split the tiers once you see the bill: a strong model on stage 4 where the reasoning happens, a cheap one on stages 5 and 6. A finding that was never proposed cannot be recovered downstream, while a finding that was proposed still has to get past the gate.</p>
-  </div>
-</details>
-
-<details id="should-the-verifier-be-a-different-model-from-the-reviewer">
-  <summary>Should the verifier be a different model from the reviewer?<a class="h-anchor" href="#should-the-verifier-be-a-different-model-from-the-reviewer" aria-label="Link to this question">#</a></summary>
-  <div class="details-body">
-<p>If you can, yes &mdash; ideally from a different provider. Review with Claude and verify with GPT, or the reverse. The verifier's whole job is to doubt the first model, and a model is a poor judge of mistakes it would make itself. Nothing in the code prefers one arrangement; each stage takes its own model string. See <a href="configuration.html">verify with a different provider</a>, and note that it needs both providers' keys.</p>
+<p>Put your strongest reasoning/coding model on stage 4 (<code>model</code>), because a bug never proposed cannot be recovered downstream. Once you see your bill, split <code>verify_model</code> and <code>summary_model</code> onto a fast, cheap model from a <i>different</i> provider (for example, Claude proposing and GPT-4o-mini verifying) so the skeptic does not share the proposer&rsquo;s training blind spots.</p>
   </div>
 </details>
 
 <details id="how-mature-is-this">
   <summary>How mature is this?<a class="h-anchor" href="#how-mature-is-this" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>Honestly: alpha. The pipeline, the CLI, the eval harness and three platform adapters are implemented and covered by 437 offline package tests (+ 21 Postgres server tests) and 83 adapter tests, plus 30 labeled eval cases replayed on every build (100% offline catch rate). What that does <i>not</i> prove is behaviour against a live model on your codebase at scale &mdash; no test can. Start it on one repository, read what it posts, and tune <code>min_confidence</code> before you turn it on everywhere.</p>
+<p>Alpha. The seven-stage pipeline, native <code>httpx</code> clients, AST proof engine, SARIF ingestion, optional Postgres ingest server, and three SCM adapters are built and backed by 437 offline package tests, 21 real-Postgres server tests, 83 adapter tests, and 30 labeled eval cases replayed on every build. Start on one repository, inspect <code>--dry-run</code> output and posted findings, and tune <code>min_confidence</code> before rolling out org-wide.</p>
   </div>
 </details>
 
 <details id="what-is-still-missing">
   <summary>What is still missing?<a class="h-anchor" href="#what-is-still-missing" aria-label="Link to this question">#</a></summary>
   <div class="details-body">
-<p>Publication to PyPI, so installing stops meaning a git URL; and a self-hosted server mode for Bitbucket Data Center, which is the one platform with no free per-pull-request CI container. The scoped design for the second is in <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/blob/main/docs/server-mode-design.md">docs/server-mode-design.md</a>. Letting feedback tune the reviewer automatically is also not built, on purpose.</p>
+<p>The Bitbucket Data Center webhook receiver + <code>arq</code> queue (Phase 2 of <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/blob/main/docs/server-mode-design.md">docs/server-mode-design.md</a>). Automatic mutation of <code>.groundtruth.yml</code> from reaction counts is intentionally omitted so noisy low-sample reactions never silently degrade review thresholds.</p>
   </div>
 </details>
       <div class="doc-nextprev">

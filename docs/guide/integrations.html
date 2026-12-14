@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Integrations &middot; Groundtruth</title>
-<meta name="description" content="Install Groundtruth on GitHub, GitLab, Bitbucket Cloud, or any Kubernetes CI through the container image.">
+<meta name="description" content="Install Groundtruth on GitHub (and GHES), GitLab CI, Bitbucket Cloud, or Kubernetes/Tekton/Argo with optional SARIF steps.">
 <meta name="color-scheme" content="light dark">
 <meta property="og:title" content="Integrations &middot; Groundtruth">
-<meta property="og:description" content="Install Groundtruth on GitHub, GitLab, Bitbucket Cloud, or any Kubernetes CI through the container image.">
+<meta property="og:description" content="Install Groundtruth on GitHub (and GHES), GitLab CI, Bitbucket Cloud, or Kubernetes/Tekton/Argo with optional SARIF steps.">
 <meta property="og:type" content="article">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='7' r='4.6' fill='none' stroke='%230c6b64' stroke-width='1.8'/%3E%3Cpath d='M10.4 10.4 L14 14' stroke='%230c6b64' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -17,12 +17,15 @@
 
 <nav class="topbar">
   <div class="topbar-inner">
+    <button type="button" class="icon-btn mobile-nav-btn" data-sidebar-toggle aria-label="Toggle navigation">&#9776;</button>
     <span class="brand"><a href="../index.html" style="color:inherit;text-decoration:none">Groundtruth</a></span>
     <span class="topnav">
       <a href="../index.html#stages">How it works</a>
       <a href="../index.html#why">Why</a>
       <a href="getting-started.html">Docs</a>
       <a href="https://github.com/groundtruth-code-review/groundtruth-code-review">GitHub</a>
+      <button type="button" class="search-trigger" data-search-open aria-label="Search docs"><span>Search docs</span><kbd>⌘K</kbd></button>
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle color theme" title="Toggle light/dark theme">&#9681;</button>
     </span>
   </div>
 </nav>
@@ -30,25 +33,41 @@
 <div class="wrap">
   <div class="doc-layout with-toc">
     <aside class="sidebar">
-      <h5>Guide</h5>
-      <ul>
-        <li><a href="getting-started.html">Getting started</a></li>
-        <li><a href="configuration.html">Configuration</a></li>
-        <li><a href="integrations.html" class="current">Integrations</a></li>
-        <li><a href="what-gets-sent.html">What gets sent</a></li>
-        <li><a href="languages.html">Language support</a></li>
-        <li><a href="troubleshooting.html">Troubleshooting</a></li>
-        <li><a href="faq.html">FAQ</a></li>
-      </ul>
+      <div class="sidebar-group"><h5>Start</h5>
+        <ul>
+          <li><a href="getting-started.html">Getting started</a></li>
+          <li><a href="configuration.html">Configuration</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Architecture</h5>
+        <ul>
+          <li><a href="proofs-and-sarif.html">Proofs & SARIF</a></li>
+          <li><a href="what-gets-sent.html">What gets sent</a></li>
+          <li><a href="languages.html">Language support</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Production</h5>
+        <ul>
+          <li><a href="integrations.html" class="current">Integrations</a></li>
+          <li><a href="security.html">Security & trust model</a></li>
+          <li><a href="server-mode.html">Server mode & feedback</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group"><h5>Reference</h5>
+        <ul>
+          <li><a href="troubleshooting.html">Troubleshooting</a></li>
+          <li><a href="faq.html">FAQ</a></li>
+        </ul>
+      </div>
     </aside>
 
     <main class="doc-body prose">
 <h1>Integrations</h1>
-      <p class="doc-lede">Every integration runs the same command and reads the same JSON. What differs between them is how a diff arrives and where comments go &mdash; a few dozen lines of API calls each, nothing more.</p>
+      <p class="doc-lede">Every integration runs the same command and reads the same JSON. What differs between platforms is how the diff arrives and where comments are posted &mdash; thin, stdlib-only adapter scripts with zero dependency on Groundtruth&rsquo;s internals.</p>
 
-      <h2 id="github">GitHub<a class="h-anchor" href="#github" aria-label="Link to this section">#</a></h2>
+      <h2 id="github-actions-and-github-enterprise-server">GitHub Actions (and GitHub Enterprise Server)<a class="h-anchor" href="#github-actions-and-github-enterprise-server" aria-label="Link to this section">#</a></h2>
       <div class="code-box">
-        <pre><code># .github/workflows/groundtruth.yml
+        <pre><code class="language-yaml"># .github/workflows/groundtruth.yml
 on: pull_request
 concurrency:
   group: groundtruth-${{ github.event.pull_request.number }}
@@ -62,80 +81,144 @@ jobs:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - uses: groundtruth-code-review/groundtruth-code-review/adapters/github@main
-        with: { model: anthropic/claude-sonnet-5 }
+        with:
+          model: anthropic/claude-sonnet-5
+          # Optional inputs:
+          # fail-on: high
+          # incremental: "true"
+          # auto-resolve: "true"
+          # package-version: "0.1.0"
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}</code></pre>
       </div>
-      <p>To use a different endpoint, set it in the workflow's <code>env</code> beside the key it goes with:</p>
-      <div class="code-box">
-        <pre><code>        env:
-          NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
-          GROUNDTRUTH_BASE_URL: https://integrate.api.nvidia.com/v1</code></pre>
-      </div>
-      <p>To verify with a different provider, set <code>verify_model</code> in <code>.groundtruth.yml</code> and pass both keys:</p>
-      <div class="code-box">
-        <pre><code>        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}</code></pre>
-      </div>
       <ul>
-        <li><code>fetch-depth: 0</code> is required &mdash; the default shallow clone has no base commit to diff against.</li>
-        <li><code>pull-requests: write</code> is required for the job's own <code>GITHUB_TOKEN</code> to post.</li>
-        <li><code>concurrency</code> cancels the review still running for a pull request when a new push arrives, instead of letting two runs race to write the same summary comment.</li>
-        <li>Findings post as a single batched Pull Request Review (<code>POST /pulls/{pr}/reviews</code>) with committable <code>```suggestion</code> blocks when a fix is available; the summary is an issue comment, edited in place on later pushes.</li>
-        <li><code>GITHUB_API_URL</code> is honored automatically for GitHub Enterprise Server, and optional action inputs (<code>fail-on</code>, <code>incremental</code>, <code>auto-resolve</code>, <code>package-version</code>) control CI failure gating, <code>--since</code> incremental diffs, and resolving fixed review threads.</li>
+        <li><b><code>fetch-depth: 0</code></b> is required so git has the base commit to diff against.</li>
+        <li><b><code>pull-requests: write</code></b> lets the job&rsquo;s <code>GITHUB_TOKEN</code> post reviews and update the summary comment.</li>
+        <li><b>Batched PR review + committable suggestions:</b> all inline comments submit in one <code>POST /pulls/{pr}/reviews</code> call (one notification), rendering GitHub <code>```suggestion</code> blocks whenever <code>suggested_fix</code> is present.</li>
+        <li><b>GitHub Enterprise Server:</b> <code>GITHUB_API_URL</code> is read automatically by <code>adapters/github/publish.py</code> (including GraphQL resolution for <code>/api/v3</code> endpoints).</li>
+        <li><b>Action inputs (<code>adapters/github/action.yml</code>):</b>
+          <ul>
+            <li><code>fail-on</code>: exit non-zero after posting if any finding meets or exceeds <code>high</code>, <code>medium</code>, <code>low</code>, or <code>info</code>.</li>
+            <li><code>incremental</code>: pass <code>"true"</code> to review only commits pushed since the last reviewed SHA marker via <code>--since</code> (automatically falls back to full PR diff after rebases).</li>
+            <li><code>auto-resolve</code>: defaults to <code>"true"</code>; resolves earlier Groundtruth review threads via GraphQL once their finding disappears on re-reviewed files.</li>
+            <li><code>package-version</code>: pin a PyPI release (e.g. <code>"0.1.0"</code>) instead of installing from the action&rsquo;s git ref.</li>
+          </ul>
+        </li>
       </ul>
+      <p>To use a custom endpoint or cross-provider verifier, add the endpoint and both keys under <code>env:</code>:</p>
+      <div class="code-box">
+        <pre><code class="language-yaml">        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          # Or for NVIDIA NIM:
+          # NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
+          # GROUNDTRUTH_BASE_URL: https://integrate.api.nvidia.com/v1</code></pre>
+      </div>
 
-      <h2 id="gitlab">GitLab<a class="h-anchor" href="#gitlab" aria-label="Link to this section">#</a></h2>
-      <p>Copy <code>adapters/gitlab/gitlab-ci.example.yml</code> into your <code>.gitlab-ci.yml</code>.</p>
-      <div class="callout"><b>The job token will not work.</b> <code>CI_JOB_TOKEN</code> cannot post notes on a merge request. You need a project access token with the <code>api</code> scope, exposed to the job as <code>GROUNDTRUTH_GITLAB_TOKEN</code>. This is the single most common reason a GitLab setup runs clean and posts nothing.</div>
+      <h2 id="combining-groundtruth-with-sarif-in-ci">Combining Groundtruth with SARIF in CI<a class="h-anchor" href="#combining-groundtruth-with-sarif-in-ci" aria-label="Link to this section">#</a></h2>
+      <p>Run your fast linters first with SARIF output, then pass their reports to <code>groundtruth review --sarif</code> (or invoke the CLI directly after generating SARIF artifacts):</p>
+      <div class="code-box">
+        <pre><code class="language-yaml"># .github/workflows/groundtruth-sarif.yml
+on: pull_request
+permissions:
+  pull-requests: write
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.11" }
+      - run: pip install groundtruth-review ruff
+      - run: ruff check --output-format sarif -o ruff.sarif . || true
+      - name: Run Groundtruth with SARIF
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          groundtruth review             --repo .             --base "origin/${{ github.base_ref }}"             --head HEAD             --sarif ruff.sarif             --fail-on high             --format text</code></pre>
+      </div>
+      <p>Findings inside changed hunks from <code>ruff.sarif</code> enter the quality gate as proven findings without spending a skeptic LLM call. See <a href="proofs-and-sarif.html">Proofs &amp; SARIF</a> for <code>mypy</code>, <code>tsc</code>, <code>semgrep</code>, and <code>golangci-lint</code> examples.</p>
+
+      <h2 id="gitlab-ci">GitLab CI<a class="h-anchor" href="#gitlab-ci" aria-label="Link to this section">#</a></h2>
+      <p>Copy <code>adapters/gitlab/gitlab-ci.example.yml</code> into your <code>.gitlab-ci.yml</code>:</p>
+      <div class="code-box">
+        <pre><code class="language-yaml">groundtruth-review:
+  stage: test
+  image: python:3.11-slim
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  interruptible: true
+  variables:
+    GIT_DEPTH: 0
+    GROUNDTRUTH_MODEL: anthropic/claude-sonnet-5
+  before_script:
+    - pip install --quiet "git+https://github.com/groundtruth-code-review/groundtruth-code-review.git"
+    - git clone --depth 1 https://github.com/groundtruth-code-review/groundtruth-code-review.git /tmp/groundtruth
+  script:
+    - python3 /tmp/groundtruth/adapters/gitlab/publish.py</code></pre>
+      </div>
+      <div class="callout"><b><code>CI_JOB_TOKEN</code> cannot post MR notes.</b> Create a project access token with the <code>api</code> scope and store it as a masked, protected variable named <code>GROUNDTRUTH_GITLAB_TOKEN</code>. Enable auto-cancel redundant pipelines in project CI/CD settings so <code>interruptible: true</code> prevents push races.</div>
       <ul>
-        <li>Set <code>GIT_DEPTH: 0</code> in the job, for the same reason GitHub needs <code>fetch-depth: 0</code>.</li>
-        <li>Findings post as positioned discussions, which need both the base and head SHAs &mdash; the adapter reads them from <code>CI_MERGE_REQUEST_DIFF_BASE_SHA</code> and <code>CI_COMMIT_SHA</code>.</li>
-        <li>The summary is a note, edited in place.</li>
-        <li><code>interruptible: true</code> opts the job into GitLab's auto-cancel-redundant-pipelines behaviour, the same race protection GitHub's <code>concurrency</code> gives &mdash; enable it once per project under Settings &rarr; CI/CD &rarr; General pipelines.</li>
+        <li><b><code>GIT_DEPTH: 0</code></b> ensures <code>CI_MERGE_REQUEST_DIFF_BASE_SHA</code> and <code>CI_COMMIT_SHA</code> are both available locally.</li>
+        <li>Findings post as positioned merge-request discussions; the summary is a merge-request note updated in place.</li>
       </ul>
 
       <h2 id="bitbucket-cloud">Bitbucket Cloud<a class="h-anchor" href="#bitbucket-cloud" aria-label="Link to this section">#</a></h2>
-      <p>Copy <code>adapters/bitbucket_cloud/bitbucket-pipelines.example.yml</code> into your <code>bitbucket-pipelines.yml</code>.</p>
+      <p>Copy <code>adapters/bitbucket_cloud/bitbucket-pipelines.example.yml</code> into <code>bitbucket-pipelines.yml</code>:</p>
+      <div class="code-box">
+        <pre><code class="language-yaml">pipelines:
+  pull-requests:
+    '**':
+      - step:
+          name: Groundtruth review
+          image: python:3.11-slim
+          clone:
+            depth: full
+          script:
+            - git fetch origin "$BITBUCKET_PR_DESTINATION_BRANCH"
+            - pip install --quiet "git+https://github.com/groundtruth-code-review/groundtruth-code-review.git"
+            - git clone --depth 1 https://github.com/groundtruth-code-review/groundtruth-code-review.git /tmp/groundtruth
+            - export GROUNDTRUTH_MODEL=anthropic/claude-sonnet-5
+            - python3 /tmp/groundtruth/adapters/bitbucket_cloud/publish.py</code></pre>
+      </div>
       <ul>
-        <li>Set <code>clone: depth: full</code>.</li>
-        <li>Pipelines gives you the merge target as a <i>branch name</i>, not a SHA, so the step fetches <code>origin/$BITBUCKET_PR_DESTINATION_BRANCH</code> before reviewing.</li>
-        <li>Authentication is an app password or repository access token over Basic auth, as <code>GROUNDTRUTH_BITBUCKET_USER</code> and <code>GROUNDTRUTH_BITBUCKET_APP_PASSWORD</code>.</li>
-        <li>Findings post as inline-anchored comments; the summary is a plain comment on the pull request.</li>
-        <li>Pipelines has no concurrency-group equivalent to cancel a superseded run on a fast second push &mdash; the fingerprint marker is the only protection against a duplicate comment there.</li>
+        <li>Pipelines passes the target as a branch name rather than a SHA, so <code>git fetch origin "$BITBUCKET_PR_DESTINATION_BRANCH"</code> fetches the base ref before reviewing.</li>
+        <li>Set <code>GROUNDTRUTH_BITBUCKET_USER</code> and <code>GROUNDTRUTH_BITBUCKET_APP_PASSWORD</code> as secured repository variables.</li>
+        <li>Bitbucket Pipelines has no concurrency-group cancellation; the summary fingerprint marker prevents duplicate posts on subsequent pushes.</li>
       </ul>
 
-      <h2 id="kubernetes-tekton-argo-jenkins">Kubernetes, Tekton, Argo, Jenkins<a class="h-anchor" href="#kubernetes-tekton-argo-jenkins" aria-label="Link to this section">#</a></h2>
-      <p>There is no Helm chart, because there is no workload to install &mdash; a review starts, reads a diff and exits. What in-cluster CI needs is the image:</p>
+      <h2 id="kubernetes-tekton-argo-jenkins-air-gapped-container">Kubernetes, Tekton, Argo, Jenkins (air-gapped container)<a class="h-anchor" href="#kubernetes-tekton-argo-jenkins-air-gapped-container" aria-label="Link to this section">#</a></h2>
+      <p>There is no Helm chart for normal CI usage because there is no daemon to manage &mdash; a container starts, runs <code>groundtruth review</code>, and exits:</p>
       <div class="code-box">
-        <pre><code>image: ghcr.io/groundtruth-code-review/groundtruth-code-review:0.1.0
+        <pre><code class="language-yaml">image: ghcr.io/groundtruth-code-review/groundtruth-code-review:0.1.0
 args: ["review", "--repo", "/workspace", "--base", "origin/main", "--format", "json"]
 env:
   - name: ANTHROPIC_API_KEY
     valueFrom:
       secretKeyRef: { name: groundtruth, key: api-key }</code></pre>
       </div>
-      <p>The image carries <code>git</code> and <code>ripgrep</code>, pre-bakes 15 Tree-sitter grammars for air-gapped CI runs, runs as an unprivileged user, and ships for both <code>amd64</code> and <code>arm64</code>. Its Dockerfile is multi-stage: the runtime stage installs a wheel that only exists if lint, both test suites and the eval thresholds passed first, so a failing suite cannot produce a shippable image.</p>
+      <p>The published image ships for <code>amd64</code> and <code>arm64</code>, includes <code>git</code> and <code>ripgrep</code>, pre-bakes 15 Tree-sitter grammars for air-gapped clusters, configures <code>git safe.directory '*'</code>, and runs as unprivileged user <code>reviewer</code> (<code>uid 10001</code>). Its multi-stage <code>Dockerfile</code> installs a wheel built only after <code>ruff</code>, all package/adapter tests, and the offline eval suite pass.</p>
 
       <h2 id="what-every-adapter-shares">What every adapter shares<a class="h-anchor" href="#what-every-adapter-shares" aria-label="Link to this section">#</a></h2>
       <ul>
-        <li><b>One JSON contract.</b> Adapters read what <code>groundtruth review --format json</code> prints and nothing else. None of them import the package.</li>
-        <li><b>One memory.</b> The fingerprints of everything already posted are carried in a hidden HTML comment inside the summary comment, so the next push does not repeat itself. No database, and it works anywhere comments can be edited.</li>
-        <li><b>One failure mode.</b> If a single finding cannot be placed &mdash; a force-push race, a line the platform does not consider part of the diff &mdash; that comment is skipped with a warning and the rest of the review still posts.</li>
+        <li><b>One JSON stdout contract.</b> Adapters invoke <code>groundtruth review --format json</code> as a subprocess and never import Python internals.</li>
+        <li><b>Transient HTTP retries.</b> All three adapters share <code>urlopen_with_retry</code> in <code>adapters/common.py</code>, retrying HTTP <code>429</code> and <code>5xx</code> responses with <code>Retry-After</code> and exponential backoff + jitter.</li>
+        <li><b>Graceful placement fallback.</b> If a single inline comment cannot be placed (for example, a force-push race moved line numbers), that comment logs a warning while the summary comment and remaining findings still post.</li>
       </ul>
       <div class="doc-nextprev">
-        <span>&larr; <a href="configuration.html">Configuration</a></span>
-        <span><a href="what-gets-sent.html">What gets sent</a> &rarr;</span>
+        <span>&larr; <a href="languages.html">Language support</a></span>
+        <span><a href="security.html">Security & trust model</a> &rarr;</span>
       </div>
     </main>
     <aside class="toc">
       <h5>On this page</h5>
       <ul>
-          <li><a href="#github">GitHub</a></li>
-          <li><a href="#gitlab">GitLab</a></li>
+          <li><a href="#github-actions-and-github-enterprise-server">GitHub Actions (and GitHub Enterprise Server)</a></li>
+          <li><a href="#combining-groundtruth-with-sarif-in-ci">Combining Groundtruth with SARIF in CI</a></li>
+          <li><a href="#gitlab-ci">GitLab CI</a></li>
           <li><a href="#bitbucket-cloud">Bitbucket Cloud</a></li>
-          <li><a href="#kubernetes-tekton-argo-jenkins">Kubernetes, Tekton, Argo, Jenkins</a></li>
+          <li><a href="#kubernetes-tekton-argo-jenkins-air-gapped-container">Kubernetes, Tekton, Argo, Jenkins (air-gapped container)</a></li>
           <li><a href="#what-every-adapter-shares">What every adapter shares</a></li>
       </ul>
     </aside>
