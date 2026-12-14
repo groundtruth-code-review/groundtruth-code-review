@@ -7,7 +7,7 @@
         <a class="btn primary" href="guide/getting-started.html">Get started
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
         </a>
-        <a class="btn" href="#example"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z"/></svg>View example</a>
+        <a class="btn" href="#conversation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z"/></svg>View example</a>
       </div>
     </div>
     <img class="stack" src="assets/stack.svg" alt="" width="620" height="380">
@@ -42,16 +42,49 @@
 
   <section id="conversation" class="review-preview" aria-labelledby="conversation-title">
     <div class="intro">
-      <div class="overline">GitHub · Conversation concept</div>
-      <h2 id="conversation-title">What breaks at checkout?</h2>
-      <p>A new argument in <code>invoice.py</code> breaks a call in another file. Groundtruth catches it. What if you could ask which line to fix?</p>
-      <p class="preview-note">This example uses a real finding. The follow-up chat is a mockup.</p>
+      <div class="overline">GitHub review · Concurrency</div>
+      <h2 id="conversation-title">One order, two reservations</h2>
+      <p>A retry sends the same order to two workers. Both check the event ID before either saves it. Can a unique key stop them from reserving stock twice?</p>
+    </div>
+    <div class="review-results">
+      <div class="race" data-tabs>
+        <div role="tablist" aria-label="Compare inventory transactions">
+          <button role="tab" id="race-tab" aria-controls="race" data-tab="race" aria-selected="true">Before fix</button>
+          <button role="tab" id="claim-tab" aria-controls="claim" data-tab="claim" aria-selected="false">After fix</button>
+        </div>
+        <div role="tabpanel" id="race" aria-labelledby="race-tab" data-panel="race">
+          <div class="stock"><span>Stock remaining</span><strong>10 → 8</strong></div>
+          <p>Both workers reserve a unit. The database ignores the duplicate receipt, but the second stock update still commits.</p>
+        </div>
+        <div role="tabpanel" id="claim" aria-labelledby="claim-tab" data-panel="claim">
+          <div class="stock"><span>Stock remaining</span><strong>10 → 9</strong></div>
+          <p>Insert the event ID first. Only the worker that inserts a row reserves stock. Both writes commit in one transaction.</p>
+        </div>
+      </div>
       <div class="actions">
         <button hidden type="button" class="btn primary" data-motion>Play animation</button>
-        <a class="btn" href="#example">See the test case</a>
+        <a class="btn" href="#inventory-fix">Inspect the SQL</a>
       </div>
+      <p class="preview-note">Race reproduced on PostgreSQL 16. Follow-up chat is a concept.</p>
     </div>
-    <img width="1016" height="794" loading="lazy" src="assets/github-thread.png" data-animation="assets/github-thread.gif" alt="GitHub review concept. Groundtruth flags a missing promos argument. Maya asks which call needs updating. Groundtruth replies that line 5 in checkout.py passes only price to calculate_discount.">
+    <img width="1052" height="1040" loading="lazy" src="assets/github-inventory.png" data-animation="assets/github-inventory.gif" alt="GitHub review mockup. Groundtruth flags duplicate stock reservations. Maya asks why the unique ID does not prevent them. Groundtruth explains that the duplicate insert is skipped after stock changes and suggests claiming the event first in the same transaction.">
+    <section id="inventory-fix" aria-labelledby="sql-title">
+      <h3 id="sql-title">How the transaction handles a retry</h3>
+      <p>With PostgreSQL’s default Read Committed isolation, both workers can read an empty result for the same event ID. To reproduce the race, start with 10 units, let both workers finish the check, then let each reserve one unit before inserting its receipt with <code>ON CONFLICT DO NOTHING</code>.</p>
+      <p>The fix makes the receipt the first write. Here <code>receipts.event_id</code> is a primary key and <code>stock.sku</code> is unique. The update runs only if the insert returns a row.</p>
+      <pre><code class="language-sql">WITH claimed AS (
+    INSERT INTO receipts (event_id)
+    VALUES ('evt_4821')
+    ON CONFLICT (event_id) DO NOTHING
+    RETURNING event_id
+)
+UPDATE stock
+SET available = available - 1
+WHERE sku = 'A' AND EXISTS (SELECT 1 FROM claimed)
+RETURNING available;</code></pre>
+      <p>This example assumes the SKU exists and has stock. In a live worker, roll back the claim if the reservation fails so a retry can still succeed.</p>
+      <a class="btn" href="#conversation">Back to the review ↑</a>
+    </section>
   </section>
 
   <section id="features" class="catalog">

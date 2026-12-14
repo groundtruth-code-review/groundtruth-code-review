@@ -1363,6 +1363,7 @@ def index_reference_rows(body: str, search_index: list[dict]) -> str:
 def landing_search_entries() -> list[dict]:
     """Keep legacy landing page links discoverable alongside the full guide."""
     sections = [
+        ("conversation", "GitHub review example", "See how concurrent retries cause duplicate stock reservations and compare the PostgreSQL fix."),
         ("example", "Review walkthrough", "Inspect a Python signature change and see when the parser proves a caller will break."),
         ("stages", "How it works", "Trace the seven stages from a pull request to a verified comment."),
         ("why", "Confidence simulator", "Adjust proposer and skeptic confidence to see which findings clear min_confidence."),
