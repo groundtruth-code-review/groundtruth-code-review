@@ -135,7 +135,7 @@ kbd { background: var(--surface); padding: 1px 5px; font: 12px/1.45 var(--displa
 .outcome { padding: 32px; }
 .outcome p { margin: 14px 0; }
 .scroller, .tablewrap { margin: 24px 0; max-width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
-.scroller svg { display: block; min-width: 1120px; width: 100%; padding: 16px; }
+.scroller svg { display: block; min-width: 100%; width: 100%; padding: 16px; }
 
   /* ---- diagram marks ---- */
   .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; }
@@ -221,7 +221,7 @@ body:has(.doc-layout) { --width: 1320px; --gutter: clamp(20px, 4vw, 64px); }
 .sidebar a:hover { background: var(--soft); }
 .sidebar a[aria-current] { background: var(--tint); color: var(--accent); font-weight: 600; }
 .toc a { display: block; border-left: 1px solid var(--line); padding: 6px 0 6px 15px; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
-.toc a:hover, .toc a.active { color: var(--accent); border-color: var(--orange); }
+.toc a:hover, .toc a[aria-current] { color: var(--accent); border-color: var(--orange); }
 .breadcrumb { display: flex; align-items: center; gap: 10px; color: var(--accent); font-size: 14px; font-weight: 550; margin-bottom: 14px; }
 .breadcrumb a, .breadcrumb span { color: var(--muted); }
 .prose { min-width: 0; overflow-wrap: anywhere; line-height: 1.75; }
@@ -370,4 +370,104 @@ mark { color: var(--accent); background: transparent; font-weight: 650; }
 @media (max-width: 380px) {
   .github { display: none; }
   .btn { font-size: 13px; padding-inline: 10px; }
+}
+
+/* Long lines reflow visually. Copy still reads the original code. */
+pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+pre code.nowrap { white-space: pre; }
+.wrap-btn { margin-left: auto; padding: 4px 8px; border-radius: 5px; }
+.wrap-btn[aria-pressed="true"] { color: #ffe2d4; background: #3d302b; }
+.wrap-btn:hover { color: white; background: #434448; }
+.wrap-btn + .copy-btn { margin-left: 7px; }
+.pre-tools button:focus-visible { outline-color: #ff9865; }
+.section-bar, .column-label { display: none; }
+
+/* Adapt to the space available between navigation rails, including on tablets. */
+.tablewrap { container: reference / inline-size; }
+@container reference (max-width: 650px) {
+  .responsive-table, .responsive-table tbody, .responsive-table tr,
+  .responsive-table :is(th,td) { display: block; width: 100%; min-width: 0; }
+  .responsive-table thead {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  .responsive-table tbody { border: none; }
+  .responsive-table tr { padding: 18px; overflow-wrap: anywhere; }
+  .responsive-table tbody :is(th,td) { padding: 0; }
+  .responsive-table tbody tr > :first-child { font-size: 16px; color: var(--text); font-weight: 590; }
+  .responsive-table tbody tr > :first-child code { font-size: .92em; }
+  .responsive-table .column-label {
+    display: block;
+    color: var(--muted);
+    font-weight: 540;
+    font-size: 13px;
+    margin: 10px 0 2px;
+  }
+}
+
+@media (max-width: 1120px) {
+  html:has(.section-bar) { scroll-padding-top: calc(var(--nav-height) + 66px); }
+  .section-bar {
+    display: flex;
+    align-items: center;
+    height: 40px;
+    border-top: 1px solid var(--line);
+    padding-inline: var(--gutter);
+    gap: 10px;
+  }
+  .section-bar::before {
+    content: "";
+    width: 15px;
+    height: 12px;
+    background: linear-gradient(var(--accent) 0 0) 0 0 / 100% 1.5px,
+                linear-gradient(var(--accent) 0 0) 0 50% / 80% 1.5px,
+                linear-gradient(var(--accent) 0 0) 0 100% / 60% 1.5px;
+    background-repeat: no-repeat;
+  }
+  .section-bar select {
+    font-size: 16px;
+    border: none;
+    font-weight: 520;
+    padding: 0;
+    min-width: 0;
+    height: 32px;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  .sidebar { top: calc(var(--nav-height) + 66px); max-height: calc(100dvh - var(--nav-height) - 80px); }
+  .sidebar-open .section-bar { display: none; }
+  .sidebar-open .topbar:has(.section-bar) { margin-bottom: 40px; }
+  .sidebar-open .sidebar { top: calc(var(--nav-height) + 1px); max-height: none; }
+  .scroller svg { min-width: 1120px; }
+  .scroller:has(+ .stage-notes[open]) { display: none; }
+  .stage-notes[open] { border: none; padding: 0; }
+  .stage-notes[open] summary { display: none; }
+  .stage-notes ol { list-style: none; counter-reset: stage; padding: 0; margin: 26px 0; }
+  .stage-notes li { position: relative; padding: 0 0 20px 46px; margin: 0; counter-increment: stage; font-size: 15px; }
+  .stage-notes li b { display: block; color: var(--text); font-size: 16px; }
+  .stage-notes li::before {
+    content: counter(stage, decimal-leading-zero);
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 30px;
+    line-height: 30px;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+    background: var(--tint);
+    border-radius: 50%;
+  }
+  .stage-notes li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 34px;
+    bottom: 4px;
+    left: 15px;
+    border-left: 1px solid var(--border);
+  }
 }

@@ -11,8 +11,8 @@
 <meta property="og:description" content="Every common error message, exit code, provider routing pitfall, air-gapped setup issue, and server status code with its exact cause.">
 <meta property="og:type" content="article">
 <link rel="icon" href="../assets/mark.svg">
-<script src="../assets/docs.js"></script>
-<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/site.css?v=cd75c1161b8a">
+<script src="../assets/docs.js?v=ed235206993a" data-index="../assets/search-index.js?v=df9dd28fa08a"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -88,7 +88,7 @@
         <table class="compact">
           <thead><tr><th>Stage named</th><th>What happened</th><th>What to do</th></tr></thead>
           <tbody>
-            <tr><td>(no drops at all)</td><td>Stage 4 proposed nothing (or all calls failed &mdash; check <code>review_incomplete</code>).</td><td>Inspect context with <code>--dry-run --format text</code>. Check file extensions against <a href="languages.html">language support</a>.</td></tr>
+            <tr><td>(no drops at all)</td><td>Stage 4 proposed nothing (or all calls failed &mdash; check <code>review_incomplete</code>).</td><td>Check <code>skipped_files</code> and <code>context_cut</code> with <code>--dry-run --format json</code>. Check file extensions against <a href="languages.html">language support</a>.</td></tr>
             <tr><td><code>low confidence</code></td><td>Proposed by stage 4, then fell below <code>min_confidence</code> after multiplying by the skeptic&rsquo;s score.</td><td>Lower <code>min_confidence</code> toward <code>0.6</code> if you want more findings through.</td></tr>
             <tr><td><code>hallucination</code></td><td>Quoted code did not appear in the diff, source file, or context. Dropped free before paid verification.</td><td>Nothing &mdash; the gate caught a fabricated line. Frequent hits point to a weak stage-4 model.</td></tr>
             <tr><td><code>bad location</code></td><td>The quote existed, but its line fell outside any changed hunk (even after off-by-few snapping).</td><td>Nothing &mdash; platforms reject inline comments outside diff hunks.</td></tr>

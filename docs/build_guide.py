@@ -10,6 +10,7 @@ template language, because a docs site this size does not need one and a
 dependency here would have to be installed before anyone could fix a typo.
 """
 
+import hashlib
 import html
 import json
 import re
@@ -85,8 +86,8 @@ SHELL = """<!doctype html>
 <meta property="og:description" content="{description}">
 <meta property="og:type" content="{kind}">
 <link rel="icon" href="{root}assets/mark.svg">
-<script src="{root}assets/docs.js"></script>
-<link rel="stylesheet" href="{root}assets/site.css">
+<link rel="stylesheet" href="{root}assets/site.css?v={style_version}">
+<script src="{root}assets/docs.js?v={script_version}" data-index="{root}assets/search-index.js?v={index_version}"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -133,6 +134,11 @@ GUIDE = """
 </div>"""
 
 
+def asset_version(name: str) -> str:
+    """Let browsers cache assets until their contents change."""
+    return hashlib.sha256((DOCS_DIR / "assets" / name).read_bytes()).hexdigest()[:12]
+
+
 def render_page(title: str, description: str, content: str, slug: str = "") -> str:
     root = "../" if slug else ""
     links = []
@@ -146,6 +152,8 @@ def render_page(title: str, description: str, content: str, slug: str = "") -> s
         links.append(f'<a href="{root}{url}"{active}>{label}</a>')
     return SHELL.format(
         title=html.escape(title), description=html.escape(description), root=root,
+        style_version=asset_version("site.css"), script_version=asset_version("docs.js"),
+        index_version=asset_version("search-index.js"),
         kind="article" if slug else "website", repo=REPO, links="".join(links), content=content,
     )
 
@@ -223,7 +231,7 @@ jobs:
       <p>Every platform adapter reads the same JSON from <code>groundtruth review --format json</code> and posts two things:</p>
       <ul>
         <li><b>One summary comment</b>, created on the first run and updated in place on later pushes. It groups findings by file, reports model and cost metadata, and carries hidden fingerprint and last-reviewed-SHA HTML markers.</li>
-        <li><b>One batched PR review (and inline comments)</b> on the exact changed lines quoted by each surviving finding. On GitHub, inline findings post together in a single Pull Request Review (<code>POST /pulls/{pr}/reviews</code>) so your team gets one notification instead of ten.</li>
+        <li><b>Inline comments</b> for findings that pass verification. GitHub groups them in one pull request review. GitLab posts merge request discussions and Bitbucket Cloud posts individual comments.</li>
       </ul>
       <p>Each inline comment carries four parts when available:</p>
       <ul>
@@ -427,7 +435,7 @@ rules_file: .groundtruth-rules.md  # markdown rules loaded from --base by defaul
       <div class="code-box">
         <pre><code class="language-bash">No findings survived the quality gate &mdash; 4 dropped (3 low confidence, 1 hallucination).</code></pre>
       </div>
-      <p>Drops at <code>low confidence</code> mean the reviewer saw the issue and the gate rejected it &mdash; lower <code>min_confidence</code>. Zero drops means stage 4 never proposed it &mdash; inspect assembled context with <code>--dry-run</code>.</p>
+      <p>When a finding drops for low confidence, inspect its score before adjusting <code>min_confidence</code>. If there are no candidates, check <code>review_incomplete</code> and <code>review_failures</code> in the JSON output. A dry run with <code>--format json</code> lists excluded files in <code>skipped_files</code> and context removed to stay within budget in <code>context_cut</code>.</p>
 
       <h2>Verify with a different provider</h2>
       <p>Three stages call a model, and each can point to a different model and provider:</p>
@@ -660,7 +668,7 @@ PAGES["languages"] = (
     "All 18 searchable languages, AST callee/type extraction, Python/TS/JS/Go proof matrix, and the 15 pre-baked Docker grammars.",
     """
       <h1>Language support</h1>
-      <p class="doc-lede">Three layers decide how deeply Groundtruth understands a file: Tree-sitter AST chunking, 18-language caller search, and deterministic AST proofs. Knowing where each layer stops avoids surprises.</p>
+      <p class="doc-lede">Three layers decide how deeply Groundtruth understands a file: Tree-sitter AST chunking, caller search across 18 file extensions, and deterministic AST proofs. Knowing where each layer stops avoids surprises.</p>
 
       <h2>Three capability layers</h2>
       <div class="tablewrap">
@@ -831,7 +839,7 @@ jobs:
       <p>Findings inside changed hunks from <code>ruff.sarif</code> enter the quality gate as proven findings without spending a skeptic LLM call. See <a href="proofs-and-sarif.html">Proofs &amp; SARIF</a> for <code>mypy</code>, <code>tsc</code>, <code>semgrep</code>, and <code>golangci-lint</code> examples.</p>
 
       <h2>GitLab CI</h2>
-      <p>Copy <code>adapters/gitlab/gitlab-ci.example.yml</code> into your <code>.gitlab-ci.yml</code>:</p>
+      <p>Add this job to <code>.gitlab-ci.yml</code>. Set <code>ANTHROPIC_API_KEY</code> in GitLab CI/CD variables for the example model, or <a href="configuration.html#native-provider-routing">choose another provider</a> and set its key.</p>
       <div class="code-box">
         <pre><code class="language-yaml">groundtruth-review:
   stage: test
@@ -855,7 +863,7 @@ jobs:
       </ul>
 
       <h2>Bitbucket Cloud</h2>
-      <p>Copy <code>adapters/bitbucket_cloud/bitbucket-pipelines.example.yml</code> into <code>bitbucket-pipelines.yml</code>:</p>
+      <p>Add this step to <code>bitbucket-pipelines.yml</code>. Set <code>ANTHROPIC_API_KEY</code> as a secured repository variable for the example model, or <a href="configuration.html#native-provider-routing">choose another provider</a> and set its key.</p>
       <div class="code-box">
         <pre><code class="language-yaml">pipelines:
   pull-requests:
@@ -1057,7 +1065,7 @@ PAGES["troubleshooting"] = (
         <table class="compact">
           <thead><tr><th>Stage named</th><th>What happened</th><th>What to do</th></tr></thead>
           <tbody>
-            <tr><td>(no drops at all)</td><td>Stage 4 proposed nothing (or all calls failed &mdash; check <code>review_incomplete</code>).</td><td>Inspect context with <code>--dry-run --format text</code>. Check file extensions against <a href="languages.html">language support</a>.</td></tr>
+            <tr><td>(no drops at all)</td><td>Stage 4 proposed nothing (or all calls failed &mdash; check <code>review_incomplete</code>).</td><td>Check <code>skipped_files</code> and <code>context_cut</code> with <code>--dry-run --format json</code>. Check file extensions against <a href="languages.html">language support</a>.</td></tr>
             <tr><td><code>low confidence</code></td><td>Proposed by stage 4, then fell below <code>min_confidence</code> after multiplying by the skeptic&rsquo;s score.</td><td>Lower <code>min_confidence</code> toward <code>0.6</code> if you want more findings through.</td></tr>
             <tr><td><code>hallucination</code></td><td>Quoted code did not appear in the diff, source file, or context. Dropped free before paid verification.</td><td>Nothing &mdash; the gate caught a fabricated line. Frequent hits point to a weak stage-4 model.</td></tr>
             <tr><td><code>bad location</code></td><td>The quote existed, but its line fell outside any changed hunk (even after off-by-few snapping).</td><td>Nothing &mdash; platforms reject inline comments outside diff hunks.</td></tr>
@@ -1127,13 +1135,13 @@ PAGES["faq"] = (
       <h2>How does Groundtruth compare to CodeRabbit and Qodo?</h2>
       <p>They sit on opposite ends of two architectural axes, documented in detail on the <a href="../index.html#compared">comparison section</a>:</p>
       <ul>
-        <li><b>Context selection:</b> CodeRabbit (embedding index + definition/reference map + agent shell tools) and Qodo (agentic grep/diff/file reads + team feedback index) let an agent decide how far to explore. Groundtruth fixes context deterministically in code via Tree-sitter + 18-language caller search (up to 3 hops) &mdash; less adaptive across huge dependency chains, but 100% reproducible and previewable with <code>--dry-run</code>.</li>
+        <li><b>Context selection:</b> CodeRabbit (embedding index + definition/reference map + agent shell tools) and Qodo (agentic grep/diff/file reads + team feedback index) let an agent decide how far to explore. Groundtruth fixes context deterministically in code via Tree-sitter + caller search across 18 file extensions (up to 3 hops) &mdash; this can miss dependencies beyond the search depth.</li>
         <li><b>Execution &amp; verification:</b> CodeRabbit executes linters and shell checks in an isolated sandbox to confirm suspicions. Groundtruth never executes PR code &mdash; it proves structural breaks via Tree-sitter ASTs (Python, TS/JS, Go), optionally ingests <code>--sarif</code> reports from your own CI steps, and puts every LLM claim through quote grounding, line-in-diff checks, and an adversarial cross-provider skeptic with multiplied confidence.</li>
         <li><b>Deployment &amp; billing:</b> Groundtruth is MIT-licensed, brings your own key in CI with zero hosted SaaS or per-seat fee, and works offline with Ollama.</li>
       </ul>
 
       <h2>Why is there no litellm or LLM gateway library?</h2>
-      <p>Groundtruth only needs two wire protocols: Anthropic&rsquo;s Messages API and OpenAI-compatible Chat Completions (plus Azure&rsquo;s deployment URL). Writing native <code>httpx</code> drivers in <code>src/groundtruth_review/llm/</code> (~900 lines total with tests) eliminated a heavy dependency tree, avoided third-party telemetry or surprise routing defaults, gave first-class control over Anthropic <code>cache_control</code> blocks and 400 parameter adaptation, and pairs with a local bundled pricing table so <code>--dry-run</code> never touches the network. If your organization already runs an internal LiteLLM proxy or OpenAI-compatible gateway, point <code>GROUNDTRUTH_BASE_URL</code> at it.</p>
+      <p>Groundtruth calls the Anthropic Messages API and OpenAI-compatible Chat Completions directly with <code>httpx</code>. It handles caching and provider-specific options in the client. To use an existing LiteLLM proxy or another compatible gateway, set <code>GROUNDTRUTH_BASE_URL</code>. A dry run estimates cost locally without calling a model, though Tree-sitter may download a missing grammar on first use.</p>
 
       <h2>How much does Anthropic prompt caching save?</h2>
       <p>When using <code>anthropic/...</code> or <code>claude-...</code> models, Groundtruth marks the system prompt (which includes <code>.groundtruth-rules.md</code>) and shared context blocks with <code>cache_control: {"type": "ephemeral"}</code>. On multi-file PRs and multi-finding skeptic passes, cached prefix reads are billed at roughly 10% of standard input token rates in Anthropic&rsquo;s pricing (e.g. $0.30/1M vs $3.00/1M on Claude Sonnet), and Groundtruth reports the exact <code>actual_cached_tokens</code> and <code>actual_cost_usd</code> in JSON output.</p>
@@ -1367,12 +1375,7 @@ def landing_search_entries() -> list[dict]:
 
 def main() -> None:
     home = (DOCS_DIR / "home.html.in").read_text(encoding="utf-8")
-    homepage = render_page(
-        "Groundtruth Docs · Open-source AI code review",
-        "Run your first review, configure a model, and see how Groundtruth verifies findings before posting to a pull request.",
-        sidebar_html() + home.replace("REPOURL", REPO),
-    )
-    (DOCS_DIR / "index.html").write_text(homepage, encoding="utf-8")
+    guides = []
     GUIDE_DIR.mkdir(parents=True, exist_ok=True)
     search_index = landing_search_entries()
 
@@ -1425,10 +1428,7 @@ def main() -> None:
             toc=rail,
             layout_class=layout_class,
         )
-        page = render_page(f"{label} · Groundtruth Docs", description, content, slug)
-        out_file = GUIDE_DIR / f"{slug}.html"
-        out_file.write_text(page, encoding="utf-8")
-        print(f"wrote guide/{slug}.html ({len(page)} bytes)")
+        guides.append((slug, label, description, content))
 
     SEARCH_INDEX_PATH.parent.mkdir(parents=True, exist_ok=True)
     SEARCH_INDEX_PATH.write_text(
@@ -1436,7 +1436,19 @@ def main() -> None:
         encoding="utf-8",
     )
     print(f"wrote assets/search-index.js ({len(search_index)} entries)")
-    print(f"\n{len(NAV)} pages generated")
+    homepage = render_page(
+        "Groundtruth Docs · Open-source AI code review",
+        "Run your first review, configure a model, and see how Groundtruth verifies findings before posting to a pull request.",
+        sidebar_html() + home.replace("REPOURL", REPO),
+    )
+    (DOCS_DIR / "index.html").write_text(homepage, encoding="utf-8")
+    for slug, label, description, content in guides:
+        page = render_page(f"{label} · Groundtruth Docs", description, content, slug)
+        out_file = GUIDE_DIR / f"{slug}.html"
+        out_file.write_text(page, encoding="utf-8")
+        print(f"wrote guide/{slug}.html ({len(page)} bytes)")
+
+    print(f"\n{len(NAV) + 1} pages generated")
 
 
 if __name__ == "__main__":

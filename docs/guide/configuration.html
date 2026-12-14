@@ -11,8 +11,8 @@
 <meta property="og:description" content="Complete .groundtruth.yml reference, native provider routing, .groundtruth-rules.md, CLI flags, and an interactive config builder.">
 <meta property="og:type" content="article">
 <link rel="icon" href="../assets/mark.svg">
-<script src="../assets/docs.js"></script>
-<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/site.css?v=cd75c1161b8a">
+<script src="../assets/docs.js?v=ed235206993a" data-index="../assets/search-index.js?v=df9dd28fa08a"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -249,7 +249,7 @@ rules_file: .groundtruth-rules.md  # markdown rules loaded from --base by defaul
       <div class="code-box">
         <pre><code class="language-bash">No findings survived the quality gate &mdash; 4 dropped (3 low confidence, 1 hallucination).</code></pre>
       </div>
-      <p>Drops at <code>low confidence</code> mean the reviewer saw the issue and the gate rejected it &mdash; lower <code>min_confidence</code>. Zero drops means stage 4 never proposed it &mdash; inspect assembled context with <code>--dry-run</code>.</p>
+      <p>When a finding drops for low confidence, inspect its score before adjusting <code>min_confidence</code>. If there are no candidates, check <code>review_incomplete</code> and <code>review_failures</code> in the JSON output. A dry run with <code>--format json</code> lists excluded files in <code>skipped_files</code> and context removed to stay within budget in <code>context_cut</code>.</p>
 
       <h2 id="verify-with-a-different-provider">Verify with a different provider<a class="h-anchor" href="#verify-with-a-different-provider" aria-label="Link to this section">#</a></h2>
       <p>Three stages call a model, and each can point to a different model and provider:</p>

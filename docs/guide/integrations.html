@@ -11,8 +11,8 @@
 <meta property="og:description" content="Install Groundtruth on GitHub (and GHES), GitLab CI, Bitbucket Cloud, or Kubernetes/Tekton/Argo with optional SARIF steps.">
 <meta property="og:type" content="article">
 <link rel="icon" href="../assets/mark.svg">
-<script src="../assets/docs.js"></script>
-<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/site.css?v=cd75c1161b8a">
+<script src="../assets/docs.js?v=ed235206993a" data-index="../assets/search-index.js?v=df9dd28fa08a"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -157,7 +157,7 @@ jobs:
       <p>Findings inside changed hunks from <code>ruff.sarif</code> enter the quality gate as proven findings without spending a skeptic LLM call. See <a href="proofs-and-sarif.html">Proofs &amp; SARIF</a> for <code>mypy</code>, <code>tsc</code>, <code>semgrep</code>, and <code>golangci-lint</code> examples.</p>
 
       <h2 id="gitlab-ci">GitLab CI<a class="h-anchor" href="#gitlab-ci" aria-label="Link to this section">#</a></h2>
-      <p>Copy <code>adapters/gitlab/gitlab-ci.example.yml</code> into your <code>.gitlab-ci.yml</code>:</p>
+      <p>Add this job to <code>.gitlab-ci.yml</code>. Set <code>ANTHROPIC_API_KEY</code> in GitLab CI/CD variables for the example model, or <a href="configuration.html#native-provider-routing">choose another provider</a> and set its key.</p>
       <div class="code-box">
         <pre><code class="language-yaml">groundtruth-review:
   stage: test
@@ -181,7 +181,7 @@ jobs:
       </ul>
 
       <h2 id="bitbucket-cloud">Bitbucket Cloud<a class="h-anchor" href="#bitbucket-cloud" aria-label="Link to this section">#</a></h2>
-      <p>Copy <code>adapters/bitbucket_cloud/bitbucket-pipelines.example.yml</code> into <code>bitbucket-pipelines.yml</code>:</p>
+      <p>Add this step to <code>bitbucket-pipelines.yml</code>. Set <code>ANTHROPIC_API_KEY</code> as a secured repository variable for the example model, or <a href="configuration.html#native-provider-routing">choose another provider</a> and set its key.</p>
       <div class="code-box">
         <pre><code class="language-yaml">pipelines:
   pull-requests:

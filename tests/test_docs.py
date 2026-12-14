@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -42,7 +43,7 @@ class Document(HTMLParser):
             self.main_count += 1
         if "id" in attributes and attributes["id"]:
             self.ids.append(attributes["id"] or "")
-        for key in ("href", "src", "xlink:href", "poster", "data"):
+        for key in ("href", "src", "xlink:href", "poster", "data", "data-index"):
             value = attributes.get(key)
             if value:
                 self.references.append(value)
@@ -71,7 +72,7 @@ def generated_docs(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Run the checked-in generator from an isolated temporary docs tree."""
     temp_docs = tmp_path_factory.mktemp("generated-docs") / "docs"
     (temp_docs / "assets").mkdir(parents=True)
-    for name in ("build_guide.py", "home.html.in", "build_flow_svg.py", "assets/site.css"):
+    for name in ("build_guide.py", "home.html.in", "build_flow_svg.py", "assets/site.css", "assets/docs.js"):
         shutil.copy2(DOCS / name, temp_docs / name)
     for script in ("build_guide.py", "build_flow_svg.py"):
         subprocess.run([sys.executable, str(temp_docs / script)], check=True, cwd=ROOT)
@@ -106,6 +107,16 @@ def test_site_has_semantic_page_structure() -> None:
         assert parser.title_text.strip(), f"{relative} must have a nonempty title"
         assert parser.h1_count == 1, f"{relative} should have one page heading, found {parser.h1_count}"
         assert parser.main_count == 1, f"{relative} should have one main content landmark"
+
+
+def test_each_page_references_matching_asset_versions() -> None:
+    pages = read_documents(DOCS)
+    for name in ("site.css", "docs.js", "search-index.js"):
+        digest = hashlib.sha256((DOCS / "assets" / name).read_bytes()).hexdigest()[:12]
+        for path, page in pages.items():
+            assert any(ref.endswith(f"assets/{name}?v={digest}") for ref in page.references), (
+                f"{path.relative_to(ROOT)} needs the current version of {name}"
+            )
 
 
 def test_html_ids_are_unique() -> None:

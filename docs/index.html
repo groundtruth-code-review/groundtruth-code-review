@@ -11,8 +11,8 @@
 <meta property="og:description" content="Run your first review, configure a model, and see how Groundtruth verifies findings before posting to a pull request.">
 <meta property="og:type" content="website">
 <link rel="icon" href="assets/mark.svg">
-<script src="assets/docs.js"></script>
-<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/site.css?v=cd75c1161b8a">
+<script src="assets/docs.js?v=ed235206993a" data-index="assets/search-index.js?v=df9dd28fa08a"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -191,7 +191,9 @@
       <p>After <a href="guide/getting-started.html#install-the-cli">installing the CLI</a>, run this in a Git checkout with commits ahead of <code>main</code>. Substitute your base branch if it has a different name.</p>
     </div>
     <div>
-      <pre><code class="language-bash">groundtruth review --base main --head HEAD --dry-run --format text</code></pre>
+      <pre><code class="language-bash">groundtruth review \
+  --base main --head HEAD \
+  --dry-run --format text</code></pre>
       <p>A dry run estimates the review cost without calling a model. For actual findings, <a href="guide/configuration.html#native-provider-routing">connect a provider</a> and remove <code>--dry-run</code>.</p>
     </div>
   </section>
@@ -332,7 +334,7 @@
         <text class="drop-text" x="950" y="326" text-anchor="middle">AST proofs skip skeptic &middot; each drop keeps its reason</text>
       </svg>
     </div>
-    <details>
+    <details class="stage-notes">
       <summary>What happens at each stage?</summary>
       <ol>
         <li><b>Trigger.</b> A CI event or local command starts the review. By default the base branch supplies the policy.</li>

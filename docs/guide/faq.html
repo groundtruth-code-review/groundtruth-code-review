@@ -11,8 +11,8 @@
 <meta property="og:description" content="Honest answers on CodeRabbit/Qodo differences, native httpx drivers vs litellm, prompt caching, incremental --since rebases, SARIF vs linters, and maturity.">
 <meta property="og:type" content="article">
 <link rel="icon" href="../assets/mark.svg">
-<script src="../assets/docs.js"></script>
-<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/site.css?v=cd75c1161b8a">
+<script src="../assets/docs.js?v=ed235206993a" data-index="../assets/search-index.js?v=df9dd28fa08a"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -77,7 +77,7 @@
   <div class="details-body">
 <p>They sit on opposite ends of two architectural axes, documented in detail on the <a href="../index.html#compared">comparison section</a>:</p>
       <ul>
-        <li><b>Context selection:</b> CodeRabbit (embedding index + definition/reference map + agent shell tools) and Qodo (agentic grep/diff/file reads + team feedback index) let an agent decide how far to explore. Groundtruth fixes context deterministically in code via Tree-sitter + 18-language caller search (up to 3 hops) &mdash; less adaptive across huge dependency chains, but 100% reproducible and previewable with <code>--dry-run</code>.</li>
+        <li><b>Context selection:</b> CodeRabbit (embedding index + definition/reference map + agent shell tools) and Qodo (agentic grep/diff/file reads + team feedback index) let an agent decide how far to explore. Groundtruth fixes context deterministically in code via Tree-sitter + caller search across 18 file extensions (up to 3 hops) &mdash; this can miss dependencies beyond the search depth.</li>
         <li><b>Execution &amp; verification:</b> CodeRabbit executes linters and shell checks in an isolated sandbox to confirm suspicions. Groundtruth never executes PR code &mdash; it proves structural breaks via Tree-sitter ASTs (Python, TS/JS, Go), optionally ingests <code>--sarif</code> reports from your own CI steps, and puts every LLM claim through quote grounding, line-in-diff checks, and an adversarial cross-provider skeptic with multiplied confidence.</li>
         <li><b>Deployment &amp; billing:</b> Groundtruth is MIT-licensed, brings your own key in CI with zero hosted SaaS or per-seat fee, and works offline with Ollama.</li>
       </ul>
@@ -88,7 +88,7 @@
 <details id="why-is-there-no-litellm-or-llm-gateway-library">
   <summary>Why is there no litellm or LLM gateway library?</summary>
   <div class="details-body">
-<p>Groundtruth only needs two wire protocols: Anthropic&rsquo;s Messages API and OpenAI-compatible Chat Completions (plus Azure&rsquo;s deployment URL). Writing native <code>httpx</code> drivers in <code>src/groundtruth_review/llm/</code> (~900 lines total with tests) eliminated a heavy dependency tree, avoided third-party telemetry or surprise routing defaults, gave first-class control over Anthropic <code>cache_control</code> blocks and 400 parameter adaptation, and pairs with a local bundled pricing table so <code>--dry-run</code> never touches the network. If your organization already runs an internal LiteLLM proxy or OpenAI-compatible gateway, point <code>GROUNDTRUTH_BASE_URL</code> at it.</p>
+<p>Groundtruth calls the Anthropic Messages API and OpenAI-compatible Chat Completions directly with <code>httpx</code>. It handles caching and provider-specific options in the client. To use an existing LiteLLM proxy or another compatible gateway, set <code>GROUNDTRUTH_BASE_URL</code>. A dry run estimates cost locally without calling a model, though Tree-sitter may download a missing grammar on first use.</p>
   </div>
   <a class="question-link" href="#why-is-there-no-litellm-or-llm-gateway-library">Link to this question</a>
 </details>

@@ -322,12 +322,24 @@
       var code = pre.querySelector("code");
       var lang = highlightCodeElement(code, false);
       var tools = ensurePreTools(pre);
+      if (code) {
+        var wrap = document.createElement("button");
+        wrap.className = "wrap-btn";
+        wrap.type = "button";
+        wrap.textContent = "Wrap";
+        wrap.setAttribute("aria-label", "Wrap long lines");
+        wrap.setAttribute("aria-pressed", "true");
+        wrap.addEventListener("click", function () {
+          wrap.setAttribute("aria-pressed", String(!code.classList.toggle("nowrap")));
+        });
+        tools.appendChild(wrap);
+      }
 
       if (lang && !tools.querySelector(".code-lang")) {
         var pill = document.createElement("span");
         pill.className = "code-lang";
         pill.textContent = lang;
-        tools.appendChild(pill);
+        tools.prepend(pill);
       }
 
       if (!pre.querySelector(".copy-btn")) {
@@ -379,35 +391,68 @@
     setTimeout(function () { details.scrollIntoView({ block: "start" }); }, 0);
   }
 
-  // ---- On-this-page TOC scrollspy ----
+  // Keep the current section visible even when a deep link targets a table row
+  // far below its heading. The mobile picker and desktop rail use the same links.
   function buildScrollspy() {
-    var links = document.querySelectorAll(".toc a[href^='#']");
-    if (!links.length || !("IntersectionObserver" in window)) return;
-    var linkFor = {};
-    links.forEach(function (a) { linkFor[a.getAttribute("href").slice(1)] = a; });
+    var links = Array.from(document.querySelectorAll(".toc a[href^='#']"));
+    if (!links.length) return;
+    var headings = links.map(function (link) { return document.getElementById(link.hash.slice(1)); });
+    var header = document.querySelector(".topbar");
+    var bar = document.createElement("div");
+    bar.className = "section-bar";
+    var picker = document.createElement("select");
+    picker.setAttribute("aria-label", "On this page");
+    picker.add(new Option("On this page", "#main"));
+    links.forEach(function (link) { picker.add(new Option(link.textContent, link.hash)); });
+    picker.addEventListener("change", function () {
+      location.hash = picker.value;
+    });
+    bar.appendChild(picker);
+    header.appendChild(bar);
 
-    var headings = Array.prototype.filter.call(
-      document.querySelectorAll(".doc-body h2[id]"),
-      function (h) { return linkFor[h.id]; }
-    );
-    if (!headings.length) return;
+    var active = -2;
+    function update() {
+      var top = header.getBoundingClientRect().bottom + 30;
+      var index = headings.length - 1;
+      if (window.scrollY + window.innerHeight < document.documentElement.scrollHeight - 1) {
+        while (index >= 0 && headings[index].getBoundingClientRect().top > top) index--;
+      }
+      picker.selectedIndex = index + 1;
+      if (active === index) return;
+      if (active >= 0) links[active].removeAttribute("aria-current");
+      if (index >= 0) links[index].setAttribute("aria-current", "location");
+      active = index;
+    }
+    document.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    window.addEventListener("pageshow", update);
+    update();
+  }
 
-    var active = null;
-    var setActive = function (link) {
-      if (active === link) return;
-      if (active) active.classList.remove("active");
-      if (link) link.classList.add("active");
-      active = link;
-    };
-    var observer = new IntersectionObserver(
-      function (entries) {
-        entries.forEach(function (entry) {
-          if (entry.isIntersecting) setActive(linkFor[entry.target.id]);
+  function adaptReferenceContent() {
+    // The first cell names the row. Repeat the remaining column labels when
+    // the table is too narrow to read in columns. Keep native headers for AT.
+    document.querySelectorAll(".tablewrap table").forEach(function (table) {
+      var headers = table.tHead.rows[0].cells;
+      Array.from(table.tBodies[0].rows).forEach(function (row) {
+        Array.from(row.cells).slice(1).forEach(function (cell) {
+          var label = document.createElement("span");
+          label.className = "column-label";
+          label.setAttribute("aria-hidden", "true");
+          label.textContent = headers[cell.cellIndex].textContent;
+          cell.prepend(label);
         });
-      },
-      { rootMargin: "-15% 0px -70% 0px", threshold: 0 }
-    );
-    headings.forEach(function (h) { observer.observe(h); });
+      });
+      table.classList.add("responsive-table");
+    });
+
+    var notes = document.querySelector(".stage-notes");
+    if (notes) {
+      var narrow = window.matchMedia("(max-width: 1120px)");
+      function showSteps() { notes.open = narrow.matches; }
+      narrow.addEventListener("change", showSteps);
+      showSteps();
+    }
   }
 
   // ---- Mobile sidebar drawer ----
@@ -424,7 +469,7 @@
     }
 
     function setOpen(open) {
-      document.querySelectorAll("main, .toc, .site-footer").forEach(function (el) {
+      document.querySelectorAll("main, .toc, .section-bar, .site-footer").forEach(function (el) {
         el.inert = open;
       });
       document.body.classList.toggle("sidebar-open", open);
@@ -736,7 +781,7 @@
   // ---- Cmd+K / "/" Instant Docs Search ----
   function initSearch() {
     var isGuide = !!document.querySelector(".doc-layout");
-    var indexUrl = isGuide ? "../assets/search-index.js" : "assets/search-index.js";
+    var indexUrl = document.querySelector("script[data-index]").dataset.index;
 
     if (!/Mac|iPhone|iPad/.test(navigator.platform)) {
       document.querySelector(".search-trigger kbd").textContent = "Ctrl K";
@@ -1104,6 +1149,7 @@
     document.querySelectorAll("pre code, .tablewrap").forEach(function (region) {
       region.tabIndex = 0;
     });
+    adaptReferenceContent();
     openDetailsForHash();
     buildScrollspy();
     initMobileSidebar();

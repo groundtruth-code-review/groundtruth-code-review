@@ -11,8 +11,8 @@
 <meta property="og:description" content="Install Groundtruth from source, run a local no-key dry-run, then choose a supported CI integration.">
 <meta property="og:type" content="article">
 <link rel="icon" href="../assets/mark.svg">
-<script src="../assets/docs.js"></script>
-<link rel="stylesheet" href="../assets/site.css">
+<link rel="stylesheet" href="../assets/site.css?v=cd75c1161b8a">
+<script src="../assets/docs.js?v=ed235206993a" data-index="../assets/search-index.js?v=df9dd28fa08a"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -137,7 +137,7 @@ jobs:
       <p>Every platform adapter reads the same JSON from <code>groundtruth review --format json</code> and posts two things:</p>
       <ul>
         <li><b>One summary comment</b>, created on the first run and updated in place on later pushes. It groups findings by file, reports model and cost metadata, and carries hidden fingerprint and last-reviewed-SHA HTML markers.</li>
-        <li><b>One batched PR review (and inline comments)</b> on the exact changed lines quoted by each surviving finding. On GitHub, inline findings post together in a single Pull Request Review (<code>POST /pulls/{pr}/reviews</code>) so your team gets one notification instead of ten.</li>
+        <li><b>Inline comments</b> for findings that pass verification. GitHub groups them in one pull request review. GitLab posts merge request discussions and Bitbucket Cloud posts individual comments.</li>
       </ul>
       <p>Each inline comment carries four parts when available:</p>
       <ul>
