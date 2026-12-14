@@ -2,23 +2,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -18 1516 384" role="img" aria-label="Seven-stage pipeline: Trigger reads --base policy and starts git Collect; Context runs Tree-sitter and ripgrep to scope per-file context; Propose runs bounded parallel calls per file via native HTTPS drivers with prompt caching; Verify runs mechanical AST proofs, optional SARIF ingestion, quote grounding with line snapping, SHA-1 deduplication, and cross-provider P times S skeptic verification; Summarize grounds one grouped summary; Publish posts a batched PR review with committable suggestions and auto-resolve.">
 <style>
 /* ---- diagram marks ---- */
-  .box { fill: #121a1b; stroke: #2b3a3b; stroke-width: 1.2; }
+  .box { fill: #212120; stroke: #555452; stroke-width: 1.2; }
   .box.live { animation: pulse 14s linear infinite; animation-delay: calc(var(--i) * 2s); }
-  .s-num { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 12px; fill: #5bd3c6; letter-spacing: .08em; }
-  .s-name { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 17px; font-weight: 600; fill: #e8efed; }
-  .s-tech { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: #91a3a4; }
-  .wire { stroke: #2b3a3b; stroke-width: 1.2; fill: none; }
-  .hand { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 12.5px; fill: #91a3a4; }
-  .aside-label { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 12.5px; fill: #91a3a4; }
-  .pill { fill: #16292a; stroke: #2b3a3b; stroke-width: 1.2; }
-  .pill-text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 16px; font-weight: 600; fill: #e8efed; }
-  .drop { stroke: #e39a63; stroke-width: 1.2; fill: none; stroke-dasharray: 3 4; }
-  .drop-text { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 12.5px; fill: #e39a63; }
-  .packet { fill: #5bd3c6; animation: travel 14s linear infinite; animation-delay: calc(var(--i) * 2s); opacity: 0; }
-  .call { stroke: #5bd3c6; stroke-width: 1.4; fill: none; }
-  .call-label { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 11.5px; fill: #5bd3c6; }
-  .tag { fill: none; stroke: #91a3a4; stroke-width: 1; stroke-dasharray: 4 3; }
-  .tag-text { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 12px; fill: #91a3a4; letter-spacing: .02em; }
+  .s-num { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 12px; fill: #ff9261; letter-spacing: .08em; }
+  .s-name { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 17px; font-weight: 600; fill: #f6f5f2; }
+  .s-tech { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 10.5px; fill: #b8b8b4; }
+  .wire { stroke: #555452; stroke-width: 1.2; fill: none; }
+  .hand { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 12.5px; fill: #b8b8b4; }
+  .aside-label { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 12.5px; fill: #b8b8b4; }
+  .pill { fill: #352319; stroke: #555452; stroke-width: 1.2; }
+  .pill-text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 16px; font-weight: 600; fill: #f6f5f2; }
+  .drop { stroke: #ff948d; stroke-width: 1.2; fill: none; stroke-dasharray: 3 4; }
+  .drop-text { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 12.5px; fill: #ff948d; }
+  .packet { fill: #ff9261; animation: travel 14s linear infinite; animation-delay: calc(var(--i) * 2s); opacity: 0; }
+  .call { stroke: #ff9261; stroke-width: 1.4; fill: none; }
+  .call-label { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 11.5px; fill: #ff9261; }
+  .tag { fill: none; stroke: #b8b8b4; stroke-width: 1; stroke-dasharray: 4 3; }
+  .tag-text { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 12px; fill: #b8b8b4; letter-spacing: .02em; }
   .packet.up { animation-name: call-out; }
   .packet.down { animation-name: call-back; }
 
@@ -44,8 +44,8 @@
     100% { opacity: 0; transform: translateX(68px); }
   }
   @keyframes pulse {
-    0%, 8.571% { stroke: #5bd3c6; stroke-width: 2; fill: #16292a; }
-    12%, 100% { stroke: #2b3a3b; stroke-width: 1.2; fill: #121a1b; }
+    0%, 8.571% { stroke: #ff9261; stroke-width: 2; fill: #352319; }
+    12%, 100% { stroke: #555452; stroke-width: 1.2; fill: #212120; }
   }
   @media (prefers-reduced-motion: reduce) {
     .packet { animation: none; opacity: 1; }
@@ -54,7 +54,7 @@
 
   
 </style>
-<rect x="-24" y="-18" width="1516" height="384" rx="14" fill="#0e1516" stroke="#223031" stroke-width="1.5"/>
+<rect x="-24" y="-18" width="1516" height="384" rx="14" fill="#161615" stroke="#323231" stroke-width="1.5"/>
         <defs>
           <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M 0 1 L 9 5 L 0 9 z" fill="currentColor"></path>
@@ -72,13 +72,13 @@
           <rect class="tag" x="1092" y="58" width="148" height="20" rx="10"></rect>
           <text class="tag-text" x="1166" y="72" text-anchor="middle">cheap tier</text>
         </g>
-        <g color="#5bd3c6">
+        <g color="#ff9261">
           <line class="call" x1="716" y1="132" x2="716" y2="84" marker-end="url(#tip)"></line>
           <line class="call" x1="752" y1="84" x2="752" y2="132" marker-end="url(#tip)"></line>
           <line class="call" x1="932" y1="132" x2="932" y2="84" marker-end="url(#tip)"></line>
           <line class="call" x1="968" y1="84" x2="968" y2="132" marker-end="url(#tip)"></line>
         </g>
-        <g color="#5bd3c6">
+        <g color="#ff9261">
           <line class="call" x1="1148" y1="132" x2="1148" y2="84" marker-end="url(#tip)"></line>
           <line class="call" x1="1184" y1="84" x2="1184" y2="132" marker-end="url(#tip)"></line>
         </g>
@@ -145,7 +145,7 @@
         </g>
 
         <!-- connectors, payload labels, travelling packets -->
-        <g color="#2b3a3b">
+        <g color="#555452">
           <line class="wire" x1="152" y1="174" x2="234" y2="174" marker-end="url(#tip)"></line>
           <line class="wire" x1="368" y1="174" x2="450" y2="174" marker-end="url(#tip)"></line>
           <line class="wire" x1="584" y1="174" x2="666" y2="174" marker-end="url(#tip)"></line>
@@ -177,7 +177,7 @@
         </g>
 
         <!-- rejections out of the gate -->
-        <g color="#e39a63">
+        <g color="#ff948d">
           <path class="drop" d="M 950 212 L 950 288" marker-end="url(#tip)"></path>
         </g>
         <text class="drop-text" x="950" y="310" text-anchor="middle">dropped &#183; no quote &#183; bad line &#183; duplicate &#183; low P&#215;S</text>

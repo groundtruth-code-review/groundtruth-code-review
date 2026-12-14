@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 380" fill="none" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <!-- The ground plane follows the same 2:1 projection as the three plates. -->
+    <pattern id="grid" width="68" height="34" patternUnits="userSpaceOnUse">
+      <path d="M0 0 68 34M0 34 68 0" stroke="#908a82" stroke-width=".6" opacity=".55"/>
+    </pattern>
+    <radialGradient id="fade">
+      <stop offset=".45" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="plane"><ellipse cx="312" cy="211" rx="314" ry="167" fill="url(#fade)"/></mask>
+    <pattern id="lines" patternUnits="userSpaceOnUse" width="4" height="8">
+      <path stroke="#292929" d="M2 0v8" stroke-width=".75"/>
+    </pattern>
+    <linearGradient id="orange" x1="0" y1="0" x2=".75" y2="1">
+      <stop stop-color="#ff8946"/><stop offset="1" stop-color="#ff511a"/>
+    </linearGradient>
+    <linearGradient id="ivory" x1="0" x2=".5" y1="0" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#f6f5f1"/>
+    </linearGradient>
+    <path id="plate" d="M-127 -6 -13 -63Q0 -69 13 -63L127 -6Q139 0 127 6L13 63Q0 69 -13 63L-127 6Q-139 0 -127 -6Z"/>
+    <path id="rim" d="M-133 0v19q0 3 6 6l114 57q13 6 26 0l114-57q6-3 6-6V0L0 62Z"/>
+    <path id="right" d="M0 66v19q6 0 13-3l114-57q6-3 6-6V0L13 63q-7 3-13 3"/>
+    <g id="unit" stroke="#292927" stroke-width="1.5">
+      <use href="#rim" fill="#fffefa"/>
+      <use href="#right" fill="#d7d6d1" stroke="none"/>
+      <use href="#right" fill="url(#lines)" stroke="none"/>
+      <use href="#plate" fill="url(#ivory)"/>
+      <g transform="matrix(1 .5 0 1 -110 23)" fill="#ff591d" stroke-width="1">
+        <circle r="3"/><circle cx="11" r="3"/><circle cx="22" r="3" fill="#fff"/>
+        <path d="M74 0h19" stroke-width="3"/>
+      </g>
+    </g>
+    <g id="node" stroke="#2a2826" stroke-width="1.3">
+      <path d="M-16 0v17l16 8 16-8V0" fill="#ff6b2e"/>
+      <path d="M0 25V8l16-8v17Z" fill="#d94811"/>
+      <path d="M-16 0 0-8 16 0 0 8Z" fill="#ff9960"/>
+    </g>
+    <g id="pin" stroke="#34312d" stroke-width="1.3">
+      <ellipse rx="6.5" ry="3.5" fill="#fff"/><ellipse rx="2" ry="1" fill="#fe5c24" stroke="none"/>
+    </g>
+    <path id="plus" d="M-5 0H5M0-5V5" stroke="#918b84" stroke-width="1.2"/>
+  </defs>
+  <path d="M0 0h620v380H0z" fill="url(#grid)" mask="url(#plane)"/>
+  <use href="#plus" x="103" y="102"/><use href="#plus" x="204" y="51"/>
+  <use href="#plus" x="543" y="170"/><use href="#plus" x="169" y="306"/>
+  <use href="#plus" x="476" y="306"/><use href="#plus" x="66" y="238"/>
+  <g stroke="#46433f" stroke-width="1.4">
+    <path d="M244 222 170 185H116L73 163M367 252l81 40h57l46-23M409 180l60-30h46l45-23"/>
+    <path d="M238 249 136 300M232 159 148 117V85M350 158l120-60V69M414 230l80 40" stroke-dasharray="4 5"/>
+    <path stroke="#ff632c" stroke-width="2" d="M275 260 167 314M379 224l112 56h36l28-14M203 219l-53 26H95"/>
+  </g>
+  <use href="#pin" x="73" y="163"/><use href="#pin" x="560" y="127"/>
+  <use href="#pin" x="136" y="300"/><use href="#pin" x="148" y="85"/>
+  <use href="#pin" x="167" y="314"/><use href="#pin" x="555" y="266"/>
+  <use href="#node" x="95" y="224"/><use href="#node" x="470" y="55"/>
+  <g transform="translate(311 0)">
+    <use href="#plate" y="268" fill="#716559" opacity=".14"/>
+    <use href="#plate" y="259" fill="#42382e" opacity=".12"/>
+    <use href="#unit" y="228"/>
+    <use href="#plate" y="217" fill="#403a34" opacity=".11"/>
+    <use href="#unit" y="168"/>
+    <use href="#plate" y="155" fill="#ee530e" opacity=".17"/>
+    <path d="M-126 19v239M126 19v239M0 223v131" stroke="#777069" stroke-dasharray="3 5"/>
+    <g transform="translate(0 108)" stroke="#392419" stroke-width="1.5">
+      <use href="#rim" fill="#ff6830"/>
+      <use href="#right" fill="#ee4d0e" stroke="none"/>
+      <use href="#right" fill="url(#lines)" stroke="none" opacity=".6"/>
+      <use href="#plate" fill="url(#orange)"/>
+      <use href="#plate" transform="scale(.91)" stroke="#ffc09d" stroke-width="1.1"/>
+      <g transform="matrix(1 .5 -1 .5 0 0)" stroke="#fff" stroke-width="8.5" stroke-linejoin="round">
+        <path d="M-24 -17 -42 0 -24 17M24 -17 42 0 24 17M7-24 -7 24"/>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(122 140) scale(.34)"><use href="#unit" stroke-width="4"/></g>
+  <g transform="translate(122 140) matrix(1 .5 -1 .5 0 0)" stroke="#30302d" stroke-width="2.7" fill="white">
+    <path d="M-9-10V11M-9 9Q-9 1 0 1T10-9"/>
+    <circle cx="-9" cy="-12" r="4"/><circle cx="10" cy="-12" r="4"/><circle cx="-9" cy="12" r="4"/>
+  </g>
+  <g transform="translate(492 216) scale(.39)"><use href="#unit"/></g>
+  <g transform="translate(492 216) matrix(1 .5 -1 .5 0 0)">
+    <circle r="19" fill="#ff6124" stroke="#582a14" stroke-width="1.4"/>
+    <path d="m-9 0 6 6 13-13" stroke="white" stroke-width="4"/>
+  </g>
+</svg>

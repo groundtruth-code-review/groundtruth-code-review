@@ -368,12 +368,6 @@
   }
 
   // ---- Anchors & Q&A details ----
-  function stopAnchorsTogglingDetails() {
-    document.querySelectorAll(".h-anchor").forEach(function (a) {
-      a.addEventListener("click", function (e) { e.stopPropagation(); });
-    });
-  }
-
   function openDetailsForHash() {
     if (!location.hash) return;
     var target = null;
@@ -430,10 +424,16 @@
     }
 
     function setOpen(open) {
+      document.querySelectorAll("main, .toc, .site-footer").forEach(function (el) {
+        el.inert = open;
+      });
       document.body.classList.toggle("sidebar-open", open);
       toggles.forEach(function (btn) {
         btn.setAttribute("aria-expanded", open ? "true" : "false");
       });
+      if (open) sidebar.querySelector("a").focus();
+      else if (sidebar.contains(document.activeElement)) toggles[0].focus();
+
     }
 
     toggles.forEach(function (btn) {
@@ -443,6 +443,9 @@
       });
     });
 
+    window.matchMedia("(max-width: 960px)").addEventListener("change", function () {
+      if (document.body.classList.contains("sidebar-open")) setOpen(false);
+    });
     backdrop.addEventListener("click", function () { setOpen(false); });
     sidebar.querySelectorAll("a").forEach(function (a) {
       a.addEventListener("click", function () { setOpen(false); });
@@ -647,37 +650,26 @@
       var cliOutEl = builder.querySelector("[data-cfg-cli-output]");
       if (!outEl && !cliOutEl) return;
 
-      var knownDefaults = {};
-      Object.keys(DEFAULT_MODELS).forEach(function (k) {
-        knownDefaults[DEFAULT_MODELS[k]] = true;
-      });
+      // Remember a custom model independently for each provider.
+      var models = Object.assign({}, DEFAULT_MODELS);
+      var selectedProvider = providerEl.value;
 
-      function resolveModelString(provider, rawModel) {
-        var m = (rawModel || "").trim();
-        if (!m) m = DEFAULT_MODELS[provider] || "claude-sonnet-5";
-        if (!provider) return m;
-        if (m.indexOf(provider + "/") === 0) return m;
-        if (provider !== "openrouter" && provider !== "nvidia_nim" && m.indexOf("/") !== -1) {
-          return m;
-        }
-        return provider + "/" + m;
-      }
-
-      function parseExcludes(raw) {
-        if (!raw) return [];
-        return raw.split(/[,\n]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+      function modelId(provider, raw) {
+        var id = raw.trim() || DEFAULT_MODELS[provider];
+        return id.startsWith(provider + "/") ? id : provider + "/" + id;
       }
 
       function update() {
         var provider = providerEl ? providerEl.value.trim() : "anthropic";
-        var fullModel = resolveModelString(provider, modelEl ? modelEl.value : "");
+        var fullModel = modelId(provider, modelEl.value);
         var verifier = verifierEl ? verifierEl.value.trim() : "";
         var minConf = minConfEl ? parseFloat(minConfEl.value) : 0.7;
         if (isNaN(minConf)) minConf = 0.7;
         var concurrency = concurrencyEl ? parseInt(concurrencyEl.value, 10) : 4;
         if (isNaN(concurrency)) concurrency = 4;
         var proofs = proofsEl ? !!proofsEl.checked : true;
-        var excludes = excludesEl ? parseExcludes(excludesEl.value) : [];
+        builder.querySelector('output[for="cfg-min-conf"]').value = minConf.toFixed(2);
+        builder.querySelector('output[for="cfg-concurrency"]').value = concurrency;
         var failOn = failOnEl ? failOnEl.value.trim() : "";
         var sarifActive = false;
         var sarifPath = "results.sarif";
@@ -693,20 +685,15 @@
         if (outEl) {
           var lines = [
             "# .groundtruth.yml",
-            "model: " + fullModel
+            "model: " + JSON.stringify(fullModel)
           ];
           if (verifier && verifier !== "same" && verifier !== "none") {
-            lines.push("verify_model: " + verifier);
+            lines.push("verify_model: " + JSON.stringify(verifier));
           }
           lines.push("min_confidence: " + Number(minConf.toFixed(2)));
           lines.push("max_concurrency: " + Math.max(1, Math.min(16, concurrency)));
           lines.push("proofs: " + (proofs ? "true" : "false"));
-          if (excludes.length) {
-            lines.push("exclude_paths:");
-            excludes.forEach(function (pat) {
-              lines.push('  - "' + pat.replace(/"/g, '\\"') + '"');
-            });
-          }
+          lines.push("use_default_excludes: " + excludesEl.checked);
           outEl.textContent = lines.join("\n");
           if (outEl.tagName === "CODE") {
             if (!outEl.className) outEl.className = "language-yaml";
@@ -729,17 +716,14 @@
         }
       }
 
-      if (providerEl && modelEl) {
-        providerEl.addEventListener("change", function () {
-          var cur = modelEl.value.trim();
-          if (!cur || knownDefaults[cur]) {
-            modelEl.value = DEFAULT_MODELS[providerEl.value] || "";
-          }
-          update();
-        });
-      }
+      providerEl.addEventListener("change", function () {
+        models[selectedProvider] = modelEl.value.trim() || DEFAULT_MODELS[selectedProvider];
+        selectedProvider = providerEl.value;
+        modelEl.value = models[selectedProvider];
+        update();
+      });
 
-      [providerEl, modelEl, verifierEl, minConfEl, concurrencyEl, proofsEl, excludesEl, failOnEl, sarifEl, incrementalEl].forEach(function (el) {
+      [modelEl, verifierEl, minConfEl, concurrencyEl, proofsEl, excludesEl, failOnEl, sarifEl, incrementalEl].forEach(function (el) {
         if (!el) return;
         el.addEventListener("input", update);
         el.addEventListener("change", update);
@@ -751,9 +735,12 @@
 
   // ---- Cmd+K / "/" Instant Docs Search ----
   function initSearch() {
-    var isGuide = /\/guide(\/|$)/.test(location.pathname) || !!document.querySelector('link[href*="../assets/"]');
-    var indexUrl = isGuide ? "../assets/search-index.json" : "assets/search-index.json";
+    var isGuide = !!document.querySelector(".doc-layout");
+    var indexUrl = isGuide ? "../assets/search-index.js" : "assets/search-index.js";
 
+    if (!/Mac|iPhone|iPad/.test(navigator.platform)) {
+      document.querySelector(".search-trigger kbd").textContent = "Ctrl K";
+    }
     var modal = document.getElementById("gt-search-modal");
     var inputEl = null;
     var resultsEl = null;
@@ -792,10 +779,10 @@
         '<div class="search-dialog">' +
         '  <div class="search-input-wrap">' +
         searchIconSvg() +
-        '    <input type="search" placeholder="Search Groundtruth docs, flags, config keys..." autocomplete="off" spellcheck="false" aria-label="Search documentation">' +
-        "    <kbd>ESC</kbd>" +
+        '    <input type="search" role="combobox" aria-expanded="true" aria-controls="gt-results" aria-autocomplete="list" placeholder="Search docs, flags, and settings…" autocomplete="off" spellcheck="false" aria-label="Search documentation">' +
+        '    <button type="button" data-search-close aria-label="Esc – Close search"><kbd>Esc</kbd></button>' +
         "  </div>" +
-        '  <div class="search-results" role="listbox"></div>' +
+        '  <div class="search-results" role="listbox" id="gt-results" aria-label="Results"></div>' +
         '  <div class="search-footer">' +
         "    <span><kbd>&uarr;</kbd><kbd>&darr;</kbd> navigate &middot; <kbd>Enter</kbd> open</span>" +
         "    <span><kbd>Esc</kbd> close</span>" +
@@ -806,29 +793,34 @@
       inputEl = modal.querySelector("input");
       resultsEl = modal.querySelector(".search-results");
 
-      modal.querySelector("[data-search-close]").addEventListener("click", closeSearch);
+      modal.querySelectorAll("[data-search-close]").forEach(function (btn) {
+        btn.addEventListener("click", closeSearch);
+      });
       inputEl.addEventListener("input", renderResults);
-      inputEl.addEventListener("keydown", onInputKeydown);
+      modal.addEventListener("keydown", onInputKeydown);
     }
 
     function fetchIndex() {
       if (entriesCache) return Promise.resolve(entriesCache);
       if (loadingPromise) return loadingPromise;
 
-      loadingPromise = fetch(indexUrl)
-        .then(function (res) {
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          return res.json();
-        })
-        .then(function (data) {
-          entriesCache = Array.isArray(data) ? data : (Array.isArray(data.items) ? data.items : []);
+      loadingPromise = new Promise(function (resolve) {
+        var script = document.createElement("script");
+        script.src = indexUrl;
+        script.onload = function () {
+          var data = window.GROUNDTRUTH_SEARCH_INDEX;
+          entriesCache = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []);
           loadError = null;
-          return entriesCache;
-        })
-        .catch(function (err) {
-          loadError = err;
-          return null;
-        });
+          resolve(entriesCache);
+          script.remove();
+        };
+        script.onerror = function () {
+          loadError = new Error("Could not load " + indexUrl);
+          resolve(null);
+          script.remove();
+        };
+        document.head.appendChild(script);
+      });
 
       return loadingPromise;
     }
@@ -865,6 +857,7 @@
       var section = String(entry.section || entry.heading || "");
       var group = String(entry.group || entry.category || "");
       var snippet = String(entry.snippet || entry.text || "");
+      var content = String(entry.content || "");
 
       if (!tokens.length) return 1;
 
@@ -872,22 +865,29 @@
       var sLow = section.toLowerCase();
       var gLow = group.toLowerCase();
       var bLow = snippet.toLowerCase();
-      var combined = tLow + " " + sLow + " " + gLow + " " + bLow;
+      var cLow = content.toLowerCase();
+      var combined = tLow + " " + sLow + " " + gLow + " " + bLow + " " + cLow;
 
       for (var i = 0; i < tokens.length; i++) {
         if (combined.indexOf(tokens[i]) === -1) return 0;
       }
 
       var score = 0;
+      if (tLow === fullQuery) score += 40;
       if (tLow.indexOf(fullQuery) === 0) score += 25;
       else if (tLow.indexOf(fullQuery) !== -1) score += 16;
       if (sLow.indexOf(fullQuery) !== -1) score += 12;
+      if (cLow.indexOf(fullQuery) !== -1) score += 5;
 
       tokens.forEach(function (tok) {
         if (tLow.indexOf(tok) !== -1) score += 10;
         if (sLow.indexOf(tok) !== -1) score += 7;
         if (gLow.indexOf(tok) !== -1) score += 4;
         if (bLow.indexOf(tok) !== -1) score += 2;
+        if (cLow.indexOf(tok) !== -1) score += 3;
+        // Config keys and CLI flags are most useful when their exact token matches.
+        var escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        if (new RegExp("(?:^|[^a-z0-9_])" + escaped + "(?:$|[^a-z0-9_])", "i").test(tLow + " " + sLow + " " + bLow + " " + cLow)) score += 8;
       });
       return score;
     }
@@ -895,25 +895,28 @@
     function updateSelection(newIdx) {
       var nodes = resultsEl.querySelectorAll(".search-item");
       if (!nodes.length) return;
-      selectedIdx = Math.max(0, Math.min(nodes.length - 1, newIdx));
+      selectedIdx = (newIdx + nodes.length) % nodes.length;
       nodes.forEach(function (node, i) {
         var on = i === selectedIdx;
         node.classList.toggle("is-selected", on);
         node.setAttribute("aria-selected", on ? "true" : "false");
-        if (on) node.scrollIntoView({ block: "nearest" });
+        if (on) {
+          inputEl.setAttribute("aria-activedescendant", node.id);
+          node.scrollIntoView({ block: "nearest" });
+        }
       });
     }
 
     function renderResults() {
       if (!resultsEl) return;
       resultsEl.innerHTML = "";
+      resultsEl.scrollTop = 0;
+      inputEl.removeAttribute("aria-activedescendant");
 
       if (loadError) {
         var errBox = document.createElement("div");
         errBox.className = "search-empty";
-        errBox.textContent = location.protocol === "file:"
-          ? "Instant search cannot load search-index.json over file://. Serve docs/ over HTTP (e.g. python3 -m http.server) to enable search."
-          : "Search index could not be loaded (" + loadError.message + ").";
+        errBox.textContent = "Search index could not be loaded (" + loadError.message + ").";
         resultsEl.appendChild(errBox);
         return;
       }
@@ -938,6 +941,8 @@
 
       if (tokens.length) {
         ranked.sort(function (a, b) { return b.score - a.score; });
+      } else {
+        ranked.sort(function (a, b) { return (b.entry.popular || 0) - (a.entry.popular || 0); });
       }
       currentItems = ranked.slice(0, tokens.length ? 12 : 8).map(function (r) { return r.entry; });
 
@@ -955,6 +960,9 @@
         link.className = "search-item" + (idx === 0 ? " is-selected" : "");
         link.href = resolveUrl(entry.url);
         link.setAttribute("role", "option");
+        link.id = "gt-result-" + idx;
+        link.tabIndex = -1;
+        if (idx === 0) inputEl.setAttribute("aria-activedescendant", link.id);
         link.setAttribute("aria-selected", idx === 0 ? "true" : "false");
 
         var head = document.createElement("div");
@@ -979,29 +987,55 @@
         if (entry.snippet || entry.text) {
           var snip = document.createElement("div");
           snip.className = "search-snippet";
-          appendHighlighted(snip, entry.snippet || entry.text, tokens);
+          var excerpt = entry.snippet || entry.text;
+          if (tokens.length && entry.content && !excerpt.toLowerCase().includes(tokens[0])) {
+            var match = entry.content.toLowerCase().indexOf(tokens[0]);
+            if (match >= 0) {
+              var start = Math.max(0, match - 40);
+              if (start) start = entry.content.lastIndexOf(" ", start) + 1;
+              excerpt = (start ? "…" : "") + entry.content.slice(start, start + 145);
+              if (start + 145 < entry.content.length) excerpt += "…";
+            }
+          }
+          appendHighlighted(snip, excerpt, tokens);
           link.appendChild(snip);
         }
 
-        link.addEventListener("mouseenter", function () { updateSelection(idx); });
+        link.addEventListener("mousemove", function () { updateSelection(idx); });
         link.addEventListener("click", function () { closeSearch(); });
         resultsEl.appendChild(link);
       });
     }
 
     function onInputKeydown(e) {
-      if (e.key === "ArrowDown") {
+      if (e.target === inputEl && e.key === "ArrowDown") {
         e.preventDefault();
         updateSelection(selectedIdx + 1);
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
         updateSelection(selectedIdx - 1);
-      } else if (e.key === "Enter") {
-        var sel = resultsEl.querySelector(".search-item.is-selected");
-        if (sel) {
+      } else if (e.target === inputEl && e.key === "Enter") {
+        e.preventDefault();
+        var query = inputEl.value;
+        fetchIndex().then(function () {
+          if (modal.hidden || inputEl.value !== query) return;
+          var sel = resultsEl.querySelector(".search-item.is-selected");
+          if (sel) {
+            closeSearch();
+            location.href = sel.href;
+          }
+        });
+      } else if (e.key === "Tab") {
+        var focusable = modal.querySelectorAll('input, button');
+        if (!focusable.length) return;
+        var first = focusable[0];
+        var last = focusable[focusable.length - 1];
+        if (e.shiftKey && (document.activeElement === first || document.activeElement === inputEl)) {
           e.preventDefault();
-          sel.click();
-          location.href = sel.href;
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
         }
       } else if (e.key === "Escape") {
         e.preventDefault();
@@ -1011,6 +1045,7 @@
 
     function openSearch() {
       ensureModal();
+      if (document.body.classList.contains("sidebar-open")) document.querySelector("[data-sidebar-toggle]").click();
       lastFocused = document.activeElement;
       modal.hidden = false;
       renderResults();
@@ -1066,7 +1101,9 @@
   document.addEventListener("DOMContentLoaded", function () {
     initThemeToggle();
     enhanceCodeBlocks();
-    stopAnchorsTogglingDetails();
+    document.querySelectorAll("pre code, .tablewrap").forEach(function (region) {
+      region.tabIndex = 0;
+    });
     openDetailsForHash();
     buildScrollspy();
     initMobileSidebar();

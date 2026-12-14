@@ -28,18 +28,18 @@ HERE = Path(__file__).parent
 # The dark theme's values from assets/site.css, resolved. The page uses
 # var(--x); a standalone image has no :root to resolve them against.
 COLORS = {
-    "--surface": "#121a1b",
-    "--tint": "#16292a",
-    "--text": "#e8efed",
-    "--muted": "#91a3a4",
-    "--line": "#2b3a3b",
-    "--accent": "#5bd3c6",
-    "--flag": "#e39a63",
+    "--surface": "#212120",
+    "--tint": "#352319",
+    "--text": "#f6f5f2",
+    "--muted": "#b8b8b4",
+    "--line": "#555452",
+    "--accent": "#ff9261",
+    "--flag": "#ff948d",
 }
-PANEL_FILL = "#0e1516"
-PANEL_STROKE = "#223031"
+PANEL_FILL = "#161615"
+PANEL_STROKE = "#323231"
 
-# An image cannot load Archivo or IBM Plex, so fall back to what is on the
+# An image cannot load Geist or Geist Mono, so fall back to what is on the
 # viewer's machine. Metrics differ slightly; the sizes below leave room.
 MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace'
 DISPLAY = '-apple-system, "Segoe UI", Helvetica, Arial, sans-serif'
@@ -84,7 +84,7 @@ def extract_svg(index_html: str) -> str:
 
 def extract_marks(site_css: str) -> str:
     start = site_css.index("/* ---- diagram marks ---- */")
-    end = site_css.index("/* ---- worked example ---- */")
+    end = site_css.index("/* ---- confidence simulator ---- */")
     return site_css[start:end]
 
 

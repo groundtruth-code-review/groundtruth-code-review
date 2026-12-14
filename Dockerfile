@@ -28,6 +28,7 @@ WORKDIR /src
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 COPY tests ./tests
+COPY docs ./docs
 COPY adapters ./adapters
 COPY cases ./cases
 

@@ -1,0 +1,369 @@
+<main id="main" class="home">
+  <section class="hero">
+    <div>
+      <h1>Groundtruth Docs<span>.</span></h1>
+      <p>Run open-source AI code reviews in your CI. Groundtruth checks each finding against your code before posting it to a pull request.</p>
+      <div class="actions">
+        <a class="btn primary" href="guide/getting-started.html">Get started
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+        </a>
+        <a class="btn" href="#example"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z"/></svg>View example</a>
+      </div>
+    </div>
+    <img class="stack" src="assets/stack.svg" alt="" width="620" height="380">
+  </section>
+
+  <nav class="paths" aria-label="Start here">
+    <a href="guide/getting-started.html#install-the-cli">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <rect x="3" y="6" width="34" height="28" rx="4"/><path d="M3 13h34"/>
+        <path class="orange" d="m11 19 5 4-5 4m9 0h8M9 9.5h.1m4 0h.1"/>
+      </svg>
+      <h2>Quickstart</h2>
+      <p>Install the CLI and try a local dry run without an API key.</p>
+    </a>
+    <a href="guide/integrations.html">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M10 14v13m0-1c0-9 20-2 20-13"/><circle cx="10" cy="9" r="5"/><circle cx="10" cy="31" r="5"/>
+        <circle class="orange" cx="30" cy="9" r="5"/><path class="orange" d="M24 30h12m-6-6v12"/>
+      </svg>
+      <h2>Integrations</h2>
+      <p>Connect your GitHub, GitLab, or Bitbucket pipeline to automate reviews.</p>
+    </a>
+    <a href="guide/configuration.html#interactive-config-builder">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M5 9h6m8 0h16M5 20h16m8 0h6M5 31h6m8 0h16"/><circle cx="15" cy="9" r="4"/><circle cx="15" cy="31" r="4"/>
+        <circle class="orange" cx="25" cy="20" r="4"/>
+      </svg>
+      <h2>Configuration</h2>
+      <p>Choose your models, tune review rules, and generate your YAML file.</p>
+    </a>
+  </nav>
+
+  <section id="features" class="catalog">
+    <h2>Explore the docs</h2>
+    <div class="topics">
+      <div>
+        <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>Core concepts</h3>
+        <a href="#stages">How reviews work</a>
+        <a href="guide/proofs-and-sarif.html">Proofs &amp; SARIF</a>
+        <a href="guide/what-gets-sent.html">What gets sent to the model</a>
+        <a href="#why">Confidence simulator</a>
+      </div>
+      <div>
+        <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v7H4zM4 14h16v6H4zM8 7.5h1M8 17h1"/></svg>Deployment</h3>
+        <a href="guide/integrations.html#github-actions-and-github-enterprise-server">GitHub Actions</a>
+        <a href="guide/integrations.html#gitlab-ci">GitLab CI</a>
+        <a href="guide/integrations.html#bitbucket-cloud">Bitbucket Cloud</a>
+        <a href="guide/server-mode.html">Server mode &amp; feedback</a>
+      </div>
+      <div>
+        <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12v12H7a3 3 0 0 0 0 6M18 16v4M9 7h6"/></svg>Reference</h3>
+        <a href="guide/configuration.html#cli-flags">CLI flags</a>
+        <a href="guide/languages.html">Language support</a>
+        <a href="guide/security.html">Security &amp; trust model</a>
+        <a href="guide/troubleshooting.html">Troubleshooting</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="example" class="block">
+    <div class="intro">
+      <div class="overline">Review walkthrough</div>
+      <h2>One change, two outcomes</h2>
+      <p>What happens when a function gains an argument? Compare two cases from Groundtruth’s offline tests. In both, the model returns zero findings.</p>
+    </div>
+    <div class="demo" data-tabs>
+      <div class="tab-list" role="tablist" aria-label="Change the function signature">
+        <button role="tab" id="required-tab" aria-controls="required" data-tab="required" aria-selected="true">Required argument</button>
+        <button role="tab" id="optional-tab" aria-controls="optional" data-tab="optional" aria-selected="false">Optional argument</button>
+      </div>
+      <div role="tabpanel" id="required" aria-labelledby="required-tab" data-panel="required">
+        <div class="sample">
+          <div class="file-label">invoice.py <span>Changed</span></div>
+          <pre><code class="language-diff">-def calculate_discount(price):
+-    return price * 0.9
++def calculate_discount(price, promos):
++    return price * (1 - sum(promos))</code></pre>
+          <div class="file-label">checkout.py <span>Unchanged</span></div>
+          <pre><code class="language-python">def checkout(price):
+    return calculate_discount(price)</code></pre>
+        </div>
+        <div class="outcome">
+          <div class="overline">1 finding · invoice.py:1</div>
+          <h3>Missing argument at checkout</h3>
+          <p>The parser checks the call in <code>checkout.py</code> against both signatures. It used to work. Now Python raises a <code>TypeError</code> because <code>promos</code> is required.</p>
+          <p>The syntax trees establish the break, so this finding skips the second model check.</p>
+          <a href="REPOURL/blob/main/cases/proof_break_found_without_the_model.json">Inspect the test case ↗</a>
+        </div>
+      </div>
+      <div role="tabpanel" id="optional" aria-labelledby="optional-tab" data-panel="optional">
+        <div class="sample">
+          <div class="file-label">invoice.py <span>Changed</span></div>
+          <pre><code class="language-diff">-def calculate_discount(price):
++def calculate_discount(price, promos=None):
+     return price * 0.9</code></pre>
+          <div class="file-label">checkout.py <span>Unchanged</span></div>
+          <pre><code class="language-python">def checkout(price):
+    return calculate_discount(price)</code></pre>
+        </div>
+        <div class="outcome">
+          <div class="overline">0 findings</div>
+          <h3>The caller still works</h3>
+          <p>Here <code>promos</code> defaults to <code>None</code>. Python accepts the existing call with one argument, and the calculation is unchanged.</p>
+          <p>The parser finds no signature break. Groundtruth posts no inline comment.</p>
+          <a href="REPOURL/blob/main/cases/proof_compatible_change_stays_silent.json">Inspect the test case ↗</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="quickstart" class="block try">
+    <div class="intro">
+      <h2>Try it on your branch</h2>
+      <p>After <a href="guide/getting-started.html#install-the-cli">installing the CLI</a>, run this in a Git checkout with commits ahead of <code>main</code>. Substitute your base branch if it has a different name.</p>
+    </div>
+    <div>
+      <pre><code class="language-bash">groundtruth review --base main --head HEAD --dry-run --format text</code></pre>
+      <p>A dry run estimates the review cost without calling a model. For actual findings, <a href="guide/configuration.html#native-provider-routing">connect a provider</a> and remove <code>--dry-run</code>.</p>
+    </div>
+  </section>
+
+  <section id="stages" class="block">
+    <div class="intro">
+      <h2>How reviews work</h2>
+      <p>Follow a pull request through seven stages. Only proposal, verification and summarization can call a model.</p>
+    </div>
+    <div class="scroller" tabindex="0" role="region" aria-label="Seven stages of a review">
+      <svg viewBox="0 0 1468 348" role="img" aria-label="Seven-stage pipeline: Trigger reads --base policy and starts git Collect; Context runs Tree-sitter and ripgrep to scope per-file context; Propose runs bounded parallel calls per file via native HTTPS drivers with prompt caching; Verify runs mechanical AST proofs, optional SARIF ingestion, quote grounding with line snapping, SHA-1 deduplication, and cross-provider P times S skeptic verification; Summarize grounds one grouped summary; Publish posts a batched PR review with committable suggestions and auto-resolve.">
+        <defs>
+          <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 9 5 L 0 9 z" fill="currentColor"></path>
+          </marker>
+        </defs>
+
+        <!-- the model and its tiers -->
+        <rect class="pill" x="668" y="14" width="564" height="38" rx="19"></rect>
+        <text class="pill-text" x="950" y="38" text-anchor="middle">Native HTTPS drivers &middot; prompt caching</text>
+        <g>
+          <rect class="tag" x="656" y="58" width="156" height="20" rx="10"></rect>
+          <text class="tag-text" x="734" y="72" text-anchor="middle">stronger tier</text>
+          <rect class="tag" x="876" y="58" width="148" height="20" rx="10"></rect>
+          <text class="tag-text" x="950" y="72" text-anchor="middle">cheap tier (P&times;S)</text>
+          <rect class="tag" x="1092" y="58" width="148" height="20" rx="10"></rect>
+          <text class="tag-text" x="1166" y="72" text-anchor="middle">cheap tier</text>
+        </g>
+        <g color="var(--accent)">
+          <line class="call" x1="716" y1="132" x2="716" y2="84" marker-end="url(#tip)"></line>
+          <line class="call" x1="752" y1="84" x2="752" y2="132" marker-end="url(#tip)"></line>
+          <line class="call" x1="932" y1="132" x2="932" y2="84" marker-end="url(#tip)"></line>
+          <line class="call" x1="968" y1="84" x2="968" y2="132" marker-end="url(#tip)"></line>
+        </g>
+        <g color="var(--accent)">
+          <line class="call" x1="1148" y1="132" x2="1148" y2="84" marker-end="url(#tip)"></line>
+          <line class="call" x1="1184" y1="84" x2="1184" y2="132" marker-end="url(#tip)"></line>
+        </g>
+        <g>
+          <text class="call-label" x="708" y="100" text-anchor="end">scoped diff</text>
+          <text class="call-label" x="708" y="112" text-anchor="end">+ context &rarr;</text>
+          <text class="call-label" x="760" y="100">&larr; candidate</text>
+          <text class="call-label" x="760" y="112">findings</text>
+          <text class="call-label" x="924" y="100" text-anchor="end">finding +</text>
+          <text class="call-label" x="924" y="112" text-anchor="end">evidence &rarr;</text>
+          <text class="call-label" x="976" y="100">&larr; is it real?</text>
+          <text class="call-label" x="976" y="112">confidence</text>
+          <text class="call-label" x="1140" y="100" text-anchor="end">verified</text>
+          <text class="call-label" x="1140" y="112" text-anchor="end">findings &rarr;</text>
+          <text class="call-label" x="1192" y="100">&larr; grounded</text>
+          <text class="call-label" x="1192" y="112">summary</text>
+        </g>
+        <g>
+          <circle class="packet up" style="--i:3" cx="716" cy="136" r="4.5"></circle>
+          <circle class="packet down" style="--i:3" cx="752" cy="136" r="4.5"></circle>
+          <circle class="packet up" style="--i:4" cx="932" cy="136" r="4.5"></circle>
+          <circle class="packet down" style="--i:4" cx="968" cy="136" r="4.5"></circle>
+          <circle class="packet up" style="--i:5" cx="1148" cy="136" r="4.5"></circle>
+          <circle class="packet down" style="--i:5" cx="1184" cy="136" r="4.5"></circle>
+        </g>
+
+        <!-- stage boxes -->
+        <g>
+          <rect class="box live" style="--i:0" x="20" y="136" width="132" height="76" rx="5"></rect>
+          <text class="s-num" x="36" y="160">01</text>
+          <text class="s-name" x="36" y="182">Trigger</text>
+          <text class="s-tech" x="36" y="200">CI &middot; --base</text>
+
+          <rect class="box live" style="--i:1" x="236" y="136" width="132" height="76" rx="5"></rect>
+          <text class="s-num" x="252" y="160">02</text>
+          <text class="s-name" x="252" y="182">Collect</text>
+          <text class="s-tech" x="252" y="200">git &middot; --since</text>
+
+          <rect class="box live" style="--i:2" x="452" y="136" width="132" height="76" rx="5"></rect>
+          <text class="s-num" x="468" y="160">03</text>
+          <text class="s-name" x="468" y="182">Context</text>
+          <text class="s-tech" x="468" y="200">Tree-sitter &middot; rg</text>
+
+          <rect class="box live" style="--i:3" x="668" y="136" width="132" height="76" rx="5"></rect>
+          <text class="s-num" x="684" y="160">04</text>
+          <text class="s-name" x="684" y="182">Propose</text>
+          <text class="s-tech" x="684" y="200">parallel / file</text>
+
+          <rect class="box live" style="--i:4" x="884" y="136" width="132" height="76" rx="5"></rect>
+          <text class="s-num" x="896" y="156">05</text>
+          <text class="s-name" x="896" y="177">Verify</text>
+          <text class="s-tech" x="896" y="193">gate &middot; AST proof</text>
+          <text class="s-tech" x="896" y="205">&middot; SARIF &middot; SHA-1</text>
+
+          <rect class="box live" style="--i:5" x="1100" y="136" width="132" height="76" rx="5"></rect>
+          <text class="s-num" x="1116" y="160">06</text>
+          <text class="s-name" x="1116" y="182">Summarize</text>
+          <text class="s-tech" x="1116" y="200">1 call / PR</text>
+
+          <rect class="box live" style="--i:6" x="1316" y="136" width="132" height="76" rx="5"></rect>
+          <text class="s-num" x="1332" y="160">07</text>
+          <text class="s-name" x="1332" y="182">Publish</text>
+          <text class="s-tech" x="1332" y="200">batched review</text>
+        </g>
+
+        <!-- connectors, payload labels, travelling packets -->
+        <g color="var(--line)">
+          <line class="wire" x1="152" y1="174" x2="234" y2="174" marker-end="url(#tip)"></line>
+          <line class="wire" x1="368" y1="174" x2="450" y2="174" marker-end="url(#tip)"></line>
+          <line class="wire" x1="584" y1="174" x2="666" y2="174" marker-end="url(#tip)"></line>
+          <line class="wire" x1="800" y1="174" x2="882" y2="174" marker-end="url(#tip)"></line>
+          <line class="wire" x1="1016" y1="174" x2="1098" y2="174" marker-end="url(#tip)"></line>
+          <line class="wire" x1="1232" y1="174" x2="1314" y2="174" marker-end="url(#tip)"></line>
+        </g>
+        <g text-anchor="middle">
+          <text class="hand" x="194" y="234">base + head</text>
+          <text class="hand" x="194" y="246">+ --base cfg</text>
+          <text class="hand" x="410" y="234">diff + base/head</text>
+          <text class="hand" x="410" y="246">file sources</text>
+          <text class="hand" x="626" y="234">per-file</text>
+          <text class="hand" x="626" y="246">context blocks</text>
+          <text class="hand" x="842" y="234">candidates +</text>
+          <text class="hand" x="842" y="246">proofs + SARIF</text>
+          <text class="hand" x="1058" y="234">verified,</text>
+          <text class="hand" x="1058" y="246">ranked</text>
+          <text class="hand" x="1273" y="234">findings +</text>
+          <text class="hand" x="1273" y="246">suggestions</text>
+        </g>
+        <g>
+          <circle class="packet" style="--i:0" cx="160" cy="174" r="5"></circle>
+          <circle class="packet" style="--i:1" cx="376" cy="174" r="5"></circle>
+          <circle class="packet" style="--i:2" cx="592" cy="174" r="5"></circle>
+          <circle class="packet" style="--i:3" cx="808" cy="174" r="5"></circle>
+          <circle class="packet" style="--i:4" cx="1024" cy="174" r="5"></circle>
+          <circle class="packet" style="--i:5" cx="1240" cy="174" r="5"></circle>
+        </g>
+
+        <!-- rejections out of the gate -->
+        <g color="var(--flag)">
+          <path class="drop" d="M 950 212 L 950 288" marker-end="url(#tip)"></path>
+        </g>
+        <text class="drop-text" x="950" y="310" text-anchor="middle">dropped &middot; no quote &middot; bad line &middot; duplicate &middot; low P&times;S</text>
+        <text class="drop-text" x="950" y="326" text-anchor="middle">AST proofs skip skeptic &middot; each drop keeps its reason</text>
+      </svg>
+    </div>
+    <details>
+      <summary>What happens at each stage?</summary>
+      <ol>
+        <li><b>Trigger.</b> A CI event or local command starts the review. By default the base branch supplies the policy.</li>
+        <li><b>Collect.</b> Git provides the diff and both revisions. Path filters remove excluded files before review.</li>
+        <li><b>Build context.</b> Tree-sitter identifies changed functions. Text search finds callers, including those outside the diff, and definitions used by the new code.</li>
+        <li><b>Propose.</b> The model reads each file’s changes with relevant context and returns candidates with quotes.</li>
+        <li><b>Verify.</b> Groundtruth checks quotes and locations, removes duplicates, verifies model claims, then ranks and limits results. <a href="guide/proofs-and-sarif.html">Parser proofs and SARIF findings</a> skip the model verification step.</li>
+        <li><b>Summarize.</b> A summary groups verified findings. If the model cites an unknown location, a list of verified findings takes its place.</li>
+        <li><b>Publish.</b> The adapter updates the summary and posts inline comments. The CLI alone prints results locally.</li>
+      </ol>
+    </details>
+    <details id="models">
+      <summary>Which model handles each step?</summary>
+      <p>Set <code>model</code> for proposals. You can choose a different <code>verify_model</code> for the second opinion and a <code>summary_model</code> for the overview. The summary falls back to the verifier, which defaults to the review model. <a href="guide/configuration.html#interactive-config-builder">Build a configuration →</a></p>
+    </details>
+    <details id="choices">
+      <summary>What infrastructure do I need?</summary>
+      <p>The CLI needs a Git checkout and access to your chosen model. Tree-sitter and text search run locally without a vector database. For a local model, use Ollama. The <a href="guide/server-mode.html">optional server</a> stores review history and feedback.</p>
+    </details>
+  </section>
+  <section id="why" class="block">
+    <div class="intro">
+      <h2>Confidence simulator</h2>
+      <p>For model findings, Groundtruth multiplies two confidence scores. Adjust the scores to see how the decision changes. A veto from the second model drops the finding.</p>
+    </div>
+  <div class="gate-sim" data-gate-sim>
+    <div class="gate-sim-head"><div class="gate-sim-presets">
+        <button type="button" class="step-btn" data-sim-preset data-threshold="0.70" data-p="0.90" data-s="0.60" data-real="1" data-act="1">Doubtful skeptic</button>
+        <button type="button" class="step-btn" data-sim-preset data-threshold="0.70" data-p="0.90" data-s="0.90" data-real="1" data-act="1">High confidence</button>
+        <button type="button" class="step-btn" data-sim-preset data-threshold="0.70" data-p="0.95" data-s="0.80" data-real="1" data-act="0">Vetoed nitpick</button>
+      </div>
+    </div>
+
+    <div class="gate-sim-grid">
+      <div class="gate-sim-controls">
+        <label for="sim-proposer">
+          <span>Proposer confidence (<code>P</code>)</span>
+          <output data-sim-proposer-val for="sim-proposer">0.90</output>
+        </label>
+        <input type="range" id="sim-proposer" min="0" max="1" step="0.05" value="0.90" data-sim-proposer>
+
+        <label for="sim-skeptic">
+          <span>Skeptic confidence (<code>S</code>)</span>
+          <output data-sim-skeptic-val for="sim-skeptic">0.60</output>
+        </label>
+        <input type="range" id="sim-skeptic" min="0" max="1" step="0.05" value="0.60" data-sim-skeptic>
+
+        <label for="sim-threshold">
+          <span>Gate threshold (<code>min_confidence</code>)</span>
+          <output data-sim-threshold-val for="sim-threshold">0.70</output>
+        </label>
+        <input type="range" id="sim-threshold" min="0.50" max="0.95" step="0.05" value="0.70" data-sim-threshold>
+
+        <div class="gate-sim-checks">
+          <label><input type="checkbox" checked data-sim-real> Skeptic: bug is real</label>
+          <label><input type="checkbox" checked data-sim-actionable> Skeptic: actionable &amp; worth fixing</label>
+        </div>
+      </div>
+
+      <div class="gate-sim-results" aria-live="polite">
+        <div class="gate-sim-row">
+          <div class="gate-sim-row-head">
+            <span>Groundtruth (<code>P &times; S</code>)</span>
+            <strong data-sim-product>0.54</strong>
+            <span class="gate-verdict" data-sim-product-verdict>DROPPED</span>
+          </div>
+          <div class="gate-sim-bar"><span data-sim-product-bar style="width: 54%"></span></div>
+        </div>
+
+        <div class="gate-sim-row">
+          <div class="gate-sim-row-head">
+            <span>Hypothetical average (<code>(P + S) / 2</code>)</span>
+            <strong data-sim-average>0.75</strong>
+            <span class="gate-verdict" data-sim-average-verdict>POSTED</span>
+          </div>
+          <div class="gate-sim-bar"><span data-sim-average-bar style="width: 75%"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  </section>
+  <section id="compared" class="block">
+    <div class="intro">
+      <h2>Compare review approaches</h2>
+      <p>These design differences come from the linked architecture notes. They describe specific versions and don’t measure review accuracy.</p>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Reviewer</th><th>How it selects context</th><th>How it checks a claim</th></tr></thead>
+        <tbody>
+          <tr><th>Groundtruth</th><td>Fixed rules select changed functions, callers and definitions.</td><td>Checks quotes and locations, then uses a second model for claims without static evidence.</td></tr>
+          <tr><th><a href="https://www.coderabbit.ai/blog/how-coderabbit-delivers-accurate-ai-code-reviews-on-massive-codebases">CodeRabbit ↗</a></th><td>A code map and embedding index help an agent explore related code.</td><td>Can run commands in an isolated environment to check assumptions.</td></tr>
+          <tr><th><a href="https://www.qodo.ai/blog/we-built-a-state-of-the-art-rag-system-for-code-review-in-qodo-2-4-we-took-most-of-it-out/">Qodo 2.4 ↗</a></th><td>An agent uses Git, text search and file reads with past review feedback.</td><td>The linked article focuses on context selection and leaves final filtering unspecified.</td></tr>
+          <tr><th><a href="https://github.com/alibaba/open-code-review">Open Code Review ↗</a></th><td>Rules group files for an agent to read and search.</td><td>Separate modules handle comment placement and content.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Groundtruth’s fixed search depth makes its inputs easier to inspect. It can miss connections a review agent might discover by looking further. <a href="guide/faq.html">Read the FAQ →</a></p>
+  </section>
+</main>

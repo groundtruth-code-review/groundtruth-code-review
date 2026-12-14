@@ -5,11 +5,10 @@
 [![ci](https://github.com/groundtruth-code-review/groundtruth-code-review/actions/workflows/ci.yml/badge.svg)](https://github.com/groundtruth-code-review/groundtruth-code-review/actions/workflows/ci.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Nothing gets posted to a pull request unless it's grounded in code that
-provably exists in the diff and survives a second, adversarial AI pass
-cross-examining it. No vector database, no RAG — context comes from a
-deterministic pipeline (git + Tree-sitter + a caller search), so a wrong
-retrieved snippet can't produce a confident, wrong finding.
+Groundtruth checks each finding against your code before it posts a pull
+request comment. A second model call challenges AI findings. Parser proofs
+and imported SARIF results skip that call. Git, Tree-sitter and caller search
+supply context without a vector database.
 
 Bring your own model and your own API key — Anthropic, OpenAI, Azure, NVIDIA
 NIM, Groq, OpenRouter, Gemini, a fully local Ollama model, or any
@@ -19,8 +18,8 @@ Data Center.
 
 > **Status: early / alpha.** The pipeline, the CLI, the eval harness and the
 > GitHub, GitLab and Bitbucket Cloud adapters are implemented and tested
-> (437 offline unit tests, 21 Postgres server tests, 83 adapter tests, and 30
-> eval cases at 100% offline catch rate, all green). An optional server mode —
+> with offline fixtures, adapter tests, and labeled evaluation cases.
+> An optional server mode —
 > an ingest API, the database behind it, feedback capture, a stats endpoint,
 > and read-only tuning recommendations (`GET /recommendations`) — is implemented
 > too; a webhook receiver for Bitbucket Data Center and anything that applies
@@ -28,7 +27,17 @@ Data Center.
 > [docs/server-mode-design.md](docs/server-mode-design.md). Nothing here is
 > published to PyPI yet (trusted publishing is wired in
 > `.github/workflows/release.yml`) — the install instructions below use a git
-> URL until the first tagged release.
+> URL for the current source.
+
+The [getting started guide](https://groundtruth-code-review.github.io/groundtruth-code-review/guide/getting-started.html)
+walks through a local dry run without an API key. Then use the [integration guides](https://groundtruth-code-review.github.io/groundtruth-code-review/guide/integrations.html)
+for [GitHub Actions](https://groundtruth-code-review.github.io/groundtruth-code-review/guide/integrations.html#github-actions-and-github-enterprise-server),
+[GitLab CI](https://groundtruth-code-review.github.io/groundtruth-code-review/guide/integrations.html#gitlab-ci),
+[Bitbucket Cloud](https://groundtruth-code-review.github.io/groundtruth-code-review/guide/integrations.html#bitbucket-cloud), or
+[container CI](https://groundtruth-code-review.github.io/groundtruth-code-review/guide/integrations.html#kubernetes-tekton-argo-jenkins-air-gapped-container).
+Continue with [configuration](https://groundtruth-code-review.github.io/groundtruth-code-review/guide/configuration.html),
+[security](https://groundtruth-code-review.github.io/groundtruth-code-review/guide/security.html), and
+[troubleshooting](https://groundtruth-code-review.github.io/groundtruth-code-review/guide/troubleshooting.html).
 
 ## How a review flows
 
@@ -65,8 +74,8 @@ decisions follow from that:
    context. A caller still
    passing the old argument list is exactly the bug a diff-only review can't
    see.
-2. **Nothing posts unverified.** Every finding must quote code that literally
-   exists in the diff (a hallucination check), get cross-examined by a second
+2. **Nothing posts unverified.** Each model finding must quote real code, get
+   cross-examined by a second
    LLM call whose confidence is *multiplied* against the first — never
    averaged, because averaging lets a confident wrong answer outvote a
    skeptical right one — and clear a fingerprint check so re-runs never
@@ -106,7 +115,7 @@ have not run any of them against Groundtruth.
   nothing applies them to the next review: you read the numbers and move
   `min_confidence` yourself ([details](docs/server-mode-design.md)).
 
-The full version, with the placement graphic, is
+An interactive review example and the comparison table are
 **[on the site](https://groundtruth-code-review.github.io/groundtruth-code-review/#compared)**.
 Read in October 2026 from [Qodo](https://www.qodo.ai/blog/we-built-a-state-of-the-art-rag-system-for-code-review-in-qodo-2-4-we-took-most-of-it-out/),
 [CodeRabbit](https://www.coderabbit.ai/blog/how-coderabbit-delivers-accurate-ai-code-reviews-on-massive-codebases)
@@ -177,6 +186,7 @@ concurrency:
   group: groundtruth-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 permissions:
+  contents: read
   pull-requests: write
 jobs:
   review:
@@ -217,10 +227,12 @@ than as a SHA. Findings land as inline-anchored comments.
 There is no server to deploy and no Helm chart to install: a review is one
 command that reads a diff and exits. What in-cluster CI needs is the image,
 so a Tekton task, an Argo Workflows step or a Jenkins-on-Kubernetes agent can
-run the review as a pod:
+run the review as a pod. To include the current Tree-sitter grammars, build
+from this checkout with `docker build -t groundtruth-review:local .`. Make the
+image available to your cluster and use its registry tag in the pod spec.
 
 ```yaml
-image: ghcr.io/groundtruth-code-review/groundtruth-code-review:0.1.0
+image: groundtruth-review:local
 args: ["review", "--repo", "/workspace", "--base", "origin/main", "--format", "json"]
 env:
   - name: ANTHROPIC_API_KEY
@@ -425,7 +437,7 @@ location check never tested at all. That fails the run too.
 
 ```bash
 pip install -e ".[dev]"
-pytest                     # the package: 437 offline tests (21 Postgres server tests skipped without TEST_DB_URL)
+pytest                     # Postgres tests require GROUNDTRUTH_TEST_DB_URL and the server extra
 pytest adapters            # the adapters, which import no package code: 83 tests
 groundtruth eval --cases cases --min-catch 0.8 --max-fp 0.2   # 30 cases, 100% catch rate
 pytest --cov=groundtruth_review   # with coverage

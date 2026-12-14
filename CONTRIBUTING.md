@@ -22,6 +22,23 @@ makes a network call in its test suite (the skeptic pass is tested against a
 fake LLM implementing the same narrow `complete_json` protocol the real
 client uses).
 
+## Editing the documentation
+
+Edit the [homepage template](docs/home.html.in) for the overview and
+[guide generator](docs/build_guide.py) for page content and shared navigation.
+The [stylesheet](docs/assets/site.css) and [browser controls](docs/assets/docs.js)
+are shared by every page. Regenerate from the repository root with Python 3.10+.
+
+```bash
+python3 docs/build_guide.py
+python3 docs/build_flow_svg.py
+pytest -q tests/test_docs.py
+```
+
+Open `docs/index.html` directly to check the site. Try a search for `--dry-run`,
+follow the result, and check the mobile menu and both themes. Include the
+regenerated HTML, search index and README diagram with your edits.
+
 ## Ground rules, carried forward on purpose
 
 A few of these came from real failures in the internal system this project
