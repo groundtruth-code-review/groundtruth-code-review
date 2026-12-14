@@ -1265,7 +1265,32 @@
     });
   }
 
+  function initReviewPreview() {
+    var preview = document.querySelector(".review-preview");
+    if (!preview) return;
+    var image = preview.querySelector("img");
+    var controls = preview.querySelectorAll("[data-preview]");
+    var motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    function show(button) {
+      var platform = button === controls[0] ? "GitHub, GitLab and Bitbucket" : button.textContent;
+      image.alt = platform + " review example. Groundtruth flags a missing promos argument that would raise a TypeError at checkout.";
+      image.src = "assets/" + button.dataset.preview;
+      controls.forEach(function (control) {
+        control.setAttribute("aria-pressed", String(control === button));
+      });
+    }
+    controls.forEach(function (button) {
+      button.addEventListener("click", function () { show(button); });
+    });
+    preview.querySelector("figcaption").hidden = false;
+    if (!motion.matches) show(controls[0]);
+    motion.addEventListener("change", function () {
+      if (motion.matches && controls[0].getAttribute("aria-pressed") === "true") show(controls[1]);
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
+    initReviewPreview();
     initThemeToggle();
     enhanceCodeBlocks();
     document.querySelectorAll("pre code, .tablewrap").forEach(function (region) {
