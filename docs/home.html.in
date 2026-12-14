@@ -1,8 +1,9 @@
 <main id="main" class="home">
   <section class="hero">
     <div>
-      <h1>Groundtruth Docs<span>.</span></h1>
-      <p>Run open-source AI code reviews in your CI. Groundtruth checks each finding against your code before posting it to a pull request.</p>
+      <div class="overline">Groundtruth Docs</div>
+      <h1>AI code review,<br>backed by evidence<span>.</span></h1>
+      <p>Groundtruth is an open-source reviewer that runs in your CI. It checks each finding against the diff and quotes the relevant code.</p>
       <div class="actions">
         <a class="btn primary" href="guide/getting-started.html">Get started
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
@@ -20,7 +21,7 @@
         <path class="orange" d="m11 19 5 4-5 4m9 0h8M9 9.5h.1m4 0h.1"/>
       </svg>
       <h2>Quickstart</h2>
-      <p>Install the CLI and try a local dry run without an API key.</p>
+      <p>Install the CLI and estimate review costs without an API key.</p>
     </a>
     <a href="guide/integrations.html">
       <svg viewBox="0 0 40 40" aria-hidden="true">
@@ -28,7 +29,7 @@
         <circle class="orange" cx="30" cy="9" r="5"/><path class="orange" d="M24 30h12m-6-6v12"/>
       </svg>
       <h2>Integrations</h2>
-      <p>Connect your GitHub, GitLab, or Bitbucket pipeline to automate reviews.</p>
+      <p>Run reviews on GitHub, GitLab, or Bitbucket Cloud.</p>
     </a>
     <a href="guide/configuration.html#interactive-config-builder">
       <svg viewBox="0 0 40 40" aria-hidden="true">
@@ -36,7 +37,7 @@
         <circle class="orange" cx="25" cy="20" r="4"/>
       </svg>
       <h2>Configuration</h2>
-      <p>Choose your models, tune review rules, and generate your YAML file.</p>
+      <p>Choose models, set review rules, and generate your YAML file.</p>
     </a>
   </nav>
 
@@ -88,7 +89,8 @@ RETURNING available;</code></pre>
   </section>
 
   <section id="features" class="catalog">
-    <h2>Explore the docs</h2>
+    <div class="overline">Documentation</div>
+    <h2>Explore the guides</h2>
     <div class="topics">
       <div>
         <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>Core concepts</h3>
@@ -167,6 +169,7 @@ RETURNING available;</code></pre>
 
   <section id="quickstart" class="block try">
     <div class="intro">
+      <div class="overline">Local dry run</div>
       <h2>Try it on your branch</h2>
       <p>After <a href="guide/getting-started.html#install-the-cli">installing the CLI</a>, run this in a Git checkout with commits ahead of <code>main</code>. Substitute your base branch if it has a different name.</p>
     </div>
@@ -180,6 +183,7 @@ RETURNING available;</code></pre>
 
   <section id="stages" class="block">
     <div class="intro">
+      <div class="overline">Review pipeline</div>
       <h2>How reviews work</h2>
       <p>Follow a pull request through seven stages. Only proposal, verification and summarization can call a model.</p>
     </div>
@@ -337,6 +341,7 @@ RETURNING available;</code></pre>
   </section>
   <section id="why" class="block">
     <div class="intro">
+      <div class="overline">Verification</div>
       <h2>Confidence simulator</h2>
       <p>For model findings, Groundtruth multiplies two confidence scores. Adjust the scores to see how the decision changes. A veto from the second model drops the finding.</p>
     </div>

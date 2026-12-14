@@ -28,6 +28,8 @@ class Document(HTMLParser):
         self.h1_count = 0
         self.main_count = 0
         self.lang: str | None = None
+        self.canonical = ""
+        self.open_graph: dict[str, str] = {}
         self.title_text = ""
         self._in_title = False
 
@@ -35,6 +37,10 @@ class Document(HTMLParser):
         attributes = dict(attrs)
         if tag == "html":
             self.lang = attributes.get("lang")
+        if tag == "link" and attributes.get("rel") == "canonical":
+            self.canonical = attributes.get("href") or ""
+        if tag == "meta" and (key := attributes.get("property")) and key.startswith("og:"):
+            self.open_graph[key] = attributes.get("content") or ""
         if tag == "title":
             self._in_title = True
         if tag == "h1":
@@ -108,6 +114,25 @@ def test_site_has_semantic_page_structure() -> None:
         assert parser.title_text.strip(), f"{relative} must have a nonempty title"
         assert parser.h1_count == 1, f"{relative} should have one page heading, found {parser.h1_count}"
         assert parser.main_count == 1, f"{relative} should have one main content landmark"
+
+
+def test_public_links_and_share_card() -> None:
+    site = "https://groundtruth-code-review.github.io/groundtruth-code-review/"
+    for path, page in read_documents(DOCS).items():
+        relative = path.relative_to(DOCS).as_posix()
+        assert page.canonical == site + ("" if relative == "index.html" else relative)
+        assert page.open_graph["og:url"] == page.canonical
+        assert page.open_graph["og:title"] == page.title_text
+        assert page.open_graph["og:image:alt"]
+        assert page.open_graph["og:image"] == site + "assets/groundtruth-card.png"
+        assert page.open_graph["og:image:width"] == "1200"
+        assert page.open_graph["og:image:height"] == "630"
+
+    # The PNG header holds the image dimensions in big-endian order.
+    card = (DOCS / "assets/groundtruth-card.png").read_bytes()
+    assert card.startswith(b"\x89PNG\r\n\x1a\n")
+    assert int.from_bytes(card[16:20], "big") == 1200
+    assert int.from_bytes(card[20:24], "big") == 630
 
 
 def test_each_page_references_matching_asset_versions() -> None:

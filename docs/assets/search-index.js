@@ -35,7 +35,7 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "snippet": "How Groundtruth, CodeRabbit, Qodo and Open Code Review select context and check claims."
   },
   {
-    "title": "Explore the docs",
+    "title": "Explore the guides",
     "section": "Overview",
     "url": "index.html#features",
     "group": "Home",

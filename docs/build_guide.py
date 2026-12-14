@@ -18,6 +18,7 @@ from pathlib import Path
 
 REPO = "https://github.com/groundtruth-code-review/groundtruth-code-review"
 
+SITE = "https://groundtruth-code-review.github.io/groundtruth-code-review/"
 DOCS_DIR = Path(__file__).resolve().parent
 GUIDE_DIR = DOCS_DIR / "guide"
 SEARCH_INDEX_PATH = DOCS_DIR / "assets" / "search-index.js"
@@ -82,6 +83,14 @@ SHELL = """<!doctype html>
 <title>{title}</title>
 <meta name="description" content="{description}">
 <meta name="color-scheme" content="light dark">
+<link rel="canonical" href="{page_url}">
+<meta property="og:site_name" content="Groundtruth Docs">
+<meta property="og:url" content="{page_url}">
+<meta property="og:image" content="{site}assets/groundtruth-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Groundtruth. AI code review, backed by evidence.">
+<meta name="twitter:card" content="summary_large_image">
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{description}">
 <meta property="og:type" content="{kind}">
@@ -93,7 +102,7 @@ SHELL = """<!doctype html>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="brand" href="{root}index.html"><img src="{root}assets/mark.svg" alt="" width="30" height="30">Groundtruth</a>
+    <a class="brand" href="{root}index.html" aria-label="Groundtruth Docs home"><img src="{root}assets/mark.svg" alt="" width="30" height="30">Groundtruth</a>
     <nav class="topnav" aria-label="Primary">{links}</nav>
     <div class="topbar-actions">
       <button class="search-trigger" data-search-open aria-keyshortcuts="Control+k Meta+k /">
@@ -114,7 +123,10 @@ SHELL = """<!doctype html>
 </header>
 {content}
 <footer class="site-footer">
-  <div><img src="{root}assets/mark.svg" width="20" height="20" alt="">Groundtruth <span>·</span> MIT license</div>
+  <div><a class="brand" href="{root}index.html"><img src="{root}assets/mark.svg" width="24" height="24" alt="">Groundtruth</a>
+    <span>AI code review, backed by evidence.</span>
+  </div>
+  <a href="{repo}/blob/main/LICENSE">MIT license</a>
   <a href="{repo}/issues/new">Report an issue ↗</a>
   <a href="#top">Back to top ↑</a>
 </footer>
@@ -152,6 +164,7 @@ def render_page(title: str, description: str, content: str, slug: str = "") -> s
         links.append(f'<a href="{root}{url}"{active}>{label}</a>')
     return SHELL.format(
         title=html.escape(title), description=html.escape(description), root=root,
+        site=SITE, page_url=SITE + (f"guide/{slug}.html" if slug else ""),
         style_version=asset_version("site.css"), script_version=asset_version("docs.js"),
         catalog_script=(f'<script defer src="{root}assets/model-catalog.js?v={asset_version("model-catalog.js")}"></script>\n'
                         if slug == "configuration" else ""),
@@ -1368,7 +1381,7 @@ def landing_search_entries() -> list[dict]:
         ("stages", "How it works", "Trace the seven stages from a pull request to a verified comment."),
         ("why", "Confidence simulator", "Adjust proposer and skeptic confidence to see which findings clear min_confidence."),
         ("compared", "Compare review approaches", "How Groundtruth, CodeRabbit, Qodo and Open Code Review select context and check claims."),
-        ("features", "Explore the docs", "Find guides for proofs, languages, privacy, server mode and troubleshooting."),
+        ("features", "Explore the guides", "Find guides for proofs, languages, privacy, server mode and troubleshooting."),
         ("quickstart", "Local dry run", "Review a branch with --dry-run before connecting a provider or CI."),
         ("models", "Model selection", "Choose a provider and split proposal, verification and summary calls."),
         ("choices", "Deployment choices", "Run inside CI without a hosted service or vector database."),
@@ -1443,8 +1456,8 @@ def main() -> None:
     )
     print(f"wrote assets/search-index.js ({len(search_index)} entries)")
     homepage = render_page(
-        "Groundtruth Docs · Open-source AI code review",
-        "Run your first review, configure a model, and see how Groundtruth verifies findings before posting to a pull request.",
+        "Groundtruth Docs · AI code review, backed by evidence",
+        "Run open-source AI code review in your CI. See how Groundtruth checks findings against your code, configure models, and connect your first repository.",
         sidebar_html() + home.replace("REPOURL", REPO),
     )
     (DOCS_DIR / "index.html").write_text(homepage, encoding="utf-8")
