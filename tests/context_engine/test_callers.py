@@ -2,7 +2,11 @@ import shutil
 
 import pytest
 
-from groundtruth_review.context_engine.callers import find_callers
+from groundtruth_review.context_engine.callers import (
+    _is_definition_line,
+    find_callers,
+    find_definitions,
+)
 
 
 def _write(root, rel_path, content):
@@ -117,3 +121,56 @@ def test_the_rg_path_and_the_python_path_return_the_same_hits(tmp_path):
     rg_hits = sorted((h.path, h.line) for h in _search_with_rg(tmp_path, "helper"))
     py_hits = sorted((h.path, h.line) for h in _search_pure_python(tmp_path, "helper"))
     assert rg_hits == py_hits == [("app.py", 2)]
+
+
+def test_is_definition_line_recognizes_ts_go_and_type_definitions():
+    assert _is_definition_line("export const parseOrder = (raw: string) => {", "parseOrder")
+    assert _is_definition_line("const parseOrder = (a, b) => a + b", "parseOrder")
+    assert _is_definition_line("export async function parseOrder(raw) {", "parseOrder")
+    assert _is_definition_line("func (s *Server) Handle(req Request) error {", "Handle")
+    assert _is_definition_line("class BillingService(BaseService):", "BillingService")
+    assert _is_definition_line("type RateConfig struct {", "RateConfig")
+    assert _is_definition_line("export interface ServiceRunner {", "ServiceRunner")
+    assert _is_definition_line("export type OrderStatus = 'open' | 'closed'", "OrderStatus")
+
+    assert not _is_definition_line("const res = parseOrder(input)", "parseOrder")
+    assert not _is_definition_line("const x = 42", "x")
+
+
+def test_find_definitions_and_callers_across_ts_go_and_types(tmp_path, monkeypatch):
+    _write(
+        tmp_path,
+        "service.ts",
+        "export interface RateConfig {\n  rate: number;\n}\n"
+        "export const computeFee = (cfg: RateConfig) => cfg.rate * 2;\n"
+        "export async function runJob(cfg: RateConfig) {\n  return computeFee(cfg);\n}\n",
+    )
+    _write(
+        tmp_path,
+        "server.go",
+        "package main\n"
+        "type ServerConfig struct {\n  Port int\n}\n"
+        "func (s *ServerConfig) Start() int {\n  return s.Port\n}\n",
+    )
+    _write(
+        tmp_path,
+        "models.py",
+        "class InvoiceModel(Base):\n    pass\n\n"
+        "def make():\n    return InvoiceModel()\n",
+    )
+
+    # Exercise both rg (if present) and pure-Python fallback
+    for force_no_rg in (False, True):
+        if force_no_rg:
+            monkeypatch.setattr(shutil, "which", lambda _cmd: None)
+        assert [(h.path, h.line) for h in find_definitions(tmp_path, "computeFee")] == [("service.ts", 4)]
+        assert [(h.path, h.line) for h in find_definitions(tmp_path, "runJob")] == [("service.ts", 5)]
+        assert [(h.path, h.line) for h in find_definitions(tmp_path, "RateConfig")] == [("service.ts", 1)]
+        assert [(h.path, h.line) for h in find_definitions(tmp_path, "Start")] == [("server.go", 5)]
+        assert [(h.path, h.line) for h in find_definitions(tmp_path, "ServerConfig")] == [("server.go", 2)]
+        assert [(h.path, h.line) for h in find_definitions(tmp_path, "InvoiceModel")] == [("models.py", 1)]
+
+        # Definition lines must NOT be reported as call sites
+        callers = find_callers(tmp_path, "InvoiceModel")
+        assert [(c.path, c.line) for c in callers] == [("models.py", 5)]
+        assert find_callers(tmp_path, "Start") == []

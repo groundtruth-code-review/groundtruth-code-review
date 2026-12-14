@@ -1,3 +1,4 @@
+from groundtruth_review.context_engine import ContextBlock, blocks_for_file
 from groundtruth_review.context_engine.diffmap import parse_diff
 from groundtruth_review.context_engine.engine import build_context
 
@@ -384,3 +385,220 @@ def test_a_name_is_only_searched_for_once_per_review(tmp_path, monkeypatch):
     )
     _ctx_for(tmp_path, "pricing.py", base, head, files=CALLEE_FILES)
     assert searched.count("parse_rate") == 1
+
+
+# ------------------------------------------------- source_files & blocks_for_file
+
+
+def test_source_files_tagging_and_merging_across_multi_file_diff(tmp_path):
+    # Two changed files (a.py, b.py) both trigger the same direct caller,
+    # the same indirect caller, and the same callee.
+    a_base = "def alpha():\n    return 1\n"
+    a_head = "def alpha():\n    return shared_callee() + 1\n"
+    b_base = "def beta():\n    return 2\n"
+    b_head = "def beta():\n    return shared_callee() + 2\n"
+
+    shared_callee = "def shared_callee():\n    return 42\n"
+    direct_caller = (
+        "def dispatch():\n    return alpha() + beta()\n"
+    )
+    indirect_caller = (
+        "def entrypoint():\n    return dispatch()\n"
+    )
+
+    (tmp_path / "a.py").write_text(a_head)
+    (tmp_path / "b.py").write_text(b_head)
+    (tmp_path / "callee.py").write_text(shared_callee)
+    (tmp_path / "dispatch.py").write_text(direct_caller)
+    (tmp_path / "entry.py").write_text(indirect_caller)
+
+    diff_a = "".join(
+        difflib.unified_diff(a_base.splitlines(True), a_head.splitlines(True), "a/a.py", "b/a.py")
+    )
+    diff_b = "".join(
+        difflib.unified_diff(b_base.splitlines(True), b_head.splitlines(True), "a/b.py", "b/b.py")
+    )
+    diffmap = parse_diff(f"diff --git a/a.py b/a.py\n{diff_a}diff --git a/b.py b/b.py\n{diff_b}")
+
+    ctx = build_context(
+        tmp_path,
+        diffmap,
+        head_sources={"a.py": a_head, "b.py": b_head},
+        base_sources={"a.py": a_base, "b.py": b_base},
+    )
+
+    a_changed = next(b for b in ctx.blocks if b.label.startswith("a.py#"))
+    b_changed = next(b for b in ctx.blocks if b.label.startswith("b.py#"))
+    assert a_changed.source_files == frozenset({"a.py"})
+    assert b_changed.source_files == frozenset({"b.py"})
+
+    dispatch_block = next(b for b in ctx.blocks if b.label.startswith("dispatch.py#"))
+    assert dispatch_block.source_files == frozenset({"a.py", "b.py"})
+
+    callee_block = next(b for b in ctx.blocks if b.label.startswith("callee.py#"))
+    assert callee_block.source_files == frozenset({"a.py", "b.py"})
+
+    entry_block = next(b for b in ctx.blocks if b.label.startswith("entry.py#"))
+    assert entry_block.source_files == frozenset({"a.py", "b.py"})
+
+    a_only = blocks_for_file(ctx.blocks, "a.py")
+    assert a_changed in a_only
+    assert b_changed not in a_only
+    assert dispatch_block in a_only
+    assert callee_block in a_only
+    assert entry_block in a_only
+
+
+def test_blocks_for_file_includes_untagged_and_preserves_order():
+    b1 = ContextBlock(label="one", text="1", tier=0, source_files=frozenset({"a.py"}))
+    b2 = ContextBlock(label="global", text="g", tier=1)
+    b3 = ContextBlock(label="two", text="2", tier=0, source_files=frozenset({"b.py"}))
+    b4 = ContextBlock(label="shared", text="s", tier=2, source_files=frozenset({"a.py", "b.py"}))
+
+    assert blocks_for_file([b1, b2, b3, b4], "a.py") == [b1, b2, b4]
+    assert blocks_for_file([b1, b2, b3, b4], "c.py") == [b2]
+
+
+# ------------------------------------------------- pure deletions
+
+
+def test_pure_deletion_inside_surviving_function_is_included(tmp_path):
+    base = "def apply_discount(price):\n    bonus = 5\n    return price - bonus\n"
+    head = "def apply_discount(price):\n    return price\n"
+    ctx_with_base = _ctx_for(tmp_path, "pricing.py", base, head)
+    assert any("pricing.py#L1-2 (changed" in b.label for b in ctx_with_base.blocks)
+
+    # Also works when base_sources is omitted
+    body = "".join(
+        difflib.unified_diff(
+            base.splitlines(True), head.splitlines(True), "a/pricing.py", "b/pricing.py"
+        )
+    )
+    dm = parse_diff(f"diff --git a/pricing.py b/pricing.py\n{body}")
+    ctx_no_base = build_context(tmp_path, dm, head_sources={"pricing.py": head})
+    assert any("pricing.py#L1-2 (changed" in b.label for b in ctx_no_base.blocks)
+
+
+def test_deleted_function_in_surviving_file_promotes_callers(tmp_path):
+    base = (
+        "def keep_me():\n    return 1\n\n\n"
+        "def legacy_tax(amount):\n    return amount * 0.1\n"
+    )
+    head = "def keep_me():\n    return 1\n"
+    caller = "from tax import legacy_tax\n\n\ndef bill(amount):\n    return legacy_tax(amount)\n"
+
+    ctx = _ctx_for(tmp_path, "tax.py", base, head, files={"billing.py": caller})
+    deleted_blocks = [b for b in ctx.blocks if b.label == "tax.py#L5-6 (deleted)"]
+    assert len(deleted_blocks) == 1
+    assert deleted_blocks[0].tier == 0
+    assert deleted_blocks[0].must_include is True
+    assert deleted_blocks[0].source_files == frozenset({"tax.py"})
+
+    caller_blocks = [b for b in ctx.blocks if b.label.startswith("billing.py#")]
+    assert len(caller_blocks) == 1
+    assert caller_blocks[0].must_include is True
+    assert "caller of legacy_tax" in caller_blocks[0].label
+
+
+def test_whole_file_deletion_includes_base_definitions_and_promotes_callers(tmp_path):
+    gone_src = "def removed_helper(x):\n    return x + 1\n"
+    caller_src = "from gone import removed_helper\n\n\ndef use_it(x):\n    return removed_helper(x)\n"
+    (tmp_path / "app.py").write_text(caller_src)
+
+    diff_text = (
+        "diff --git a/gone.py b/gone.py\n"
+        "deleted file mode 100644\n"
+        "--- a/gone.py\n"
+        "+++ /dev/null\n"
+        "@@ -1,2 +0,0 @@\n"
+        "-def removed_helper(x):\n"
+        "-    return x + 1\n"
+    )
+    dm = parse_diff(diff_text)
+    ctx = build_context(tmp_path, dm, head_sources={}, base_sources={"gone.py": gone_src})
+
+    deleted_blocks = [b for b in ctx.blocks if b.label == "gone.py#L1-2 (deleted)"]
+    assert len(deleted_blocks) == 1
+    assert deleted_blocks[0].must_include is True
+    assert deleted_blocks[0].tier == 0
+
+    caller_blocks = [b for b in ctx.blocks if b.label.startswith("app.py#")]
+    assert len(caller_blocks) == 1
+    assert caller_blocks[0].must_include is True
+    assert caller_blocks[0].source_files == frozenset({"gone.py"})
+
+
+# ------------------------------------------------- AST callees & type extraction
+
+
+def test_ast_callee_names_ignores_comments_and_strings_and_handles_ts_and_go():
+    py_src = (
+        "def apply(row):\n"
+        "    msg = 'fake_string_call(row)'\n"
+        "    rate = parse_rate(row)  # inline_comment_call(row)\n"
+        "    return rate\n"
+    )
+    assert _callee_names(
+        py_src.splitlines()[1:],
+        own_name="apply",
+        source=py_src,
+        path="pricing.py",
+        target_lines={2, 3, 4},
+    ) == ["parse_rate"]
+
+    ts_src = (
+        "function apply(row: Row): number {\n"
+        "  const note = 'ignoreCall(row)';\n"
+        "  const rate = parseRate<number>(row);\n"
+        "  return this.finish(rate);\n"
+        "}\n"
+    )
+    assert _callee_names(
+        ts_src.splitlines()[1:],
+        own_name="apply",
+        source=ts_src,
+        path="pricing.ts",
+        target_lines={2, 3, 4},
+    ) == ["parseRate", "finish"]
+
+    go_src = (
+        "package p\n"
+        "func (s *Srv) Apply(row Row) int {\n"
+        "  return s.helper(row) + pkgHelper(row)\n"
+        "}\n"
+    )
+    assert _callee_names(
+        go_src.splitlines()[2:3],
+        own_name="Apply",
+        source=go_src,
+        path="pricing.go",
+        target_lines={3},
+    ) == ["helper", "pkgHelper"]
+
+
+def test_referenced_type_definition_is_included_at_tier_2(tmp_path):
+    types_src = (
+        "class RateConfig:\n"
+        "    def __init__(self, rate: float):\n"
+        "        self.rate = rate\n"
+    )
+    base = "def apply_fee(price: float) -> float:\n    return price\n"
+    head = "def apply_fee(price: float, cfg: RateConfig) -> float:\n    return price * cfg.rate\n"
+
+    ctx = _ctx_for(tmp_path, "pricing.py", base, head, files={"models.py": types_src})
+    type_blocks = [b for b in ctx.blocks if "type referenced by apply_fee" in b.label]
+    assert len(type_blocks) == 1
+    assert type_blocks[0].tier == 2
+    assert type_blocks[0].must_include is False
+    assert "class RateConfig:" in type_blocks[0].text
+    assert type_blocks[0].source_files == frozenset({"pricing.py"})
+
+
+def test_changed_struct_or_interface_is_included_at_tier_0(tmp_path):
+    base = "package cfg\ntype ServerConfig struct {\n\tPort int\n}\n"
+    head = "package cfg\ntype ServerConfig struct {\n\tPort int\n\tTimeout int\n}\n"
+    ctx = _ctx_for(tmp_path, "cfg.go", base, head)
+    changed = [b for b in ctx.blocks if b.tier == 0]
+    assert len(changed) == 1
+    assert "Timeout int" in changed[0].text
+    assert changed[0].source_files == frozenset({"cfg.go"})
