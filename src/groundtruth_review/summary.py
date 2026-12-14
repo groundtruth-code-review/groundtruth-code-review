@@ -22,6 +22,7 @@ of them would have to be written again in every other.
 
 from __future__ import annotations
 
+import inspect
 import logging
 import re
 from typing import Protocol
@@ -51,6 +52,15 @@ Reply with JSON: {"summary": str}.
 
 _FILE_LIKE = re.compile(r"[\w./\\-]+\.[A-Za-z0-9]{1,8}")
 
+SUMMARY_RESPONSE_SCHEMA: dict = {
+    "type": "object",
+    "properties": {
+        "summary": {"type": "string"},
+    },
+    "required": ["summary"],
+    "additionalProperties": False,
+}
+
 
 class JsonLlm(Protocol):
     """The same narrow capability the skeptic pass needs — one JSON call."""
@@ -65,10 +75,13 @@ def summary_prompts(findings: list[GateVerdict]) -> tuple[str, str]:
     lines = []
     for verdict in findings:
         f = verdict.finding
-        lines.append(
+        entry = (
             f"- {f.severity.value.upper()} {f.file}:{f.line} [{f.category}] {f.title}\n"
             f"  code: {f.quoted_code.strip()}"
         )
+        if f.explanation:
+            entry += f"\n  why: {f.explanation.strip()}"
+        lines.append(entry)
     return _SUMMARY_SYSTEM_PROMPT, "Verified findings:\n" + "\n".join(lines)
 
 
@@ -93,6 +106,21 @@ def mentions_only_verified_files(summary: str, findings: list[GateVerdict]) -> b
     return True
 
 
+def _complete_summary_json(llm: JsonLlm, system: str, user: str) -> dict:
+    try:
+        sig = inspect.signature(llm.complete_json)
+    except (TypeError, ValueError):
+        return llm.complete_json(system, user)
+    params = sig.parameters.values()
+    has_var_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params)
+    if has_var_kw or "json_schema" in {p.name for p in params}:
+        try:
+            return llm.complete_json(system, user, json_schema=SUMMARY_RESPONSE_SCHEMA)
+        except TypeError:
+            return llm.complete_json(system, user)
+    return llm.complete_json(system, user)
+
+
 def write_summary(findings: list[GateVerdict], llm: JsonLlm) -> str | None:
     """Return the summary text, or None when the caller should fall back to
     its own deterministic list.
@@ -108,7 +136,7 @@ def write_summary(findings: list[GateVerdict], llm: JsonLlm) -> str | None:
 
     system, user = summary_prompts(findings)
     try:
-        raw = llm.complete_json(system, user)
+        raw = _complete_summary_json(llm, system, user)
     except Exception as exc:
         logger.warning(
             "summary_call_failed falling_back=deterministic_list error=%s", describe_error(exc)

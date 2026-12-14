@@ -1,9 +1,16 @@
 import logging
+import threading
 
-from groundtruth_review.context_engine import parse_diff
+from groundtruth_review.context_engine import ContextBlock, parse_diff
 from groundtruth_review.llm import CostEstimate
 from groundtruth_review.quality_gate.models import Severity
-from groundtruth_review.reviewer import propose_findings, propose_findings_for_diffmap
+from groundtruth_review.reviewer import (
+    REVIEW_RESPONSE_SCHEMA,
+    CallTally,
+    propose_findings,
+    propose_findings_for_diffmap,
+    system_prompt,
+)
 
 
 class FakeLlm:
@@ -282,3 +289,167 @@ def test_a_small_file_stays_one_call():
 
     diffmap = parse_diff(_diff_with_hunks(2, lines_per_hunk=3))
     assert len(hunk_groups(diffmap["big.py"], max_tokens=6000)) == 1
+
+
+def test_parses_explanation_and_suggested_fix():
+    response = {
+        "findings": [
+            {
+                **VALID_RESPONSE["findings"][0],
+                "explanation": "  Discount rate can exceed 1.0 when multiple promos stack. ",
+                "suggested_fix": "rate = min(1.0, sum(p.rate for p in promos))",
+            },
+            {
+                **VALID_RESPONSE["findings"][0],
+                "line": 3,
+                "explanation": "",
+                "suggested_fix": None,
+            },
+            {
+                **VALID_RESPONSE["findings"][0],
+                "line": 4,
+                "suggested_fix": "   ",
+            },
+        ]
+    }
+    findings = propose_findings("diff text", [], FakeLlm(response))
+    assert len(findings) == 3
+    assert findings[0].explanation == "Discount rate can exceed 1.0 when multiple promos stack."
+    assert findings[0].suggested_fix == "rate = min(1.0, sum(p.rate for p in promos))"
+    assert findings[1].explanation == ""
+    assert findings[1].suggested_fix is None
+    assert findings[2].suggested_fix is None
+
+
+def test_rules_text_is_included_in_system_prompt():
+    prompt = system_prompt(["correctness"], rules_text="Always validate currency rounding.")
+    assert "<repository_rules>" in prompt
+    assert "Always validate currency rounding." in prompt
+
+    llm = FakeLlm({"findings": []})
+    propose_findings("diff text", [], llm, rules_text="Never log customer emails.")
+    assert "Never log customer emails." in llm.calls[0][0]
+
+
+def test_passes_json_schema_and_cache_context_when_supported():
+    captured = []
+
+    class StructuredLlm:
+        def complete_json(self, system, user, timeout=120.0, *, json_schema=None, cache_context=None):
+            captured.append((system, user, json_schema, cache_context))
+            return {"findings": []}
+
+    blocks = [ContextBlock(label="caller", text="def caller(): pass", tier=1)]
+    propose_findings("+++ b/a.py\n+x = 1", blocks, StructuredLlm())
+    assert len(captured) == 1
+    _sys, user, schema, cache_ctx = captured[0]
+    assert schema == REVIEW_RESPONSE_SCHEMA
+    assert cache_ctx is not None
+    assert "def caller(): pass" in cache_ctx
+    assert "def caller(): pass" not in user  # not duplicated in user message
+
+
+def test_per_file_context_scoping_in_propose_findings_for_diffmap():
+    diffmap = parse_diff(TWO_FILE_DIFF)
+    blocks = [
+        ContextBlock(
+            label="invoice_caller",
+            text="def invoice_only_helper(): pass",
+            tier=1,
+            source_files=frozenset({"invoice.py"}),
+        ),
+        ContextBlock(
+            label="checkout_caller",
+            text="def checkout_only_helper(): pass",
+            tier=1,
+            source_files=frozenset({"checkout.py"}),
+        ),
+        ContextBlock(
+            label="shared_block",
+            text="def shared_global_helper(): pass",
+            tier=1,
+        ),
+    ]
+
+    prompts_by_file = {}
+
+    class InspectingLlm:
+        def complete_json(self, system, user):
+            for path in ("invoice.py", "checkout.py"):
+                if f"+++ b/{path}" in user:
+                    prompts_by_file[path] = user
+            return {"findings": []}
+
+    propose_findings_for_diffmap(diffmap, blocks, InspectingLlm())
+
+    assert "invoice_only_helper" in prompts_by_file["invoice.py"]
+    assert "checkout_only_helper" not in prompts_by_file["invoice.py"]
+    assert "shared_global_helper" in prompts_by_file["invoice.py"]
+
+    assert "checkout_only_helper" in prompts_by_file["checkout.py"]
+    assert "invoice_only_helper" not in prompts_by_file["checkout.py"]
+    assert "shared_global_helper" in prompts_by_file["checkout.py"]
+
+
+def test_concurrent_propose_findings_for_diffmap_preserves_order_and_tally():
+    diffmap = parse_diff(TWO_FILE_DIFF)
+    barrier = threading.Barrier(2, timeout=2.0)
+
+    invoice_finding = {**VALID_RESPONSE["findings"][0], "file": "invoice.py", "title": "First file bug"}
+    checkout_finding = {
+        "file": "checkout.py",
+        "line": 2,
+        "category": "correctness",
+        "severity": "medium",
+        "confidence": 0.8,
+        "title": "Second file bug",
+        "quoted_code": "return calculate_discount(price)",
+    }
+
+    class ConcurrentBarrierLlm:
+        def complete_json(self, system, user):
+            # Proves both tasks actually execute concurrently when max_workers=2.
+            barrier.wait()
+            if "+++ b/invoice.py" in user:
+                return {"findings": [invoice_finding]}
+            return {"findings": [checkout_finding]}
+
+    tally = CallTally()
+    findings = propose_findings_for_diffmap(
+        diffmap, [], ConcurrentBarrierLlm(), tally=tally, max_workers=2
+    )
+    assert [f.file for f in findings] == ["invoice.py", "checkout.py"]
+    assert tally.made == 2
+    assert tally.failed == 0
+
+
+def test_concurrent_tally_records_partial_failures_thread_safely():
+    diffmap = parse_diff(TWO_FILE_DIFF)
+
+    class PartialFailLlm:
+        def complete_json(self, system, user):
+            if "+++ b/invoice.py" in user:
+                raise RuntimeError("boom")
+            return {
+                "findings": [
+                    {
+                        "file": "checkout.py",
+                        "line": 2,
+                        "category": "correctness",
+                        "severity": "medium",
+                        "confidence": 0.8,
+                        "title": "Second file bug",
+                        "quoted_code": "return calculate_discount(price)",
+                    }
+                ]
+            }
+
+    tally = CallTally()
+    findings = propose_findings_for_diffmap(
+        diffmap, [], PartialFailLlm(), tally=tally, max_workers=2
+    )
+    assert len(findings) == 1
+    assert findings[0].file == "checkout.py"
+    assert tally.made == 2
+    assert tally.failed == 1
+    assert tally.all_failed is False

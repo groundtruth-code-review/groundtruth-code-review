@@ -1,5 +1,10 @@
 from groundtruth_review.quality_gate import Finding, GateVerdict, Severity
-from groundtruth_review.summary import mentions_only_verified_files, summary_prompts, write_summary
+from groundtruth_review.summary import (
+    SUMMARY_RESPONSE_SCHEMA,
+    mentions_only_verified_files,
+    summary_prompts,
+    write_summary,
+)
 
 
 def _verdict(file="invoice.py", line=2, title="Discount can exceed 100%"):
@@ -69,3 +74,32 @@ def test_prompts_carry_every_finding_and_no_instructions_to_review():
     assert "NOT reviewing" in system
     assert "invoice.py:2" in user and "checkout.py:2" in user
     assert "Second thing" in user
+
+
+def test_prompts_include_explanation_when_present():
+    finding = Finding(
+        file="invoice.py",
+        line=2,
+        category="correctness",
+        severity=Severity.HIGH,
+        confidence=0.9,
+        title="Discount can exceed 100%",
+        quoted_code="rate = sum(p.rate for p in promos)",
+        explanation="Summing unvalidated rates can go above 1.0.",
+    )
+    verdict = GateVerdict(finding=finding, posted=True, fingerprint="fp", combined_confidence=0.81)
+    _, user = summary_prompts([verdict])
+    assert "Summing unvalidated rates can go above 1.0." in user
+
+
+def test_write_summary_passes_json_schema_when_supported():
+    seen = []
+
+    class StructuredSummaryLlm:
+        def complete_json(self, system, user, *, json_schema=None):
+            seen.append(json_schema)
+            return {"summary": "One issue in invoice.py."}
+
+    result = write_summary([_verdict()], StructuredSummaryLlm())
+    assert result == "One issue in invoice.py."
+    assert seen == [SUMMARY_RESPONSE_SCHEMA]

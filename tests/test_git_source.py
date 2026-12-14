@@ -2,7 +2,15 @@ import subprocess
 
 import pytest
 
-from groundtruth_review.git_source import GitError, git_diff, load_sources, merge_base, show_file
+from groundtruth_review.git_source import (
+    GitError,
+    git_diff,
+    git_diff_range,
+    is_ancestor,
+    load_sources,
+    merge_base,
+    show_file,
+)
 
 
 def _git(repo, *args):
@@ -72,3 +80,48 @@ def test_git_diff_raises_gitError_on_bad_refs(repo):
     repo_path, _ = repo
     with pytest.raises(GitError):
         git_diff(repo_path, "not-a-real-ref", "also-not-real")
+
+
+def test_is_ancestor_true_for_ancestor_and_false_for_diverged_or_missing(repo):
+    repo_path, base_sha = repo
+    head_sha = subprocess.run(
+        ["git", "-C", str(repo_path), "rev-parse", "HEAD"],
+        check=True, capture_output=True, text=True,
+    ).stdout.strip()
+
+    assert is_ancestor(repo_path, base_sha, head_sha) is True
+    assert is_ancestor(repo_path, head_sha, head_sha) is True
+    assert is_ancestor(repo_path, head_sha, base_sha) is False
+    assert is_ancestor(repo_path, "0" * 40, head_sha) is False
+
+    # Simulate a rebased/diverged branch from base_sha
+    _git(repo_path, "checkout", "-q", "-b", "rebased", base_sha)
+    (repo_path / "invoice.py").write_text("def calculate_discount(price):\n    return price * 0.8\n")
+    _git(repo_path, "add", ".")
+    _git(repo_path, "commit", "-q", "-m", "rebased commit")
+
+    assert is_ancestor(repo_path, head_sha, "HEAD") is False
+
+
+def test_git_diff_range_shows_two_dot_diff_and_raises_on_bad_refs(repo):
+    repo_path, base_sha = repo
+    (repo_path / "invoice.py").write_text(
+        "def calculate_discount(price, promos):\n"
+        "    rate = sum(p.rate for p in promos)\n"
+        "    return max(0.0, price * rate)\n"
+    )
+    _git(repo_path, "add", ".")
+    _git(repo_path, "commit", "-q", "-m", "second commit")
+    prev_sha = subprocess.run(
+        ["git", "-C", str(repo_path), "rev-parse", "HEAD~1"],
+        check=True, capture_output=True, text=True,
+    ).stdout.strip()
+
+    inc_diff = git_diff_range(repo_path, prev_sha, "HEAD")
+    assert "+    return max(0.0, price * rate)" in inc_diff
+    assert "rate = sum(p.rate for p in promos)" in inc_diff
+    # The earlier commit's change from base_sha -> prev_sha is not an added line in prev_sha..HEAD
+    assert "+    rate = sum(p.rate for p in promos)" not in inc_diff
+
+    with pytest.raises(GitError):
+        git_diff_range(repo_path, "missing-ref", "HEAD")
