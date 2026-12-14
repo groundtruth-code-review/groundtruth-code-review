@@ -523,6 +523,10 @@ window.GROUNDTRUTH_MODELS = {
       "name": "DeepSeek V4.1 Flash 1017 (TEE)"
     },
     {
+      "id": "deepseek/deepseek-v4.1-flash-1214",
+      "name": "DeepSeek V4.1 Flash 1214"
+    },
+    {
       "id": "elorian/glimpse",
       "name": "Glimpse"
     },
@@ -1557,6 +1561,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "z-ai/glm-5.3-prime",
       "name": "GLM 5.3 Prime"
+    },
+    {
+      "id": "z-ai/glm-5.3:free",
+      "name": "GLM 5.3 (free)"
     },
     {
       "id": "z-ai/glm-5.4",
