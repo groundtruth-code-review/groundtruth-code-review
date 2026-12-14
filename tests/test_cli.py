@@ -1139,3 +1139,60 @@ def test_fail_on_and_fail_on_incomplete_exit_codes(repo, monkeypatch, capsys):
     ])
     assert code_inc == 2
     assert json.loads(capsys.readouterr().out)["review_incomplete"] is True
+
+
+def test_sarif_flag_ingests_static_analyzer_findings_without_skeptic(repo, tmp_path):
+    repo_path, base_sha = repo
+    sarif_file = tmp_path / "ruff.sarif"
+    sarif_file.write_text(
+        json.dumps({
+            "version": "2.1.0",
+            "runs": [{
+                "tool": {"driver": {"name": "ruff"}},
+                "results": [{
+                    "ruleId": "S608",
+                    "level": "error",
+                    "message": {"text": "Possible SQL injection via string formatting"},
+                    "locations": [{
+                        "physicalLocation": {
+                            "artifactLocation": {"uri": "invoice.py"},
+                            "region": {"startLine": 3},
+                        }
+                    }],
+                }],
+            }],
+        })
+    )
+    llm = FakeLlm(review_response={"findings": []})
+    outcome = run_review(repo_path, base=base_sha, head="HEAD", llm=llm, sarif_paths=[sarif_file])
+    assert len(outcome.findings) == 1
+    assert "ruff" in (outcome.findings[0].finding.proof or "")
+    # Only the review call + summary call ran; skeptic was skipped for the proven SARIF finding.
+    assert llm.calls == 2
+
+
+def test_deleted_symbol_proof_surfaces_in_run_review(tmp_path):
+    r = tmp_path / "repo"
+    r.mkdir()
+    _git(r, "init")
+    _git(r, "config", "user.email", "test@example.com")
+    _git(r, "config", "user.name", "Test")
+    (r / "helpers.py").write_text(
+        "def keep_me(x):\n    return x\n\n\ndef obsolete_helper(x):\n    return x + 1\n"
+    )
+    (r / "app.py").write_text(
+        "from helpers import obsolete_helper\n\n\ndef run(v):\n    return obsolete_helper(v)\n"
+    )
+    _git(r, "add", ".")
+    _git(r, "commit", "-m", "base")
+
+    (r / "helpers.py").write_text("def keep_me(x):\n    return x * 2\n")
+    _git(r, "add", ".")
+    _git(r, "commit", "-m", "delete obsolete_helper")
+
+    llm = FakeLlm(review_response={"findings": []})
+    outcome = run_review(r, base="HEAD~1", head="HEAD", llm=llm)
+    proven = [v for v in outcome.findings if v.finding.proof]
+    assert len(proven) == 1
+    assert "obsolete_helper" in proven[0].finding.title
+

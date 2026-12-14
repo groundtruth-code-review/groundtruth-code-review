@@ -90,6 +90,7 @@ def run_gate(
     hunk_spans_by_file: dict[str, list[tuple[int, int]]] | None = None,
     evidence_for_finding: Callable[[Finding], list[str]] | None = None,
     max_workers: int = 1,
+    base_file_sources: dict[str, str] | None = None,
 ) -> GateReport:
     """Run every candidate finding through the full gate.
 
@@ -154,20 +155,28 @@ def run_gate(
                 file_spans,
             )
             if matched_line is None:
-                fp = _fingerprint_for(finding, hunk_text_for)
-                if not line_in_changed_hunk(finding.line, file_spans):
-                    report.dropped.append(_bad_location_verdict(finding, fp))
+                if (
+                    line_in_changed_hunk(finding.line, file_spans)
+                    and base_file_sources is not None
+                    and finding.file in base_file_sources
+                    and quote_exists(finding.quoted_code, [base_file_sources[finding.file]])
+                ):
+                    matched_line = finding.line
                 else:
-                    report.dropped.append(
-                        GateVerdict(
-                            finding=finding,
-                            posted=False,
-                            fingerprint=fp,
-                            dropped_at=DropStage.HALLUCINATION,
-                            reason=f"quoted_code does not match {finding.file} near line {finding.line}",
+                    fp = _fingerprint_for(finding, hunk_text_for)
+                    if not line_in_changed_hunk(finding.line, file_spans):
+                        report.dropped.append(_bad_location_verdict(finding, fp))
+                    else:
+                        report.dropped.append(
+                            GateVerdict(
+                                finding=finding,
+                                posted=False,
+                                fingerprint=fp,
+                                dropped_at=DropStage.HALLUCINATION,
+                                reason=f"quoted_code does not match {finding.file} near line {finding.line}",
+                            )
                         )
-                    )
-                continue
+                    continue
             if matched_line != finding.line:
                 finding = replace(finding, line=matched_line)
 

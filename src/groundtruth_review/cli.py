@@ -30,7 +30,7 @@ from .context_engine import (
 )
 from .git_source import GitError, git_diff, git_diff_range, is_ancestor, load_sources, show_file
 from .llm import CostEstimate, LlmClient, LlmUsage
-from .proof import prove_signature_breaks
+from .proof import prove_deleted_symbols, prove_signature_breaks
 from .quality_gate import (
     SKEPTIC_CALL_FAILED,
     GateVerdict,
@@ -39,6 +39,7 @@ from .quality_gate import (
     skeptic_prompts,
 )
 from .reviewer import CallTally, hunk_groups, propose_findings_for_diffmap, system_prompt
+from .sarif import load_sarif_findings
 from .summary import summary_prompts, write_summary
 
 logger = logging.getLogger(__name__)
@@ -349,6 +350,7 @@ def run_review(
     since: str | None = None,
     rules_text: str | None = None,
     config_from_head: bool = False,
+    sarif_paths: list[Path] | None = None,
 ) -> ReviewOutcome:
     """`llm` is injectable so callers (tests, mainly) can supply a fake
     instead of hitting a real provider — production callers (the CLI's own
@@ -450,6 +452,12 @@ def run_review(
         # break the proven one is posted and the duplicate is what dedupe drops.
         candidates = (
             prove_signature_breaks(repo, ctx.signature_changes, diffmap, head_sources, base_sources)
+            + prove_deleted_symbols(repo, diffmap, head_sources, base_sources)
+            + candidates
+        )
+    if sarif_paths:
+        candidates = (
+            load_sarif_findings(sarif_paths, diffmap, head_sources, repo_root=repo)
             + candidates
         )
 
@@ -491,6 +499,7 @@ def run_review(
         hunk_spans_by_file=hunk_spans_by_file,
         evidence_for_finding=_evidence_for_finding,
         max_workers=config.max_concurrency,
+        base_file_sources=base_sources,
     )
 
     summary_estimate = None
@@ -897,6 +906,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Don't generate findings the parser can prove; leave everything to the model.",
     )
     review.add_argument(
+        "--sarif", action="append", type=Path, default=[], metavar="PATH",
+        help="SARIF 2.1.0 report from an external static analyzer; repeatable. "
+             "Results inside changed hunks are ingested as proven findings.",
+    )
+    review.add_argument(
         "--fail-on", choices=["high", "medium", "low", "info"], default=None,
         help="Exit with code 2 if any verified finding meets or exceeds this severity.",
     )
@@ -1005,6 +1019,7 @@ def main(argv: list[str] | None = None) -> int:
                     seen_fingerprints=set(args.seen_fingerprint) or None,
                     since=args.since,
                     config_from_head=args.config_from_head,
+                    sarif_paths=args.sarif or None,
                 )
         except (GitError, ConfigError, CostCeilingExceeded) as exc:
             print(f"error: {exc}", file=sys.stderr)

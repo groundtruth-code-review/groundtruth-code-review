@@ -452,6 +452,7 @@ def run_case(
             line_is_changed=lambda f: line_in_changed_hunk(f.line, spans.get(f.file, ())),
             file_sources=case.head_sources,
             hunk_spans_by_file=spans,
+            base_file_sources=case.base_sources,
         )
 
     posted = [verdict.finding for verdict in report.posted]
