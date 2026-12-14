@@ -87,7 +87,7 @@ SHELL = """<!doctype html>
 <meta property="og:type" content="{kind}">
 <link rel="icon" href="{root}assets/mark.svg">
 <link rel="stylesheet" href="{root}assets/site.css?v={style_version}">
-<script src="{root}assets/docs.js?v={script_version}" data-index="{root}assets/search-index.js?v={index_version}"></script>
+{catalog_script}<script src="{root}assets/docs.js?v={script_version}" data-index="{root}assets/search-index.js?v={index_version}"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -153,6 +153,8 @@ def render_page(title: str, description: str, content: str, slug: str = "") -> s
     return SHELL.format(
         title=html.escape(title), description=html.escape(description), root=root,
         style_version=asset_version("site.css"), script_version=asset_version("docs.js"),
+        catalog_script=(f'<script defer src="{root}assets/model-catalog.js?v={asset_version("model-catalog.js")}"></script>\n'
+                        if slug == "configuration" else ""),
         index_version=asset_version("search-index.js"),
         kind="article" if slug else "website", repo=REPO, links="".join(links), content=content,
     )
@@ -262,6 +264,7 @@ PAGES["configuration"] = (
       <h2>Interactive config builder</h2>
       <p>Choose a provider and model ID to generate <code>.groundtruth.yml</code> and a CLI command. Use a model available to your account. Save the file on the base branch before running the command.</p>
       <div class="config-builder" data-config-builder>
+        <div class="cfg-source" data-cfg-source>Enter any model ID available to your account.</div>
         <div class="cfg-controls">
           <div class="cfg-field">
             <label for="cfg-provider">Provider</label>
@@ -274,15 +277,17 @@ PAGES["configuration"] = (
               <option value="openrouter">openrouter</option>
               <option value="gemini">gemini</option>
               <option value="azure">azure</option>
+              <option value="custom">Custom endpoint</option>
             </select>
           </div>
           <div class="cfg-field">
             <label for="cfg-model">Review model ID</label>
-            <input id="cfg-model" type="text" data-cfg-model value="claude-sonnet-5">
+            <div class="cfg-picker"><input id="cfg-model" type="text" data-cfg-model value="claude-sonnet-5" aria-describedby="cfg-help" autocomplete="off" spellcheck="false"></div>
+            <small id="cfg-help"></small>
           </div>
           <div class="cfg-field">
             <label for="cfg-verifier">Verify model (optional)</label>
-            <input id="cfg-verifier" type="text" data-cfg-verifier placeholder="e.g. openai/gpt-4o-mini (optional)">
+            <div class="cfg-picker"><input id="cfg-verifier" type="text" data-cfg-verifier placeholder="Search or enter provider/model" autocomplete="off" spellcheck="false"></div>
           </div>
           <div class="cfg-field">
             <label for="cfg-min-conf">Min confidence <output for="cfg-min-conf">0.70</output></label>

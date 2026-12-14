@@ -1,0 +1,37 @@
+name: Refresh builder models
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency: model-catalog
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Refresh model IDs and check Artificial Analysis coverage
+        env:
+          ARTIFICIAL_ANALYSIS_API_KEY: ${{ secrets.ARTIFICIAL_ANALYSIS_API_KEY }}
+          PUBLISH_ANALYSIS: ${{ vars.PUBLISH_ANALYSIS }}
+        run: python3 docs/model_catalog.py
+      - name: Regenerate and publish changed suggestions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 docs/build_guide.py
+          git add docs/assets/model-catalog.js docs/guide/configuration.html
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "docs: refresh model suggestions"
+          git push origin HEAD:main
+          # Pushes authenticated by GITHUB_TOKEN don't trigger Pages automatically.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"

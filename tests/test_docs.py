@@ -74,6 +74,7 @@ def generated_docs(tmp_path_factory: pytest.TempPathFactory) -> Path:
     (temp_docs / "assets").mkdir(parents=True)
     for name in ("build_guide.py", "home.html.in", "build_flow_svg.py", "assets/site.css", "assets/docs.js"):
         shutil.copy2(DOCS / name, temp_docs / name)
+    shutil.copy2(DOCS / "assets/model-catalog.js", temp_docs / "assets")
     for script in ("build_guide.py", "build_flow_svg.py"):
         subprocess.run([sys.executable, str(temp_docs / script)], check=True, cwd=ROOT)
     return temp_docs
@@ -207,3 +208,63 @@ def test_search_index_entries_point_to_real_content() -> None:
                 errors.append(f"entry {offset} points to missing fragment: {entry['url']}")
 
     assert not errors, "Invalid search index entries:\n" + "\n".join(errors)
+
+
+def test_builder_catalog_is_versioned_and_routable() -> None:
+    from groundtruth_review.config import load_config_text
+
+    asset = DOCS / "assets/model-catalog.js"
+    digest = hashlib.sha256(asset.read_bytes()).hexdigest()[:12]
+    for path, page in read_documents(DOCS).items():
+        loaded = any(ref.endswith(f"assets/{asset.name}?v={digest}") for ref in page.references)
+        assert loaded == (path.name == "configuration.html")
+    data = json.loads(asset.read_text().removeprefix("window.GROUNDTRUTH_MODELS = ").removesuffix(";\n"))
+    assert set(data) == {"anthropic", "openai", "gemini", "groq", "nvidia_nim", "openrouter"}
+    for route, models in data.items():
+        assert models
+        for model in models:
+            model_id = json.dumps(f"{route}/{model['id']}")
+            load_config_text(f"model: {model_id}\nverify_model: {model_id}")
+
+
+def test_analysis_pagination_and_publication(monkeypatch, tmp_path) -> None:
+    monkeypatch.syspath_prepend(str(DOCS))
+    import model_catalog as catalog
+
+    monkeypatch.setattr(catalog, "PROVIDERS", {"openrouter": "openrouter"})
+    monkeypatch.setattr(catalog, "OUTPUT", tmp_path / "models.js")
+    monkeypatch.setattr(sys, "argv", ["model_catalog.py"])
+    monkeypatch.setenv("ARTIFICIAL_ANALYSIS_API_KEY", "test-only")
+    monkeypatch.delenv("PUBLISH_ANALYSIS", raising=False)
+    pages = []
+    tier = "free"
+
+    def fake_get(url, headers=None):
+        if url == catalog.MODELS_URL:
+            model = {
+                "id": "vendor/model-1.2",
+                "name": "Model",
+                "modalities": {"input": ["text"], "output": ["text"]},
+            }
+            return {"openrouter": {"models": {"test": model}}}
+        assert headers == {"x-api-key": "test-only"}
+        page = int(url.split("=")[-1])
+        pages.append(page)
+        return {
+            "tier": tier,
+            "pagination": {"page": page, "has_more": page == 1},
+            "data": [{"slug": "other" if page == 1 else "model-1-2"}],
+        }
+
+    monkeypatch.setattr(catalog, "get_json", fake_get)
+    catalog.main()
+    assert pages == [1, 2]
+    public = catalog.OUTPUT.read_text()
+    assert "vendor/model-1.2" in public and "analysis" not in public and "test-only" not in public
+    monkeypatch.setenv("PUBLISH_ANALYSIS", "true")
+    with pytest.raises(ValueError, match="commercial"):
+        catalog.main()
+    assert catalog.OUTPUT.read_text() == public
+    tier = "commercial"
+    catalog.main()
+    assert '"analysis": "model-1-2"' in catalog.OUTPUT.read_text()

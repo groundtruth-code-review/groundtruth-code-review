@@ -11,8 +11,9 @@
 <meta property="og:description" content="Complete .groundtruth.yml reference, native provider routing, .groundtruth-rules.md, CLI flags, and an interactive config builder.">
 <meta property="og:type" content="article">
 <link rel="icon" href="../assets/mark.svg">
-<link rel="stylesheet" href="../assets/site.css?v=cd75c1161b8a">
-<script src="../assets/docs.js?v=ed235206993a" data-index="../assets/search-index.js?v=df9dd28fa08a"></script>
+<link rel="stylesheet" href="../assets/site.css?v=6c18075cb648">
+<script defer src="../assets/model-catalog.js?v=ea9770161188"></script>
+<script src="../assets/docs.js?v=71112959001d" data-index="../assets/search-index.js?v=9d518701e50f"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -76,6 +77,7 @@
       <h2 id="interactive-config-builder">Interactive config builder<a class="h-anchor" href="#interactive-config-builder" aria-label="Link to this section">#</a></h2>
       <p>Choose a provider and model ID to generate <code>.groundtruth.yml</code> and a CLI command. Use a model available to your account. Save the file on the base branch before running the command.</p>
       <div class="config-builder" data-config-builder>
+        <div class="cfg-source" data-cfg-source>Enter any model ID available to your account.</div>
         <div class="cfg-controls">
           <div class="cfg-field">
             <label for="cfg-provider">Provider</label>
@@ -88,15 +90,17 @@
               <option value="openrouter">openrouter</option>
               <option value="gemini">gemini</option>
               <option value="azure">azure</option>
+              <option value="custom">Custom endpoint</option>
             </select>
           </div>
           <div class="cfg-field">
             <label for="cfg-model">Review model ID</label>
-            <input id="cfg-model" type="text" data-cfg-model value="claude-sonnet-5">
+            <div class="cfg-picker"><input id="cfg-model" type="text" data-cfg-model value="claude-sonnet-5" aria-describedby="cfg-help" autocomplete="off" spellcheck="false"></div>
+            <small id="cfg-help"></small>
           </div>
           <div class="cfg-field">
             <label for="cfg-verifier">Verify model (optional)</label>
-            <input id="cfg-verifier" type="text" data-cfg-verifier placeholder="e.g. openai/gpt-4o-mini (optional)">
+            <div class="cfg-picker"><input id="cfg-verifier" type="text" data-cfg-verifier placeholder="Search or enter provider/model" autocomplete="off" spellcheck="false"></div>
           </div>
           <div class="cfg-field">
             <label for="cfg-min-conf">Min confidence <output for="cfg-min-conf">0.70</output></label>

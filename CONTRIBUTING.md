@@ -39,6 +39,22 @@ Open `docs/index.html` directly to check the site. Try a search for `--dry-run`,
 follow the result, and check the mobile menu and both themes. Include the
 regenerated HTML, search index and README diagram with your edits.
 
+### Refreshing the config builder
+
+The daily **Refresh builder models** workflow updates the checked-in catalog.
+To refresh locally, run `python3 docs/model_catalog.py` before rebuilding the guide.
+[Models.dev](https://models.dev/) supplies provider IDs under its
+[MIT license](docs/assets/models-dev-LICENSE.txt). Suggestions are optional.
+Azure deployment names, Ollama tags and custom endpoints use manual entry.
+
+Set `ARTIFICIAL_ANALYSIS_API_KEY` in the environment or Actions secrets for
+a coverage check against the [Artificial Analysis API](https://artificialanalysis.ai/data-api).
+Run `python3 docs/model_catalog.py --private` to generate a temporary local copy
+with matching models listed first and linked to their benchmarks. Keep this
+copy private. Only enable the Actions variable `PUBLISH_ANALYSIS=true` with
+a commercial license covering public redistribution. A failed licensed refresh
+leaves the previous catalog intact.
+
 ## Ground rules, carried forward on purpose
 
 A few of these came from real failures in the internal system this project

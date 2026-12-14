@@ -9,13 +9,14 @@
   var THEME_KEY = "gt-theme";
   var DEFAULT_MODELS = {
     anthropic: "claude-sonnet-5",
-    openai: "gpt-4o",
-    gemini: "gemini-2.5-pro",
+    openai: "gpt-5.4-mini",
+    gemini: "gemini-flash-latest",
     ollama: "qwen2.5-coder",
-    groq: "llama-3.3-70b-versatile",
+    groq: "openai/gpt-oss-120b",
     openrouter: "anthropic/claude-sonnet-5",
-    nvidia_nim: "meta/llama-3.3-70b-instruct",
-    azure: "gpt-4o"
+    nvidia_nim: "nvidia/nemotron-3-ultra-550b-a55b",
+    azure: "your-deployment",
+    custom: "your-model-id"
   };
 
   function getSavedTheme() {
@@ -679,6 +680,84 @@
   }
 
   // ---- Interactive .groundtruth.yml Config Builder ----
+  // Keep the text field authoritative, including when the catalog is offline.
+  function modelPicker(input, choices) {
+    var list = document.createElement("div");
+    list.id = input.id + "-list";
+    list.className = "cfg-list";
+    list.setAttribute("role", "listbox");
+    list.setAttribute("aria-label", input.labels[0].textContent);
+    input.parentNode.appendChild(list);
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-controls", list.id);
+    input.setAttribute("aria-autocomplete", "list");
+    var active = -1;
+
+    function close() {
+      active = -1;
+      list.hidden = true;
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+    }
+    function select(option) {
+      input.value = option.dataset.value;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      close();
+    }
+    function show(query) {
+      close();
+      list.replaceChildren();
+      choices().forEach(function (model) {
+        if (query && !(model.id + " " + model.name).toLowerCase().includes(query)) return;
+        var option = document.createElement("div");
+        option.id = list.id + "-" + list.childElementCount;
+        option.setAttribute("role", "option");
+        option.dataset.value = model.id;
+        option.textContent = model.id;
+        if (model.analysis) {
+          var tag = document.createElement("small");
+          tag.textContent = "Artificial Analysis";
+          option.appendChild(tag);
+        }
+        list.appendChild(option);
+      });
+      if (!list.childElementCount) return;
+      list.hidden = false;
+      list.scrollTop = 0;
+      input.setAttribute("aria-expanded", "true");
+    }
+
+    close();
+    list.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    list.addEventListener("click", function (e) {
+      var option = e.target.closest("[role=option]");
+      if (option) select(option);
+    });
+    input.addEventListener("blur", close);
+    input.addEventListener("focus", function () { show(""); });
+    input.addEventListener("click", function () { if (list.hidden) show(""); });
+    input.addEventListener("input", function () { show(input.value.trim().toLowerCase()); });
+    input.addEventListener("keydown", function (e) {
+      if (e.isComposing) return;
+      if (e.key === "Escape") close();
+      if (e.key === "Enter" && active >= 0) {
+        e.preventDefault();
+        select(list.children[active]);
+      }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      if (list.hidden) show("");
+      if (list.hidden) return;
+      e.preventDefault();
+      if (active >= 0) list.children[active].setAttribute("aria-selected", "false");
+      var count = list.childElementCount;
+      active = e.key === "ArrowDown" ? (active + 1) % count : (active <= 0 ? count : active) - 1;
+      var option = list.children[active];
+      option.setAttribute("aria-selected", "true");
+      input.setAttribute("aria-activedescendant", option.id);
+      option.scrollIntoView({ block: "nearest" });
+    });
+  }
+
   function initConfigBuilder() {
     document.querySelectorAll("[data-config-builder]").forEach(function (builder) {
       var providerEl = builder.querySelector("[data-cfg-provider]");
@@ -701,12 +780,54 @@
 
       function modelId(provider, raw) {
         var id = raw.trim() || DEFAULT_MODELS[provider];
+        if (provider === "custom") return id;
         return id.startsWith(provider + "/") ? id : provider + "/" + id;
       }
+
+      var catalog = window.GROUNDTRUTH_MODELS || {};
+      var verifiers = Object.keys(catalog).flatMap(function (provider) {
+        return catalog[provider].map(function (model) {
+          return Object.assign({}, model, { id: modelId(provider, model.id) });
+        });
+      });
+      if (verifiers.length) {
+        var source = builder.querySelector("[data-cfg-source]");
+        source.innerHTML = verifiers.length + ' model IDs from <a href="https://models.dev/">Models.dev</a>. ';
+        if (verifiers.some(function (m) { return m.analysis; })) {
+          source.innerHTML += 'Matches from <a href="https://artificialanalysis.ai/">Artificial Analysis</a> appear first for each provider. ';
+        }
+        source.append("Search by name or enter any ID.");
+        modelPicker(modelEl, function () { return catalog[providerEl.value] || []; });
+        modelPicker(verifierEl, function () { return verifiers; });
+      }
+
+      function showProviderHelp() {
+        var provider = providerEl.value;
+        var help = {
+          azure: "Enter your Azure deployment name.",
+          ollama: "Use a local tag from ollama list.",
+          custom: "Enter the exact ID. Set GROUNDTRUTH_BASE_URL and GROUNDTRUTH_API_KEY in your environment."
+        };
+        builder.querySelector("#cfg-help").textContent = help[provider] ||
+          (catalog[provider] ? catalog[provider].length + " suggestions · Type to filter" : "");
+      }
+      showProviderHelp();
 
       function update() {
         var provider = providerEl ? providerEl.value.trim() : "anthropic";
         var fullModel = modelId(provider, modelEl.value);
+        var match = (catalog[provider] || []).find(function (m) {
+          return m.analysis && modelId(provider, m.id) === fullModel;
+        });
+        var help = builder.querySelector("#cfg-help");
+        var link = help.querySelector("a");
+        if (link) link.remove();
+        if (match) {
+          link = document.createElement("a");
+          link.href = "https://artificialanalysis.ai/models/" + encodeURIComponent(match.analysis);
+          link.textContent = " · View on Artificial Analysis";
+          help.appendChild(link);
+        }
         var verifier = verifierEl ? verifierEl.value.trim() : "";
         var minConf = minConfEl ? parseFloat(minConfEl.value) : 0.7;
         if (isNaN(minConf)) minConf = 0.7;
@@ -765,6 +886,7 @@
         models[selectedProvider] = modelEl.value.trim() || DEFAULT_MODELS[selectedProvider];
         selectedProvider = providerEl.value;
         modelEl.value = models[selectedProvider];
+        showProviderHelp();
         update();
       });
 
