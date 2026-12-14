@@ -1269,24 +1269,38 @@
     var preview = document.querySelector(".review-preview");
     if (!preview) return;
     var image = preview.querySelector("img");
-    var controls = preview.querySelectorAll("[data-preview]");
+    var still = image.getAttribute("src");
+    var toggle = preview.querySelector("[data-motion]");
     var motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    function show(button) {
-      var platform = button === controls[0] ? "GitHub, GitLab and Bitbucket" : button.textContent;
-      image.alt = platform + " review example. Groundtruth flags a missing promos argument that would raise a TypeError at checkout.";
-      image.src = "assets/" + button.dataset.preview;
-      controls.forEach(function (control) {
-        control.setAttribute("aria-pressed", String(control === button));
-      });
+    var observer;
+    var playing = false;
+
+    function show(animate) {
+      if (observer) observer.disconnect();
+      playing = animate;
+      image.src = playing ? image.dataset.animation : still;
+      toggle.classList.toggle("playing", playing);
+      toggle.textContent = playing ? "Full thread" : "Play animation";
     }
-    controls.forEach(function (button) {
-      button.addEventListener("click", function () { show(button); });
+
+    toggle.hidden = false;
+    toggle.addEventListener("click", function () { show(!playing); });
+    image.addEventListener("error", function () {
+      if (playing) {
+        show(false);
+        toggle.hidden = true;
+      }
     });
-    preview.querySelector("figcaption").hidden = false;
-    if (!motion.matches) show(controls[0]);
     motion.addEventListener("change", function () {
-      if (motion.matches && controls[0].getAttribute("aria-pressed") === "true") show(controls[1]);
+      if (motion.matches) show(false);
     });
+    // Start when the thread enters view, so the reader sees the question first.
+    if (!motion.matches && "IntersectionObserver" in window) {
+      observer = new IntersectionObserver(function (entries) {
+        if (entries.some(function (entry) { return entry.intersectionRatio >= 0.45; })) show(true);
+      }, { threshold: 0.45 });
+      observer.observe(image);
+    }
   }
 
   document.addEventListener("DOMContentLoaded", function () {

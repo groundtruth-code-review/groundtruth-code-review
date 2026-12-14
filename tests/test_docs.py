@@ -43,7 +43,7 @@ class Document(HTMLParser):
             self.main_count += 1
         if "id" in attributes and attributes["id"]:
             self.ids.append(attributes["id"] or "")
-        for key in ("href", "src", "xlink:href", "poster", "data", "data-index"):
+        for key in ("href", "src", "xlink:href", "poster", "data", "data-index", "data-animation"):
             value = attributes.get(key)
             if value:
                 self.references.append(value)

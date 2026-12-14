@@ -10,15 +10,7 @@
         <a class="btn" href="#example"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z"/></svg>View example</a>
       </div>
     </div>
-    <figure class="review-preview" aria-label="Illustrated review previews">
-      <img src="assets/review-github.png" width="992" height="572" alt="GitHub review example. Groundtruth flags a missing promos argument that would raise a TypeError at checkout.">
-      <figcaption hidden>
-        <button type="button" data-preview="reviews.gif" aria-pressed="false">▶ Play all</button>
-        <button type="button" data-preview="review-github.png" aria-pressed="true">GitHub</button>
-        <button type="button" data-preview="review-gitlab.png" aria-pressed="false">GitLab</button>
-        <button type="button" data-preview="review-bitbucket.png" aria-pressed="false">Bitbucket</button>
-      </figcaption>
-    </figure>
+    <img class="stack" src="assets/stack.svg" alt="" width="620" height="380">
   </section>
 
   <nav class="paths" aria-label="Start here">
@@ -47,6 +39,20 @@
       <p>Choose your models, tune review rules, and generate your YAML file.</p>
     </a>
   </nav>
+
+  <section id="conversation" class="review-preview" aria-labelledby="conversation-title">
+    <div class="intro">
+      <div class="overline">GitHub · Conversation concept</div>
+      <h2 id="conversation-title">What breaks at checkout?</h2>
+      <p>A new argument in <code>invoice.py</code> breaks a call in another file. Groundtruth catches it. What if you could ask which line to fix?</p>
+      <p class="preview-note">This example uses a real finding. The follow-up chat is a mockup.</p>
+      <div class="actions">
+        <button hidden type="button" class="btn primary" data-motion>Play animation</button>
+        <a class="btn" href="#example">See the test case</a>
+      </div>
+    </div>
+    <img width="1016" height="794" loading="lazy" src="assets/github-thread.png" data-animation="assets/github-thread.gif" alt="GitHub review concept. Groundtruth flags a missing promos argument. Maya asks which call needs updating. Groundtruth replies that line 5 in checkout.py passes only price to calculate_discount.">
+  </section>
 
   <section id="features" class="catalog">
     <h2>Explore the docs</h2>
