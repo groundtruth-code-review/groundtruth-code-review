@@ -18,9 +18,12 @@ from common import (  # noqa: E402
     inline_comment_body,
     maybe_ingest,
     parse_fingerprint_marker,
+    parse_last_sha_marker,
     render_fingerprint_marker,
+    render_last_sha_marker,
     render_summary,
     run_groundtruth_review,
+    urlopen_with_retry,
 )
 
 FINDING = {
@@ -212,17 +215,25 @@ def test_maybe_ingest_posts_the_outcome_wrapped_with_platform_context():
 def test_maybe_ingest_swallows_a_failed_post_instead_of_raising():
     import common
 
+    attempts = []
+
     def fake_urlopen(request, timeout=None):
+        attempts.append(request.full_url)
         raise common.urllib.error.URLError("connection refused")
 
     original = common.urllib.request.urlopen
+    original_sleep = common.time.sleep
     common.urllib.request.urlopen = fake_urlopen
+    common.time.sleep = lambda _delay: None
     common.os.environ["GROUNDTRUTH_INGEST_URL"] = "https://ingest.example/reviews"
     try:
         maybe_ingest(**_ingest_args())  # must not raise
     finally:
         common.urllib.request.urlopen = original
+        common.time.sleep = original_sleep
         common.os.environ.pop("GROUNDTRUTH_INGEST_URL", None)
+
+    assert len(attempts) == 4
 
 
 def test_an_inline_comment_carries_a_hidden_marker_naming_its_finding():
@@ -274,3 +285,211 @@ def test_maybe_ingest_sends_the_feedback_it_was_given():
     finally:
         common.urllib.request.urlopen = original
         common.os.environ.pop("GROUNDTRUTH_INGEST_URL", None)
+
+
+# --- productionization features: retries, rich comments, last-sha, cost, policy ---
+
+
+def test_urlopen_with_retry_respects_retry_after_on_429():
+    import io
+    import urllib.error
+    import urllib.request
+
+    sleeps = []
+    calls = []
+
+    class FakeResp:
+        def read(self):
+            return b"ok"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def opener(req):
+        calls.append(req.full_url)
+        if len(calls) == 1:
+            raise urllib.error.HTTPError(
+                req.full_url, 429, "Too Many Requests", hdrs={"Retry-After": "4"}, fp=io.BytesIO(b"")
+            )
+        return FakeResp()
+
+    req = urllib.request.Request("https://api.example/x")
+    with urlopen_with_retry(req, opener=opener, max_retries=3, sleep=sleeps.append) as resp:
+        assert resp.read() == b"ok"
+    assert len(calls) == 2
+    assert sleeps == [4.0]
+
+
+def test_urlopen_with_retry_backs_off_exponentially_on_503_and_retries_urlerror():
+    import io
+    import urllib.error
+    import urllib.request
+
+    sleeps = []
+    attempts = 0
+
+    class FakeResp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def opener(req):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise urllib.error.HTTPError(req.full_url, 503, "Unavailable", hdrs={}, fp=io.BytesIO(b""))
+        if attempts == 2:
+            raise urllib.error.URLError("temporary dns failure")
+        return FakeResp()
+
+    req = urllib.request.Request("https://api.example/y")
+    with urlopen_with_retry(req, opener=opener, max_retries=3, base_delay=1.0, sleep=sleeps.append):
+        pass
+    assert attempts == 3
+    assert len(sleeps) == 2
+    assert 0.5 <= sleeps[0] <= 1.0
+    assert 1.0 <= sleeps[1] <= 2.0
+
+
+def test_urlopen_with_retry_does_not_retry_client_errors():
+    import io
+    import urllib.error
+    import urllib.request
+
+    for code in (400, 401, 404):
+        sleeps = []
+        calls = 0
+
+        def opener(req, _code=code):
+            nonlocal calls
+            calls += 1
+            raise urllib.error.HTTPError(req.full_url, _code, "err", hdrs={}, fp=io.BytesIO(b""))
+
+        req = urllib.request.Request("https://api.example/z")
+        try:
+            urlopen_with_retry(req, opener=opener, max_retries=3, sleep=sleeps.append)
+            raise AssertionError(f"expected HTTPError {code}")
+        except urllib.error.HTTPError as exc:
+            assert exc.code == code
+        assert calls == 1
+        assert sleeps == []
+
+
+def test_inline_comment_body_renders_explanation_and_suggestion_preserving_backcompat():
+    base = inline_comment_body(FINDING)
+    assert "```suggestion" not in base
+    assert base == inline_comment_body({**FINDING, "explanation": "", "suggested_fix": "  "})
+
+    rich = inline_comment_body({
+        **FINDING,
+        "explanation": "Promotions stack linearly, so two 60% codes yield 120% off.",
+        "suggested_fix": "    rate = min(1.0, sum(p.rate for p in promos))",
+    })
+    assert "Discount can exceed 100%\n\nPromotions stack linearly" in rich
+    assert "```suggestion\n    rate = min(1.0, sum(p.rate for p in promos))\n```" in rich
+    assert rich.index("Promotions stack linearly") < rich.index("```\n    rate")
+    assert rich.index("```suggestion") > rich.index("```\n    rate")
+
+
+def test_last_sha_marker_round_trips_through_summary():
+    assert render_last_sha_marker("") == ""
+    assert parse_last_sha_marker("no marker here") is None
+    assert parse_last_sha_marker("<!-- groundtruth-review:last-sha abc") is None
+
+    body = render_summary({
+        "findings": [FINDING],
+        "fingerprints": ["abc123"],
+        "dropped_count": 0,
+        "last_reviewed_sha": "deadbeef1234",
+    })
+    assert parse_last_sha_marker(body) == "deadbeef1234"
+    assert parse_fingerprint_marker(body) == ["abc123"]
+
+    no_changes = render_summary({
+        "findings": [],
+        "dropped_count": 0,
+        "message": "no changes to review",
+        "last_reviewed_sha": "cafe9999",
+    })
+    assert parse_last_sha_marker(no_changes) == "cafe9999"
+
+
+def test_meta_line_prefers_actual_cost_over_estimated():
+    with_actual = render_summary({
+        "findings": [FINDING],
+        "dropped_count": 0,
+        "model": "m",
+        "actual_cost_usd": 0.0123,
+        "estimated_cost_usd": 0.0500,
+    })
+    assert "Reviewed with `m` · $0.0123." in with_actual
+    assert "estimated" not in with_actual
+
+    with_estimated_only = render_summary({
+        "findings": [FINDING],
+        "dropped_count": 0,
+        "model": "m",
+        "estimated_cost_usd": 0.0500,
+    })
+    assert "Reviewed with `m` · estimated $0.0500." in with_estimated_only
+
+
+def test_run_groundtruth_review_passes_since_fail_on_and_handles_policy_exit_code():
+    import common
+
+    calls = {}
+
+    def fake_run(cmd, capture_output, text):
+        calls["cmd"] = cmd
+
+        class R:
+            returncode = 2
+            stdout = '{"findings": [{"file": "a.py"}], "dropped_count": 0}'
+            stderr = ""
+
+        return R()
+
+    original = common.subprocess.run
+    common.subprocess.run = fake_run
+    try:
+        outcome = run_groundtruth_review(
+            "/ws", "base", "head", None, ["fp1"],
+            since_sha="prevsha", fail_on="high", extra_args=["--no-summary"],
+        )
+    finally:
+        common.subprocess.run = original
+
+    cmd = calls["cmd"]
+    assert cmd[cmd.index("--since") + 1] == "prevsha"
+    assert cmd[cmd.index("--fail-on") + 1] == "high"
+    assert "--no-summary" in cmd
+    assert outcome["_policy_failed"] is True
+    assert outcome["findings"] == [{"file": "a.py"}]
+
+
+def test_run_groundtruth_review_raises_on_exit_code_2_without_valid_json():
+    import common
+
+    def fake_run(cmd, capture_output, text):
+        class R:
+            returncode = 2
+            stdout = "not json"
+            stderr = "bad flag"
+
+        return R()
+
+    original = common.subprocess.run
+    common.subprocess.run = fake_run
+    try:
+        try:
+            run_groundtruth_review("/ws", "base", "head", None)
+            raise AssertionError("expected RuntimeError")
+        except RuntimeError as exc:
+            assert "bad flag" in str(exc)
+    finally:
+        common.subprocess.run = original

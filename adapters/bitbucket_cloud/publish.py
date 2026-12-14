@@ -33,12 +33,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from common import (  # noqa: E402
+    env_flag,
     has_marker,
     inline_comment_body,
     maybe_ingest,
     parse_fingerprint_marker,
+    parse_last_sha_marker,
     render_summary,
     run_groundtruth_review,
+    urlopen_with_retry,
 )
 
 API_ROOT = "https://api.bitbucket.org/2.0"
@@ -63,12 +66,22 @@ def comment_payloads(outcome: dict) -> list[dict]:
 
 
 class BitbucketClient:
-    def __init__(self, user: str, app_password: str, workspace_repo: str,
-                 api_root: str = API_ROOT, opener=urllib.request.urlopen):
+    def __init__(
+        self,
+        user: str,
+        app_password: str,
+        workspace_repo: str,
+        api_root: str = API_ROOT,
+        opener=urllib.request.urlopen,
+        max_retries: int = 3,
+        sleep=None,
+    ):
         self.workspace_repo = workspace_repo
         self.api_root = api_root.rstrip("/")
         self._auth = base64.b64encode(f"{user}:{app_password}".encode()).decode()
         self._opener = opener
+        self._max_retries = max_retries
+        self._sleep = sleep
 
     def _request(self, method: str, path: str, body: dict | None = None):
         url = f"{self.api_root}{path}"
@@ -85,7 +98,12 @@ class BitbucketClient:
             },
         )
         try:
-            with self._opener(req) as resp:
+            with urlopen_with_retry(
+                req,
+                opener=self._opener,
+                max_retries=self._max_retries,
+                sleep=self._sleep,
+            ) as resp:
                 raw = resp.read()
                 return json.loads(raw) if raw else None
         except urllib.error.HTTPError as exc:
@@ -143,21 +161,35 @@ def main() -> int:
     head_sha = os.environ.get("BITBUCKET_COMMIT", "HEAD")
     workspace = os.environ.get("BITBUCKET_CLONE_DIR", ".")
     model = os.environ.get("GROUNDTRUTH_MODEL") or None
+    fail_on = os.environ.get("GROUNDTRUTH_FAIL_ON") or None
+    incremental = env_flag("GROUNDTRUTH_INCREMENTAL", default=False)
 
     client = BitbucketClient(user=user, app_password=app_password, workspace_repo=workspace_repo)
 
     previous = find_previous_summary(client, pr_id)
-    already_posted = (
-        parse_fingerprint_marker(previous.get("content", {}).get("raw", "")) if previous else []
-    )
+    prev_body = previous.get("content", {}).get("raw", "") if previous else ""
+    already_posted = parse_fingerprint_marker(prev_body) if previous else []
+    last_sha = parse_last_sha_marker(prev_body) if previous else None
 
     # A branch name, not a SHA: Pipelines gives the merge target by name, and
     # the clone has it as a remote ref.
     base_ref = f"origin/{target_branch}"
     started_at = datetime.now(timezone.utc)
-    outcome = run_groundtruth_review(workspace, base_ref, head_sha, model, already_posted)
+    outcome = run_groundtruth_review(
+        workspace,
+        base_ref,
+        head_sha,
+        model,
+        already_posted,
+        since_sha=last_sha if incremental else None,
+        fail_on=fail_on,
+    )
     finished_at = datetime.now(timezone.utc)
     outcome["fingerprints"] = sorted(set(already_posted) | set(outcome.get("fingerprints", [])))
+    if not outcome.get("review_incomplete"):
+        outcome["last_reviewed_sha"] = head_sha
+    elif last_sha:
+        outcome["last_reviewed_sha"] = last_sha
 
     upsert_summary(client, pr_id, render_summary(outcome), previous=previous)
 
@@ -178,7 +210,7 @@ def main() -> int:
         finished_at=finished_at,
     )
 
-    return 0
+    return 2 if outcome.get("_policy_failed") else 0
 
 
 if __name__ == "__main__":

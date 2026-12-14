@@ -321,3 +321,223 @@ def test_a_failure_reading_feedback_costs_the_report_not_the_review():
 
     client = GitHubClient(token="t", repo="me/repo", opener=Failing())
     assert publish.collect_feedback(client, 9) == []
+
+
+# ------------------------------------------------ productionized GitHub features
+
+
+def test_ghes_api_url_rewrites_graphql_endpoint_from_api_v3(monkeypatch):
+    monkeypatch.setenv("GITHUB_API_URL", "https://ghe.example.com/api/v3/")
+    opener = FakeOpener([[{"id": 1}], _threads([_thread(1, True)])])
+    client = GitHubClient(token="t", repo="me/repo", opener=opener)
+    client.list_issue_comments(3)
+    assert client.resolved_comment_ids(3) == {1}
+    assert opener.requests == [
+        ("GET", "https://ghe.example.com/api/v3/repos/me/repo/issues/3/comments?per_page=100&page=1"),
+        ("POST", "https://ghe.example.com/api/graphql"),
+    ]
+
+
+def test_github_client_retries_on_429_with_retry_after():
+    import io
+    import urllib.error
+
+    sleeps = []
+    calls = 0
+
+    def opener(req):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise urllib.error.HTTPError(
+                req.full_url, 429, "Too Many", hdrs={"Retry-After": "2"}, fp=io.BytesIO(b"rate limit")
+            )
+        return FakeHTTPResponse([])
+
+    client = GitHubClient(token="t", repo="me/repo", opener=opener, sleep=sleeps.append)
+    assert client.list_issue_comments(4) == []
+    assert calls == 2
+    assert sleeps == [2.0]
+
+
+def test_batched_pr_review_posts_all_inline_comments_in_one_call():
+    recorded = []
+
+    def opener(req):
+        recorded.append((req.get_method(), req.full_url, json.loads(req.data.decode())))
+        return FakeHTTPResponse({"id": 77})
+
+    client = GitHubClient(token="t", repo="me/repo", opener=opener)
+    payloads = inline_comment_payloads({"findings": [FINDING, {**FINDING, "line": 9}]}, commit_id="sha9")
+    publish.post_inline_comments(client, 42, "sha9", payloads)
+
+    assert len(recorded) == 1
+    method, url, body = recorded[0]
+    assert method == "POST"
+    assert url == "https://api.github.com/repos/me/repo/pulls/42/reviews"
+    assert body["commit_id"] == "sha9"
+    assert body["event"] == "COMMENT"
+    assert len(body["comments"]) == 2
+    assert body["comments"][0]["path"] == "invoice.py"
+    assert body["comments"][0]["line"] == 2
+    assert body["comments"][0]["side"] == "RIGHT"
+
+
+def test_batched_pr_review_falls_back_to_individual_comments_on_422():
+    import io
+    import urllib.error
+
+    recorded = []
+
+    def opener(req):
+        body = json.loads(req.data.decode())
+        recorded.append((req.get_method(), req.full_url, body))
+        if req.full_url.endswith("/reviews"):
+            raise urllib.error.HTTPError(
+                req.full_url, 422, "Unprocessable", hdrs={}, fp=io.BytesIO(b"line not in diff")
+            )
+        if body["line"] == 99:
+            raise urllib.error.HTTPError(
+                req.full_url, 422, "Unprocessable", hdrs={}, fp=io.BytesIO(b"stale line")
+            )
+        return FakeHTTPResponse({"id": 10})
+
+    client = GitHubClient(token="t", repo="me/repo", opener=opener)
+    payloads = inline_comment_payloads(
+        {"findings": [FINDING, {**FINDING, "line": 99, "fingerprint": "fp2"}]},
+        commit_id="sha9",
+    )
+    publish.post_inline_comments(client, 42, "sha9", payloads)
+
+    assert [r[1] for r in recorded] == [
+        "https://api.github.com/repos/me/repo/pulls/42/reviews",
+        "https://api.github.com/repos/me/repo/pulls/42/comments",
+        "https://api.github.com/repos/me/repo/pulls/42/comments",
+    ]
+
+
+def test_auto_resolve_resolves_only_fixed_threads_on_reviewed_files():
+    recorded_mutations = []
+
+    def _rich_thread(thread_id, comment_id, path, resolved=False):
+        return {
+            "id": thread_id,
+            "isResolved": resolved,
+            "path": path,
+            "comments": {"nodes": [{"databaseId": comment_id}]},
+        }
+
+    comments = [
+        {**_ours(1, "fp-fixed"), "path": "invoice.py"},
+        {**_ours(2, "fp-still-open"), "path": "invoice.py"},
+        {**_ours(3, "fp-deduped"), "path": "invoice.py"},
+        {**_ours(4, "fp-untouched"), "path": "other.py"},
+        {**_ours(5, "fp-already-resolved"), "path": "invoice.py"},
+        {"id": 6, "path": "invoice.py", "body": "human comment"},
+    ]
+    responses = [
+        comments,
+        _threads([
+            _rich_thread("T1", 1, "invoice.py", resolved=False),
+            _rich_thread("T2", 2, "invoice.py", resolved=False),
+            _rich_thread("T3", 3, "invoice.py", resolved=False),
+            _rich_thread("T4", 4, "other.py", resolved=False),
+            _rich_thread("T5", 5, "invoice.py", resolved=True),
+        ]),
+        {"data": {"resolveReviewThread": {"thread": {"isResolved": True}}}},
+    ]
+
+    def opener(req):
+        if req.data:
+            payload = json.loads(req.data.decode())
+            if "resolveReviewThread" in payload.get("query", ""):
+                recorded_mutations.append(payload["variables"])
+        return FakeHTTPResponse(responses.pop(0))
+
+    client = GitHubClient(token="t", repo="me/repo", opener=opener)
+    outcome = {
+        "findings": [{"fingerprint": "fp-still-open"}],
+        "dropped": [{"fingerprint": "fp-deduped", "dropped_at": "dedupe"}],
+        "reviewed_files": ["invoice.py"],
+        "review_incomplete": False,
+        "review_failures": 0,
+    }
+    resolved = publish.auto_resolve_fixed_threads(client, 12, outcome)
+    assert resolved == ["T1"]
+    assert recorded_mutations == [{"id": "T1"}]
+
+
+def test_auto_resolve_refuses_to_resolve_when_review_failed_or_incomplete():
+    opener = FakeOpener([])
+    client = GitHubClient(token="t", repo="me/repo", opener=opener)
+
+    assert publish.auto_resolve_fixed_threads(
+        client, 12, {"findings": [], "review_incomplete": True, "review_failures": 1}
+    ) == []
+    assert publish.auto_resolve_fixed_threads(
+        client, 12, {"findings": [], "review_incomplete": False, "review_failures": 1}
+    ) == []
+    assert opener.requests == []
+
+
+def test_main_incremental_policy_exit_code_posts_comments_first(monkeypatch, tmp_path):
+    event_file = tmp_path / "event.json"
+    event_file.write_text(json.dumps({
+        "pull_request": {
+            "number": 7,
+            "base": {"sha": "base000"},
+            "head": {"sha": "head999"},
+        }
+    }))
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event_file))
+    monkeypatch.setenv("GH_TOKEN", "tok")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "acme/app")
+    monkeypatch.setenv("GITHUB_WORKSPACE", str(tmp_path))
+    monkeypatch.setenv("GROUNDTRUTH_FAIL_ON", "high")
+    monkeypatch.setenv("GROUNDTRUTH_INCREMENTAL", "true")
+    monkeypatch.setenv("GROUNDTRUTH_AUTO_RESOLVE", "false")
+    monkeypatch.delenv("GROUNDTRUTH_INGEST_URL", raising=False)
+
+    prev_body = (
+        f"{publish.SUMMARY_MARKER}\n## Groundtruth review\n\n"
+        f"{publish.render_fingerprint_marker(['oldfp'])}\n"
+        f"{publish.render_last_sha_marker('prev111')}"
+    )
+    api_calls = []
+
+    class RecordingClient:
+        def __init__(self, token, repo):
+            pass
+
+        def list_issue_comments(self, pr_number):
+            return [{"id": 55, "body": prev_body}]
+
+        def update_issue_comment(self, comment_id, body):
+            api_calls.append(("update_summary", comment_id, body))
+            return {"id": comment_id}
+
+        def create_pull_review(self, pr_number, commit_id, comments):
+            api_calls.append(("create_pull_review", pr_number, commit_id, len(comments)))
+            return {"id": 88}
+
+    review_calls = []
+
+    def fake_review(workspace, base_sha, head_sha, model, seen_fingerprints, *, since_sha=None, fail_on=None):
+        review_calls.append((base_sha, head_sha, seen_fingerprints, since_sha, fail_on))
+        return {
+            "findings": [FINDING],
+            "fingerprints": ["abc123"],
+            "dropped_count": 0,
+            "_policy_failed": True,
+        }
+
+    monkeypatch.setattr(publish, "GitHubClient", RecordingClient)
+    monkeypatch.setattr(publish, "run_groundtruth_review", fake_review)
+
+    rc = publish.main()
+    assert rc == 2
+    assert review_calls == [("base000", "head999", ["oldfp"], "prev111", "high")]
+    assert len(api_calls) == 2
+    assert api_calls[0][0] == "update_summary"
+    assert publish.parse_last_sha_marker(api_calls[0][2]) == "head999"
+    assert api_calls[1] == ("create_pull_review", 7, "head999", 1)

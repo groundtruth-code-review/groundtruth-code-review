@@ -13,22 +13,103 @@ it should keep running on nothing but a Python interpreter.
 
 from __future__ import annotations
 
+import email.utils
 import json
 import os
+import random
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timezone
 
 SUMMARY_MARKER = "<!-- groundtruth-review:summary -->"
 FINGERPRINT_PREFIX = "<!-- groundtruth-review:fingerprints "
 # On each inline comment: which finding it is about. A later run reads reactions and
 # resolved threads off the pull request, and this is how it knows whose they are.
 FINDING_PREFIX = "<!-- groundtruth-review:finding "
+LAST_SHA_PREFIX = "<!-- groundtruth-review:last-sha "
 
 ENV_INGEST_URL = "GROUNDTRUTH_INGEST_URL"
 ENV_INGEST_TOKEN = "GROUNDTRUTH_INGEST_TOKEN"
+
+RETRYABLE_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
+
+
+def env_flag(name: str, *, default: bool = False) -> bool:
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _retry_after_seconds(exc: urllib.error.HTTPError, max_delay: float) -> float | None:
+    headers = getattr(exc, "headers", None)
+    if not headers:
+        return None
+    raw = headers.get("Retry-After")
+    if raw is None and isinstance(headers, dict):
+        for key, value in headers.items():
+            if str(key).lower() == "retry-after":
+                raw = value
+                break
+    if raw is None:
+        return None
+    raw_str = str(raw).strip()
+    if not raw_str:
+        return None
+    try:
+        return max(0.0, min(float(raw_str), max_delay))
+    except ValueError:
+        pass
+    try:
+        dt = email.utils.parsedate_to_datetime(raw_str)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        seconds = (dt - datetime.now(timezone.utc)).total_seconds()
+        return max(0.0, min(seconds, max_delay))
+    except (TypeError, ValueError):
+        return None
+
+
+def urlopen_with_retry(
+    request,
+    *,
+    timeout: float | None = None,
+    opener=None,
+    max_retries: int = 3,
+    base_delay: float = 1.0,
+    max_delay: float = 60.0,
+    sleep=None,
+):
+    """Open `request` with exponential backoff + jitter on transient failures.
+
+    Retries HTTP 429/500/502/503/504 (honoring ``Retry-After`` when present)
+    and transient ``URLError``/``TimeoutError`` failures. Non-retryable HTTP
+    errors (e.g. 400, 401, 403, 404, 422) are raised immediately.
+    """
+    open_fn = urllib.request.urlopen if opener is None else opener
+    sleep_fn = time.sleep if sleep is None else sleep
+
+    for attempt in range(max_retries + 1):
+        try:
+            if timeout is not None:
+                return open_fn(request, timeout=timeout)
+            return open_fn(request)
+        except urllib.error.HTTPError as exc:
+            if exc.code not in RETRYABLE_STATUS_CODES or attempt >= max_retries:
+                raise
+            delay = _retry_after_seconds(exc, max_delay)
+            if delay is None:
+                exp = min(max_delay, base_delay * (2**attempt))
+                delay = exp * random.uniform(0.5, 1.0)
+            sleep_fn(delay)
+        except (urllib.error.URLError, TimeoutError):
+            if attempt >= max_retries:
+                raise
+            exp = min(max_delay, base_delay * (2**attempt))
+            sleep_fn(exp * random.uniform(0.5, 1.0))
 
 
 def render_fingerprint_marker(fingerprints: list[str]) -> str:
@@ -62,6 +143,27 @@ def parse_fingerprint_marker(comment_body: str) -> list[str]:
     return body[start + len(FINGERPRINT_PREFIX):end].split()
 
 
+def render_last_sha_marker(sha: str) -> str:
+    """Remember the head SHA reviewed by this run in an invisible HTML comment."""
+    cleaned = (sha or "").strip()
+    if not cleaned:
+        return ""
+    return f"{LAST_SHA_PREFIX}{cleaned} -->"
+
+
+def parse_last_sha_marker(comment_body: str) -> str | None:
+    """Read back the last-reviewed SHA marker, or None if missing/malformed."""
+    body = comment_body or ""
+    start = body.find(LAST_SHA_PREFIX)
+    if start == -1:
+        return None
+    end = body.find("-->", start)
+    if end == -1:
+        return None
+    sha = body[start + len(LAST_SHA_PREFIX):end].strip()
+    return sha or None
+
+
 def _meta_line(outcome: dict) -> str:
     """Model and cost as one quiet line — useful, but not what a reviewer
     opening the PR is here to read.
@@ -69,9 +171,12 @@ def _meta_line(outcome: dict) -> str:
     bits = []
     if outcome.get("model"):
         bits.append(f"`{outcome['model']}`")
-    cost = outcome.get("estimated_cost_usd")
-    if cost is not None:
-        bits.append(f"estimated ${cost:.4f}")
+    actual_cost = outcome.get("actual_cost_usd")
+    estimated_cost = outcome.get("estimated_cost_usd")
+    if actual_cost is not None:
+        bits.append(f"${actual_cost:.4f}")
+    elif estimated_cost is not None:
+        bits.append(f"estimated ${estimated_cost:.4f}")
     return " · ".join(bits)
 
 
@@ -87,6 +192,9 @@ def render_summary(outcome: dict) -> str:
 
     if outcome.get("message") and not findings:
         lines.append(outcome["message"])
+        last_sha_marker = render_last_sha_marker(outcome.get("last_reviewed_sha") or "")
+        if last_sha_marker:
+            lines.extend(["", last_sha_marker])
         return "\n".join(lines)
 
     if outcome.get("review_incomplete"):
@@ -152,6 +260,10 @@ def render_summary(outcome: dict) -> str:
     if marker:
         lines.extend(["", marker])
 
+    last_sha_marker = render_last_sha_marker(outcome.get("last_reviewed_sha") or "")
+    if last_sha_marker:
+        lines.extend(["", last_sha_marker] if not marker else [last_sha_marker])
+
     return "\n".join(lines)
 
 
@@ -185,9 +297,15 @@ def inline_comment_body(finding: dict) -> str:
     body = (
         f"**{finding['severity'].upper()}** \u00b7 {finding['category']} "
         f"\u00b7 confidence {finding['confidence']:.2f}\n\n"
-        f"{finding['title']}\n\n"
-        f"```\n{finding['quoted_code'].strip(chr(10)).rstrip()}\n```"
+        f"{finding['title']}"
     )
+    explanation = (finding.get("explanation") or "").strip()
+    if explanation:
+        body += f"\n\n{explanation}"
+    body += f"\n\n```\n{finding['quoted_code'].strip(chr(10)).rstrip()}\n```"
+    suggested_fix = finding.get("suggested_fix")
+    if suggested_fix is not None and suggested_fix.strip():
+        body += f"\n\n```suggestion\n{suggested_fix.strip(chr(10)).rstrip()}\n```"
     # A finding the parser established says so, and says how. Readers can then
     # tell "a model thinks so" from "this is true of the code", which is the
     # difference between a comment worth weighing and one worth fixing.
@@ -199,8 +317,14 @@ def inline_comment_body(finding: dict) -> str:
 
 
 def run_groundtruth_review(
-    workspace: str, base_sha: str, head_sha: str, model: str | None,
+    workspace: str,
+    base_sha: str,
+    head_sha: str,
+    model: str | None,
     seen_fingerprints: list[str] | None = None,
+    since_sha: str | None = None,
+    fail_on: str | None = None,
+    extra_args: list[str] | None = None,
 ) -> dict:
     cmd = [
         "groundtruth", "review", "--repo", workspace,
@@ -210,10 +334,25 @@ def run_groundtruth_review(
         cmd += ["--model", model]
     for fingerprint in seen_fingerprints or []:
         cmd += ["--seen-fingerprint", fingerprint]
+    if since_sha:
+        cmd += ["--since", since_sha]
+    if fail_on:
+        cmd += ["--fail-on", fail_on]
+    if extra_args:
+        cmd += list(extra_args)
     result = subprocess.run(cmd, capture_output=True, text=True)
-    if result.returncode != 0:
-        raise RuntimeError(f"groundtruth review failed: {result.stderr.strip()}")
-    return json.loads(result.stdout)
+    if result.returncode == 0:
+        return json.loads(result.stdout)
+    if result.returncode == 2 and result.stdout.strip():
+        try:
+            outcome = json.loads(result.stdout)
+        except json.JSONDecodeError:
+            pass
+        else:
+            if isinstance(outcome, dict):
+                outcome["_policy_failed"] = True
+                return outcome
+    raise RuntimeError(f"groundtruth review failed: {result.stderr.strip()}")
 
 
 def maybe_ingest(
@@ -262,7 +401,7 @@ def maybe_ingest(
 
     request = urllib.request.Request(url, data=body, headers=headers, method="POST")
     try:
-        with urllib.request.urlopen(request, timeout=10):
+        with urlopen_with_retry(request, timeout=10):
             pass
     except Exception as exc:
         print(f"ingest_failed url={url} error={exc}", file=sys.stderr)

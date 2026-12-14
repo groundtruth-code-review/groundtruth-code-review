@@ -31,13 +31,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from common import (  # noqa: E402
+    env_flag,
     has_marker,
     inline_comment_body,
     maybe_ingest,
     parse_finding_marker,
     parse_fingerprint_marker,
+    parse_last_sha_marker,
     render_summary,
     run_groundtruth_review,
+    urlopen_with_retry,
 )
 
 
@@ -69,16 +72,23 @@ def discussion_payloads(outcome: dict, base_sha: str, head_sha: str) -> list[dic
 
 
 class GitLabClient:
-    """One `_request` method, four call sites, no retry logic: a transient
-    failure should be visible in the job log, not masked.
-    """
+    """Thin GitLab REST client with transient HTTP retry/backoff."""
 
-    def __init__(self, token: str, project_id: str, api_url: str = "https://gitlab.com/api/v4",
-                 opener=urllib.request.urlopen):
+    def __init__(
+        self,
+        token: str,
+        project_id: str,
+        api_url: str = "https://gitlab.com/api/v4",
+        opener=urllib.request.urlopen,
+        max_retries: int = 3,
+        sleep=None,
+    ):
         self.token = token
         self.project = urllib.parse.quote(str(project_id), safe="")
         self.api_url = api_url.rstrip("/")
         self._opener = opener
+        self._max_retries = max_retries
+        self._sleep = sleep
 
     def _request(self, method: str, path: str, body: dict | None = None, form: bool = False):
         url = f"{self.api_url}{path}"
@@ -96,7 +106,12 @@ class GitLabClient:
 
         req = urllib.request.Request(url, data=data, method=method, headers=headers)
         try:
-            with self._opener(req) as resp:
+            with urlopen_with_retry(
+                req,
+                opener=self._opener,
+                max_retries=self._max_retries,
+                sleep=self._sleep,
+            ) as resp:
                 raw = resp.read()
                 return json.loads(raw) if raw else None
         except urllib.error.HTTPError as exc:
@@ -205,16 +220,32 @@ def main() -> int:
     workspace = os.environ.get("CI_PROJECT_DIR", ".")
     api_url = os.environ.get("CI_API_V4_URL", "https://gitlab.com/api/v4")
     model = os.environ.get("GROUNDTRUTH_MODEL") or None
+    fail_on = os.environ.get("GROUNDTRUTH_FAIL_ON") or None
+    incremental = env_flag("GROUNDTRUTH_INCREMENTAL", default=False)
 
     client = GitLabClient(token=token, project_id=project_id, api_url=api_url)
 
     previous = find_previous_summary(client, mr_iid)
-    already_posted = parse_fingerprint_marker(previous.get("body", "")) if previous else []
+    prev_body = previous.get("body", "") if previous else ""
+    already_posted = parse_fingerprint_marker(prev_body) if previous else []
+    last_sha = parse_last_sha_marker(prev_body) if previous else None
 
     started_at = datetime.now(timezone.utc)
-    outcome = run_groundtruth_review(workspace, base_sha, head_sha, model, already_posted)
+    outcome = run_groundtruth_review(
+        workspace,
+        base_sha,
+        head_sha,
+        model,
+        already_posted,
+        since_sha=last_sha if incremental else None,
+        fail_on=fail_on,
+    )
     finished_at = datetime.now(timezone.utc)
     outcome["fingerprints"] = sorted(set(already_posted) | set(outcome.get("fingerprints", [])))
+    if not outcome.get("review_incomplete"):
+        outcome["last_reviewed_sha"] = head_sha
+    elif last_sha:
+        outcome["last_reviewed_sha"] = last_sha
 
     upsert_summary(client, mr_iid, render_summary(outcome), previous=previous)
 
@@ -239,7 +270,7 @@ def main() -> int:
         feedback=collect_feedback(client, mr_iid) if os.environ.get("GROUNDTRUTH_INGEST_URL") else None,
     )
 
-    return 0
+    return 2 if outcome.get("_policy_failed") else 0
 
 
 if __name__ == "__main__":
