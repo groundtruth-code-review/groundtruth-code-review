@@ -35,6 +35,8 @@ class Finding:
     # Empty for what a model proposed. Set, in plain words, when the parser
     # established the claim: the gate then has nothing to ask a second model.
     proof: str = ""
+    explanation: str = ""
+    suggested_fix: str | None = None
 
 
 class DropStage(str, Enum):

@@ -77,9 +77,11 @@ def skeptic_prompts(finding: Finding, evidence: str) -> tuple[str, str]:
     caller can price the call before making it — an estimate built from a
     different prompt than the one that gets sent is not an estimate.
     """
+    explanation_line = f"Explanation: {finding.explanation}\n" if finding.explanation else ""
     user_prompt = (
         f"Finding: {finding.title}\n"
         f"Category: {finding.category}\n"
+        f"{explanation_line}"
         f"Quoted code: {finding.quoted_code}\n\n"
         f"Evidence (the surrounding code):\n{evidence}\n"
     )
