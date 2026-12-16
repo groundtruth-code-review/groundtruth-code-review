@@ -257,10 +257,6 @@ window.GROUNDTRUTH_MODELS = {
       "name": "MiniMax-M3.1-Flash"
     },
     {
-      "id": "mistralai/mistral-large-4-1t-a52b",
-      "name": "Mistral Large 4"
-    },
-    {
       "id": "moonshotai/kimi-k3.1-pro",
       "name": "Kimi K3.1 Pro"
     },
@@ -287,6 +283,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "poolside/laguna-xs-2.1",
       "name": "Laguna XS 2.1"
+    },
+    {
+      "id": "qwen/qwen4-35b-a3b",
+      "name": "Qwen4 35B-A3B"
     },
     {
       "id": "stepfun-ai/step-5-preview",
@@ -373,10 +373,6 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "anthropic/claude-haiku-5.5",
       "name": "Claude Haiku 5.5"
-    },
-    {
-      "id": "anthropic/claude-opus-4.1",
-      "name": "Claude Opus 4.1 (latest)"
     },
     {
       "id": "anthropic/claude-opus-4.5",
@@ -539,20 +535,12 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Gemini 2.5 Flash-Lite"
     },
     {
-      "id": "google/gemini-2.5-pro-preview",
-      "name": "Gemini 2.5 Pro Preview 06-05"
-    },
-    {
       "id": "google/gemini-3-flash-preview",
       "name": "Gemini 3 Flash Preview"
     },
     {
       "id": "google/gemini-3.1-flash-lite",
       "name": "Gemini 3.1 Flash Lite"
-    },
-    {
-      "id": "google/gemini-3.1-flash-lite-preview",
-      "name": "Gemini 3.1 Flash Lite Preview"
     },
     {
       "id": "google/gemini-3.1-pro-preview",
@@ -569,14 +557,6 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "google/gemini-3.5-flash-lite",
       "name": "Gemini 3.5 Flash Lite"
-    },
-    {
-      "id": "google/gemini-3.6-flash",
-      "name": "Gemini 3.6 Flash"
-    },
-    {
-      "id": "google/gemini-3.7-flash",
-      "name": "Gemini 3.7 Flash"
     },
     {
       "id": "google/gemini-3.8-flash",
@@ -907,10 +887,6 @@ window.GROUNDTRUTH_MODELS = {
       "name": "GPT-4.1"
     },
     {
-      "id": "openai/gpt-4.1-mini",
-      "name": "GPT-4.1 mini"
-    },
-    {
       "id": "openai/gpt-4.1-nano",
       "name": "GPT-4.1 nano"
     },
@@ -1073,14 +1049,6 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "openai/gpt-6.3-astra",
       "name": "GPT-6.3 Astra"
-    },
-    {
-      "id": "openai/gpt-audio",
-      "name": "GPT-Audio"
-    },
-    {
-      "id": "openai/gpt-audio-mini",
-      "name": "GPT-Audio Mini"
     },
     {
       "id": "openai/gpt-chat-latest",
@@ -1299,6 +1267,10 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Qwen3.8 Flash"
     },
     {
+      "id": "qwen/qwen3.8-flash-next",
+      "name": "Qwen3.8 Flash Next"
+    },
+    {
       "id": "qwen/qwen3.8-max-0902",
       "name": "Qwen3.8 Max 0902"
     },
@@ -1377,6 +1349,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "scaledown/summarize",
       "name": "Summarize"
+    },
+    {
+      "id": "scaledown/toolcall-fast:free",
+      "name": "Toolcall Fast (free)"
     },
     {
       "id": "scaledown/toolcall:free",
