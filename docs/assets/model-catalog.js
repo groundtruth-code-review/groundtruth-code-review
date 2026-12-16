@@ -711,8 +711,8 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Muse Ember"
     },
     {
-      "id": "meta/muse-ember-1.1:free",
-      "name": "Muse Ember 1.1 (free)"
+      "id": "meta/muse-ember-1.1",
+      "name": "Muse Ember 1.1"
     },
     {
       "id": "meta/muse-glimmer-30b",
