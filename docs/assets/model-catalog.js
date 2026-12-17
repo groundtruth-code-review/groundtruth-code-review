@@ -667,6 +667,10 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Schematron V2 Turbo"
     },
     {
+      "id": "juice/juice-1",
+      "name": "Juice 1"
+    },
+    {
       "id": "kt/midm-k-3.0-pro",
       "name": "Mi:dm K 3.0 Pro"
     },
@@ -1267,10 +1271,6 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Qwen3.8 Flash"
     },
     {
-      "id": "qwen/qwen3.8-flash-next",
-      "name": "Qwen3.8 Flash Next"
-    },
-    {
       "id": "qwen/qwen3.8-max-0902",
       "name": "Qwen3.8 Max 0902"
     },
@@ -1489,6 +1489,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "z-ai/glm-4.6v",
       "name": "GLM-4.6V"
+    },
+    {
+      "id": "z-ai/glm-4.7",
+      "name": "GLM-4.7"
     },
     {
       "id": "z-ai/glm-4.7-flash",
