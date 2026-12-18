@@ -523,6 +523,10 @@ window.GROUNDTRUTH_MODELS = {
       "name": "DeepSeek V4.1 Flash 1214"
     },
     {
+      "id": "deepseek/deepseek-v4.1-flash-1214:tee",
+      "name": "DeepSeek V4.1 Flash 1214 (TEE)"
+    },
+    {
       "id": "elorian/glimpse",
       "name": "Glimpse"
     },
@@ -731,16 +735,8 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Muse Spark 1.2"
     },
     {
-      "id": "meta/muse-spark-1.2-contributor",
-      "name": "Muse Spark 1.2 Contributor"
-    },
-    {
       "id": "meta/muse-spark-1.3",
       "name": "Muse Spark 1.3"
-    },
-    {
-      "id": "meta/muse-spark-1.3-contributor",
-      "name": "Muse Spark 1.3 Contributor"
     },
     {
       "id": "meta/muse-spark-open",
@@ -781,6 +777,14 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "mistralai/ministral-8b-2512",
       "name": "Ministral 3 8B 2512"
+    },
+    {
+      "id": "mistralai/mistral-5-flash",
+      "name": "Mistral 5 Flash"
+    },
+    {
+      "id": "mistralai/mistral-5-nano",
+      "name": "Mistral 5 Nano"
     },
     {
       "id": "mistralai/mistral-large-2512",
@@ -1415,10 +1419,6 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Inkling 2 Small"
     },
     {
-      "id": "thinkingmachines/inkling-small",
-      "name": "Inkling Small"
-    },
-    {
       "id": "tngtech/deepseek-r1t2-chimera",
       "name": "DeepSeek R1T2 Chimera"
     },
@@ -1489,10 +1489,6 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "z-ai/glm-4.6v",
       "name": "GLM-4.6V"
-    },
-    {
-      "id": "z-ai/glm-4.7",
-      "name": "GLM-4.7"
     },
     {
       "id": "z-ai/glm-4.7-flash",
