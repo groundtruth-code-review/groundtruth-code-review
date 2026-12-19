@@ -177,6 +177,10 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Gemini 3 Flash Preview"
     },
     {
+      "id": "gemini-3.1-flash-lite",
+      "name": "Gemini 3.1 Flash Lite"
+    },
+    {
       "id": "gemini-3.1-pro-preview",
       "name": "Gemini 3.1 Pro Preview"
     },
@@ -215,6 +219,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "gemini-flash-lite-latest",
       "name": "Gemini Flash-Lite Latest"
+    },
+    {
+      "id": "gemini-helium",
+      "name": "Gemini Helium"
     },
     {
       "id": "gemini-pro-latest",
@@ -583,6 +591,10 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Gemini 4 Neon"
     },
     {
+      "id": "google/gemini-helium",
+      "name": "Gemini Helium"
+    },
+    {
       "id": "google/gemini-nano-banana-2.1",
       "name": "Nano Banana 2.1"
     },
@@ -843,6 +855,10 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Kimi K3.1 Pro"
     },
     {
+      "id": "moonshotai/kimi-k3:tee",
+      "name": "Kimi K3 (TEE)"
+    },
+    {
       "id": "morph/morph-v3-fast",
       "name": "Morph V3 Fast"
     },
@@ -853,6 +869,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "motif-technologies/motif-3",
       "name": "Motif 3"
+    },
+    {
+      "id": "nex-agi/nex-ic",
+      "name": "Nex-IC"
     },
     {
       "id": "nousresearch/hermes-4-405b",
@@ -1117,6 +1137,14 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "perplexity/sonar-reasoning-pro",
       "name": "Sonar Reasoning Pro"
+    },
+    {
+      "id": "prime-intellect/intellect-4",
+      "name": "INTELLECT-4"
+    },
+    {
+      "id": "prime-intellect/intellect-4:free",
+      "name": "INTELLECT-4 (free)"
     },
     {
       "id": "prism-ml/ternary-bonsai-2-27b",
@@ -1497,10 +1525,6 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "z-ai/glm-5",
       "name": "GLM-5"
-    },
-    {
-      "id": "z-ai/glm-5-turbo",
-      "name": "GLM-5-Turbo"
     },
     {
       "id": "z-ai/glm-5.1",
