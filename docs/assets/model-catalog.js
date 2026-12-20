@@ -257,10 +257,6 @@ window.GROUNDTRUTH_MODELS = {
   ],
   "nvidia_nim": [
     {
-      "id": "google/google-paligemma",
-      "name": "paligemma"
-    },
-    {
       "id": "minimaxai/minimax-m3.1-flash",
       "name": "MiniMax-M3.1-Flash"
     },
@@ -735,6 +731,10 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Muse Ember 1.1"
     },
     {
+      "id": "meta/muse-glimmer-1.5",
+      "name": "Muse Glimmer 1.5"
+    },
+    {
       "id": "meta/muse-glimmer-30b",
       "name": "Muse Glimmer 30B"
     },
@@ -805,6 +805,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "mistralai/mistral-large-4-0",
       "name": "Mistral Large 4"
+    },
+    {
+      "id": "mistralai/mistral-medium-3-5",
+      "name": "Mistral Medium 3.5"
     },
     {
       "id": "mistralai/mistral-nemo",
@@ -937,6 +941,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "openai/gpt-4o-mini-2024-07-18",
       "name": "GPT-4o-mini (2024-07-18)"
+    },
+    {
+      "id": "openai/gpt-5-mini",
+      "name": "GPT-5 Mini"
     },
     {
       "id": "openai/gpt-5.1",
@@ -1243,6 +1251,10 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Qwen3.5 397B-A17B"
     },
     {
+      "id": "qwen/qwen3.5-9b",
+      "name": "Qwen3.5 9B"
+    },
+    {
       "id": "qwen/qwen3.5-flash-02-23",
       "name": "Qwen3.5-Flash"
     },
@@ -1373,6 +1385,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "sakana/sakana-namazu",
       "name": "Sakana Namazu"
+    },
+    {
+      "id": "sao10k/l3-lunaris-8b",
+      "name": "Llama 3 8B Lunaris"
     },
     {
       "id": "scaledown/extract",
@@ -1517,6 +1533,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "z-ai/glm-4.6v",
       "name": "GLM-4.6V"
+    },
+    {
+      "id": "z-ai/glm-4.7",
+      "name": "GLM-4.7"
     },
     {
       "id": "z-ai/glm-4.7-flash",
