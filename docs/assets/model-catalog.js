@@ -839,10 +839,6 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Voxtral Small 24B 2507"
     },
     {
-      "id": "moonshotai/kimi-k2.5",
-      "name": "Kimi K2.5"
-    },
-    {
       "id": "moonshotai/kimi-k2.6",
       "name": "Kimi K2.6"
     },
@@ -1463,6 +1459,10 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Inkling 2 Small"
     },
     {
+      "id": "thinkingmachines/inkling-2-small:tee",
+      "name": "Inkling 2 Small (TEE)"
+    },
+    {
       "id": "tngtech/deepseek-r1t2-chimera",
       "name": "DeepSeek R1T2 Chimera"
     },
@@ -1585,6 +1585,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "z-ai/glm-5.3:free",
       "name": "GLM 5.3 (free)"
+    },
+    {
+      "id": "z-ai/glm-5.3:tee",
+      "name": "GLM 5.3 (TEE)"
     },
     {
       "id": "z-ai/glm-5.4",
