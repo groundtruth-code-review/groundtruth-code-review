@@ -45,6 +45,10 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Claude Opus 5.5"
     },
     {
+      "id": "claude-opus-5-6",
+      "name": "Claude Opus 5.6"
+    },
+    {
       "id": "claude-sonnet-4-6",
       "name": "Claude Sonnet 4.6"
     },
@@ -55,6 +59,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "claude-sonnet-5-5",
       "name": "Claude Sonnet 5.5"
+    },
+    {
+      "id": "claude-sonnet-5-6",
+      "name": "Claude Sonnet 5.6"
     }
   ],
   "openai": [
@@ -403,6 +411,10 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Claude Opus 5.5"
     },
     {
+      "id": "anthropic/claude-opus-5.6",
+      "name": "Claude Opus 5.6"
+    },
+    {
       "id": "anthropic/claude-sonnet-4.5",
       "name": "Claude Sonnet 4.5 (latest)"
     },
@@ -417,6 +429,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "anthropic/claude-sonnet-5.5",
       "name": "Claude Sonnet 5.5"
+    },
+    {
+      "id": "anthropic/claude-sonnet-5.6",
+      "name": "Claude Sonnet 5.6"
     },
     {
       "id": "baidu/ernie-5.5-flash-preview",
@@ -855,6 +871,10 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Kimi K3.1 Pro"
     },
     {
+      "id": "moonshotai/kimi-k3.1-pro:tee",
+      "name": "Kimi K3.1 Pro (TEE)"
+    },
+    {
       "id": "moonshotai/kimi-k3:tee",
       "name": "Kimi K3 (TEE)"
     },
@@ -1113,6 +1133,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "particle-ai/particle-1",
       "name": "Particle-1"
+    },
+    {
+      "id": "particle-ai/particle-1:free",
+      "name": "Particle-1 (free)"
     },
     {
       "id": "perceptron/perceptron-mk1",
@@ -1409,6 +1433,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "stepfun/step-5",
       "name": "Step 5"
+    },
+    {
+      "id": "subquadratic/subq-savant-1.5",
+      "name": "SubQ Savant 1.5"
     },
     {
       "id": "tencent/hy-mt2-1.8b",
