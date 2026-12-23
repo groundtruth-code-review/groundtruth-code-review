@@ -551,10 +551,6 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Glimpse"
     },
     {
-      "id": "fireworks/ember-1",
-      "name": "Ember-1"
-    },
-    {
       "id": "google/gemini-2.5-flash-lite",
       "name": "Gemini 2.5 Flash-Lite"
     },
@@ -669,10 +665,6 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "ibm-granite/granite-4.2-8b",
       "name": "Granite 4.2 8B"
-    },
-    {
-      "id": "inclusionai/ling-3.0-flash",
-      "name": "Ling 3.0 Flash"
     },
     {
       "id": "inclusionai/ling-3.1-flash",
@@ -893,14 +885,6 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "nex-agi/nex-ic",
       "name": "Nex-IC"
-    },
-    {
-      "id": "nousresearch/hermes-4-405b",
-      "name": "Hermes 4 405B"
-    },
-    {
-      "id": "nvidia/nemotron-3-nano-30b-a3b",
-      "name": "Nemotron 3 Nano 30B A3B"
     },
     {
       "id": "nvidia/nemotron-3-super-120b-a12b",
@@ -1319,10 +1303,6 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Qwen3.7 Plus"
     },
     {
-      "id": "qwen/qwen3.8-2.4t-a95b",
-      "name": "Qwen3.8 2.4T A95B"
-    },
-    {
       "id": "qwen/qwen3.8-27b",
       "name": "Qwen3.8 27B"
     },
@@ -1417,10 +1397,6 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "scaledown/summarize",
       "name": "Summarize"
-    },
-    {
-      "id": "scaledown/toolcall-fast:free",
-      "name": "Toolcall Fast (free)"
     },
     {
       "id": "scaledown/toolcall:free",
@@ -1609,10 +1585,6 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "z-ai/glm-5.3-prime",
       "name": "GLM 5.3 Prime"
-    },
-    {
-      "id": "z-ai/glm-5.3:free",
-      "name": "GLM 5.3 (free)"
     },
     {
       "id": "z-ai/glm-5.3:tee",
