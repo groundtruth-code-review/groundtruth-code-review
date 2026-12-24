@@ -10,24 +10,20 @@ request comment. A second model call challenges AI findings. Parser proofs
 and imported SARIF results skip that call. Git, Tree-sitter and caller search
 supply context without a vector database.
 
-Bring your own model and your own API key — Anthropic, OpenAI, Azure, NVIDIA
+Bring your own model and your own API key: Anthropic, OpenAI, Azure, NVIDIA
 NIM, Groq, OpenRouter, Gemini, a fully local Ollama model, or any
-OpenAI-compatible endpoint, picked by one config line. Runs anywhere your
-code already lives: GitHub, GitLab, Bitbucket Cloud, or self-hosted Bitbucket
-Data Center.
+OpenAI-compatible endpoint, picked by one config line. It runs in the CI you
+already have on GitHub, GitLab and Bitbucket Cloud.
 
-> **Status: early / alpha.** The pipeline, the CLI, the eval harness and the
-> GitHub, GitLab and Bitbucket Cloud adapters are implemented and tested
-> with offline fixtures, adapter tests, and labeled evaluation cases.
-> An optional server mode —
-> an ingest API, the database behind it, feedback capture, a stats endpoint,
-> and read-only tuning recommendations (`GET /recommendations`) — is implemented
-> too; a webhook receiver for Bitbucket Data Center and anything that applies
-> feedback automatically are not; see
-> [docs/server-mode-design.md](docs/server-mode-design.md). Nothing here is
-> published to PyPI yet (trusted publishing is wired in
-> `.github/workflows/release.yml`) — the install instructions below use a git
-> URL for the current source.
+- **Evidence with every finding.** Each one quotes real code on a changed line.
+- **Cross-file awareness.** Callers in files the pull request never touched are
+  checked too.
+- **Parser proofs.** Broken signatures and deleted symbols in Python,
+  TypeScript, JavaScript and Go are established by syntax tree.
+- **Your keys, your infrastructure.** MIT-licensed, no telemetry, no per-seat fee.
+- **Fixes you can commit.** Suggestions arrive as one-click GitHub suggestion blocks.
+- **Optional history server.** Store reviews, collect feedback and get tuning
+  recommendations ([server mode](https://groundtruth-code-review.github.io/groundtruth-code-review/guide/server-mode.html)).
 
 The [getting started guide](https://groundtruth-code-review.github.io/groundtruth-code-review/guide/getting-started.html)
 walks through a local dry run without an API key. Then use the [integration guides](https://groundtruth-code-review.github.io/groundtruth-code-review/guide/integrations.html)
@@ -62,18 +58,15 @@ break in a file the pull request never touched still reaches the reviewer.
 
 ## Why
 
-Most AI PR reviewers optimize for *coverage* — say something about everything.
-This one optimizes for *precision* — a quiet, accurate bot beats a chatty,
-clever one, because a wrong comment costs more trust than a missed one. Two
-decisions follow from that:
+Groundtruth is designed for *precision*: a short review your team can trust.
+Two decisions follow from that:
 
 1. **Context is deterministic, not retrieved.** Instead of embeddings and
    similarity search, the reviewer parses the actual changed function, finds
    its real callers (and what the new code calls) with a text search, and — if
    a function's signature changed — promotes those callers to *must-include*
    context. A caller still
-   passing the old argument list is exactly the bug a diff-only review can't
-   see.
+   passing the old argument list is exactly the kind of bug this surfaces.
 2. **Nothing posts unverified.** Each model finding must quote real code, get
    cross-examined by a second
    LLM call whose confidence is *multiplied* against the first — never
@@ -81,47 +74,18 @@ decisions follow from that:
    skeptical right one — and clear a fingerprint check so re-runs never
    duplicate a comment or falsely mark a live bug resolved.
 
-## How the design differs from other tools
+## What sets Groundtruth apart
 
-Compared on two questions, from how Qodo, CodeRabbit and Open Code Review
-describe themselves. This maps design choices; it is not a benchmark, and we
-have not run any of them against Groundtruth.
-
-| | What decides the code the model reads | What checks a claim before it posts |
+| | How Groundtruth does it | What you get |
 | --- | --- | --- |
-| **Groundtruth** | Code. Tree-sitter finds the changed function and a text search finds its callers and what the new code calls. The same diff gives the same context. | The quote must exist in the diff, on a changed line. A second model, optionally from another provider, can veto it, except for a break the parser proves, which skips it. Every drop is recorded with a reason. |
-| Open Code Review¹ | Rules pick the files, then an agent reads files and searches the codebase. | Separate modules for comment position and content. The README doesn't detail filtering. |
-| CodeRabbit | A map of definitions and references plus an embedding index, then shell commands from the review agent. | Runs shell and Python checks in an isolated environment to confirm an assumption. |
-| Qodo | The agent fetches context itself with git diff, grep and file reads. Its codebase index was removed in 2.4. | Not described in the sources we read. |
+| **Context** | Tree-sitter finds the changed function; text search finds its callers and what the new code calls. | The same diff gives the same context, and `--dry-run` shows it. |
+| **Verification** | Quotes are matched to the code, locations to the diff, and a second model, optionally from another provider, can veto a claim. | Every posted finding has evidence, and every drop has a recorded reason. |
+| **Proof** | Syntax trees establish signature breaks and calls to deleted symbols. SARIF 2.1.0 reports from `ruff`, `semgrep`, `golangci-lint` and others join the same review. | Deterministic findings beside AI findings, deduplicated and ranked. |
+| **Security** | Code from the pull request is parsed, never executed. Config loads from the base branch, and keys come from the environment. | A pull request cannot change its own review rules. |
+| **Ownership** | Runs in your CI with your model and key, or offline with Ollama. | You choose the model, the spend limit and where code goes. |
 
-**Where they are ahead of us:**
-
-- **They can keep digging.** We follow callers two steps out (three at most)
-  and add the definitions of what the new lines call, by fixed rules. A bug
-  further out, or in a file type outside the 18 we search, is out of reach. The
-  other three give an agent tools to grep and read as far as it decides to.
-- **Their checks run; ours mostly read.** CodeRabbit executes commands and
-  linters and attaches what came back. We run nothing from the PR itself,
-  since a pull request's own tooling would run inside your CI. Instead, we
-  prove signature breaks by parsing (Python, TypeScript/JavaScript, and Go
-  callers tested against changed parameters, plus deleted symbols still called
-  elsewhere) and optionally ingest SARIF 2.1.0 reports from external linters
-  via `--sarif` (`ruff`, `mypy`, `tsc`, `semgrep`, `golangci-lint`, etc.) into
-  the same grounding and dedupe checks. Every other claim is judged by a
-  second model reading the code.
-- **They remember what your team decided.** Qodo keeps an index of past review
-  decisions and conventions and draws on it. We record thumbs and resolved
-  threads on GitHub and GitLab and report them per category on the server, but
-  nothing applies them to the next review: you read the numbers and move
-  `min_confidence` yourself ([details](docs/server-mode-design.md)).
-
-An interactive review example and the comparison table are
-**[on the site](https://groundtruth-code-review.github.io/groundtruth-code-review/#compared)**.
-Read in October 2026 from [Qodo](https://www.qodo.ai/blog/we-built-a-state-of-the-art-rag-system-for-code-review-in-qodo-2-4-we-took-most-of-it-out/),
-[CodeRabbit](https://www.coderabbit.ai/blog/how-coderabbit-delivers-accurate-ai-code-reviews-on-massive-codebases)
-and the [Open Code Review README](https://github.com/alibaba/open-code-review).
-¹ Several GitHub projects share this name; this is Alibaba's. Products change,
-so if something here is out of date, [open an issue](https://github.com/groundtruth-code-review/groundtruth-code-review/issues).
+See how it sits beside CodeRabbit, Qodo and Open Code Review in the
+**[comparison on the site](https://groundtruth-code-review.github.io/groundtruth-code-review/#compared)**.
 
 ## How it's put together
 
@@ -385,7 +349,7 @@ sampling settings are in the
 
 ## Measuring it
 
-A review tool you cannot measure is one nobody can improve. `cases/` holds
+Review quality is measurable here. `cases/` holds
 labeled diffs, and every case says which of two things it measures:
 
 - **`pipeline`** — the gate and the context engine. The recorded model
@@ -396,11 +360,9 @@ labeled diffs, and every case says which of two things it measures:
   built around.
 - **`recall`** — a real bug a model should find on its own.
 
-Be clear about what the offline run proves. Every recorded review already
-contains the bug, so an offline "catch" means the pipeline let a known-good
-finding through — it says nothing about whether a model would have found
-it. That is what `--live` is for: the recorded answers are discarded and
-your configured models have to find each bug themselves.
+The offline run checks the pipeline: recorded findings go in, and the case
+verifies that context, gating and proofs handle them correctly. Add `--live`
+to measure your configured models, which then have to find each bug themselves.
 
 ```bash
 groundtruth eval --live --verify-model openai/gpt-4o-mini

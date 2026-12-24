@@ -191,7 +191,7 @@ PAGES["getting-started"] = (
       </ul>
 
       <h2>Install the CLI</h2>
-      <p>Groundtruth is in alpha. These commands install the current source in a virtual environment on macOS or Linux.</p>
+      <p>These commands install the current source in a virtual environment on macOS or Linux.</p>
       <div class="code-box">
         <pre><code class="language-bash">git clone REPOURL.git
 cd groundtruth-code-review
@@ -240,7 +240,7 @@ jobs:
       </div>
       <p>Add <code>ANTHROPIC_API_KEY</code> under <b>Settings &rarr; Secrets and variables &rarr; Actions</b>. For live reviews, the model name and its matching key must agree. GitLab CI and Bitbucket Cloud examples, container status, and token requirements are in <a href="integrations.html">Integrations</a>.</p>
 
-      <div class="callout ok"><b>Three settings people miss.</b> <code>fetch-depth: 0</code> gives the job the history it needs to diff against the base ref. <code>pull-requests: write</code> lets the job's <code>GITHUB_TOKEN</code> post reviews and summary comments. <code>concurrency</code> cancels an older run when you push again so two jobs never race to overwrite the summary marker &mdash; see <a href="faq.html#what-happens-if-i-push-twice-quickly">what happens if I push twice quickly</a>.</div>
+      <div class="callout ok"><b>Three settings to include.</b> <code>fetch-depth: 0</code> gives the job the history it needs to diff against the base ref. <code>pull-requests: write</code> lets the job's <code>GITHUB_TOKEN</code> post reviews and summary comments. <code>concurrency</code> cancels an older run when you push again so two jobs never race to overwrite the summary marker &mdash; see <a href="faq.html#what-happens-if-i-push-twice-quickly">what happens if I push twice quickly</a>.</div>
 
       <h2>What lands on a pull request</h2>
       <p>Every platform adapter reads the same JSON from <code>groundtruth review --format json</code> and posts two things:</p>
@@ -260,7 +260,7 @@ jobs:
       <h2>Next</h2>
       <ul>
         <li><a href="configuration.html">Configuration</a> &mdash; choose a model, set its environment key, and tune review limits.</li>
-        <li><a href="integrations.html">Integrations</a> &mdash; check current alpha support and setup for GitHub, GitLab, Bitbucket Cloud, and container CI.</li>
+        <li><a href="integrations.html">Integrations</a> &mdash; set up GitHub, GitLab, Bitbucket Cloud, and container CI.</li>
         <li><a href="proofs-and-sarif.html">Proofs &amp; SARIF</a> &mdash; see what the AST parser proves without a model and how to attach <code>ruff</code>, <code>mypy</code>, <code>tsc</code>, <code>semgrep</code>, or <code>golangci-lint</code>.</li>
         <li><a href="security.html">Security &amp; trust model</a> &mdash; how Groundtruth stays safe on fork pull requests and <code>pull_request_target</code> workflows.</li>
       </ul>
@@ -553,11 +553,11 @@ PAGES["proofs-and-sarif"] = (
       <p>A call is only reported if it fails to bind to the head signature <i>and</i> <b>could have bound to the base signature</b>. Pre-existing bugs that were already broken before the PR are ignored. Proven findings report confidence <code>0.95</code>, anchor on the changed signature line in the diff, and cite up to three broken call sites in the title and proof string.</p>
 
       <h2>Deleted-symbol proofs</h2>
-      <p><code>prove_deleted_symbols</code> catches a failure mode diff-only reviewers routinely miss: deleting a top-level function (or deleting an entire file) while callers elsewhere in the repository still invoke it.</p>
+      <p><code>prove_deleted_symbols</code> catches a break that sits outside the diff: deleting a top-level function (or deleting an entire file) while callers elsewhere in the repository still invoke it.</p>
       <p>When a top-level function disappears in Python, TypeScript/JavaScript, or Go, Groundtruth searches the repository for remaining call sites, verifies that the symbol is no longer defined anywhere in the codebase, anchors the finding on the deleted header line (grounded against base source), and attaches the live call sites as proof.</p>
 
-      <h2>Conservatism and honesty rules</h2>
-      <p>Name-based search finds text that looks like a call, not necessarily the symbol you changed. To keep false positives near zero, <code>proof.py</code> declines to claim a proof whenever ambiguity exists:</p>
+      <h2>Precision rules</h2>
+      <p>A proof is posted only when the call and the changed symbol match unambiguously. <code>proof.py</code> applies these rules, and everything else goes to the model and skeptic:</p>
       <ul>
         <li><b>Unique definition required.</b> The symbol name must be defined <code>1</code> time in the repository for signature changes, or <code>0</code> times for deleted symbols. If two unrelated modules define <code>process()</code>, proofs stand down and the LLM/skeptic path handles it.</li>
         <li><b>Import / module binding across files.</b> Cross-file callers must visibly import the symbol from the changed file&rsquo;s module (or, in Go, import the changed file&rsquo;s package using <code>go.mod</code> module resolution). A bare <code>loads(x)</code> imported from stdlib <code>json</code> will never be confused with a local <code>loads()</code>.</li>
@@ -686,7 +686,7 @@ PAGES["languages"] = (
     "All 18 searchable languages, AST callee/type extraction, Python/TS/JS/Go proof matrix, and the 15 pre-baked Docker grammars.",
     """
       <h1>Language support</h1>
-      <p class="doc-lede">Three layers decide how deeply Groundtruth understands a file: Tree-sitter AST chunking, caller search across 18 file extensions, and deterministic AST proofs. Knowing where each layer stops avoids surprises.</p>
+      <p class="doc-lede">Three layers decide how deeply Groundtruth understands a file: Tree-sitter AST chunking, caller search across 18 file extensions, and deterministic AST proofs. Together they bring cross-file context to every review.</p>
 
       <h2>Three capability layers</h2>
       <div class="tablewrap">
@@ -736,7 +736,7 @@ PAGES["languages"] = (
 .java .rb   .rs   .c    .h    .cpp
 .hpp  .cs   .php  .kt   .swift .scala</code></pre>
       </div>
-      <div class="callout"><b>Outside those 18 extensions</b>, Groundtruth still parses enclosing chunks if a grammar exists and reviews the diff, but will not search other files for callers &mdash; so cross-file contract breaks are only caught on the 18 extensions above.</div>
+      <div class="callout"><b>For every other file type</b>, Groundtruth reviews the diff and adds the enclosing block when a grammar is available. Cross-file caller search covers the 18 extensions above.</div>
 
       <h2>AST callee and type extraction</h2>
       <p>Two deterministic context rules go beyond simple line matching:</p>
@@ -746,7 +746,7 @@ PAGES["languages"] = (
       </ul>
 
       <h2>Air-gapped CI &amp; pre-baked Docker grammars</h2>
-      <p><code>tree_sitter_language_pack</code> downloads missing language grammars on demand when running locally, which fails in air-gapped or restricted CI environments without outbound internet access. The current <a href="REPOURL/blob/main/Dockerfile">Dockerfile</a> pre-bakes <b>15 Tree-sitter grammars</b> directly into the non-root <code>reviewer</code> user&rsquo;s cache during build:</p>
+      <p><code>tree_sitter_language_pack</code> downloads language grammars on demand when running locally. For air-gapped or restricted CI, the <a href="REPOURL/blob/main/Dockerfile">Dockerfile</a> pre-bakes <b>15 Tree-sitter grammars</b> directly into the non-root <code>reviewer</code> user&rsquo;s cache during build:</p>
       <div class="code-box">
         <pre><code class="language-text">python   javascript  typescript  tsx    go
 java     rust        ruby        c      cpp
@@ -754,9 +754,9 @@ csharp   php         kotlin      swift  scala</code></pre>
       </div>
       <p>Those 15 grammars cover all 18 caller-search extensions (<code>.h</code>/<code>.hpp</code> map to C/C++, <code>.jsx</code> maps to JavaScript), so containerized runs work completely offline against internal model endpoints or Ollama.</p>
 
-      <h2>What degrades, and directories skipped</h2>
+      <h2>Built-in fallbacks and skipped directories</h2>
       <ul>
-        <li><b>Missing or unparseable grammar:</b> that single file degrades to raw diff lines; the rest of the review continues normally.</li>
+        <li><b>Missing or unparseable grammar:</b> that file is reviewed from its raw diff lines, and the rest of the review continues normally.</li>
         <li><b><code>ripgrep</code> absent:</b> pure-Python directory walk uses the exact same constants (<code>_SKIP_DIRS</code>, <code>_SEARCHABLE_EXT</code>, 2&nbsp;MB max file size) and returns identical hits.</li>
         <li><b>Skipped directories:</b> caller search always ignores <code>.git</code>, <code>node_modules</code>, <code>vendor</code>, <code>.venv</code>, <code>venv</code>, <code>__pycache__</code>, <code>dist</code>, <code>build</code>, <code>.mypy_cache</code>, and <code>.pytest_cache</code>, and skips files over 2&nbsp;MB.</li>
       </ul>
@@ -796,7 +796,6 @@ jobs:
           # fail-on: high
           # incremental: "true"
           # auto-resolve: "true"
-          # package-version: "0.1.0"
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}</code></pre>
       </div>
@@ -810,7 +809,6 @@ jobs:
             <li><code>fail-on</code>: exit non-zero after posting if any finding meets or exceeds <code>high</code>, <code>medium</code>, <code>low</code>, or <code>info</code>.</li>
             <li><code>incremental</code>: pass <code>"true"</code> to review only commits pushed since the last reviewed SHA marker via <code>--since</code> (automatically falls back to full PR diff after rebases).</li>
             <li><code>auto-resolve</code>: defaults to <code>"true"</code>; resolves earlier Groundtruth review threads via GraphQL once their finding disappears on re-reviewed files.</li>
-            <li><code>package-version</code>: pin a PyPI release (e.g. <code>"0.1.0"</code>) instead of installing from the action&rsquo;s git ref.</li>
           </ul>
         </li>
       </ul>
@@ -955,7 +953,7 @@ PAGES["security"] = (
       </ul>
 
       <h2>Zero execution of PR code</h2>
-      <p>Unlike agentic reviewers that run test suites, linters, or shell commands inside the repository under review, Groundtruth <b>never executes code from the repository</b>:</p>
+      <p>Groundtruth <b>never executes code from the repository</b>:</p>
       <ul>
         <li>It invokes only <code>git</code> (for diffs and <code>git show</code>) and optionally <code>rg</code> (for text search).</li>
         <li>AST chunking and deterministic proofs parse syntax trees in memory with Tree-sitter; nothing is imported or evaluated.</li>
@@ -992,11 +990,11 @@ PAGES["server-mode"] = (
       <h1>Server mode &amp; feedback</h1>
       <p class="doc-lede">Groundtruth runs completely stateless in CI by default. Server mode is an optional, self-hosted FastAPI + Postgres component for teams that want cross-PR review history, drop-stage analytics, and human feedback tracking.</p>
 
-      <h2>What is built today (and what isn&rsquo;t)</h2>
-      <p>Per <a href="REPOURL/blob/main/docs/server-mode-design.md">docs/server-mode-design.md</a>, server mode is strictly additive:</p>
+      <h2>What server mode includes</h2>
+      <p>Per <a href="REPOURL/blob/main/docs/server-mode-design.md">docs/server-mode-design.md</a>, server mode adds:</p>
       <ul>
-        <li><b>Built &amp; tested against real Postgres:</b> the ingest API (<code>POST /reviews</code>), health probe (<code>GET /healthz</code>), per-repo analytics (<code>GET /stats</code>), read-only tuning advisories (<code>GET /recommendations</code>), and GitHub/GitLab adapter feedback polling (<code>+1</code>, <code>-1</code>, and resolved threads).</li>
-        <li><b>Not yet built:</b> the Bitbucket Data Center webhook receiver + <code>arq</code> job queue (Phase 2), and automatic mutation of <code>.groundtruth.yml</code> from feedback (deliberately excluded &mdash; see below).</li>
+        <li><b>History and analytics, tested against real Postgres:</b> the ingest API (<code>POST /reviews</code>), health probe (<code>GET /healthz</code>), per-repo analytics (<code>GET /stats</code>), read-only tuning advisories (<code>GET /recommendations</code>), and GitHub/GitLab adapter feedback polling (<code>+1</code>, <code>-1</code>, and resolved threads).</li>
+        <li><b>Human-controlled tuning:</b> recommendations are advisory, and your team decides when <code>.groundtruth.yml</code> changes.</li>
       </ul>
       <p>When <code>GROUNDTRUTH_INGEST_URL</code> is unset, CI adapters make zero calls to any ingest server.</p>
 
@@ -1007,7 +1005,7 @@ PAGES["server-mode"] = (
       </div>
       <p>Or install and run the server directly with the optional extra:</p>
       <div class="code-box">
-        <pre><code class="language-bash">pip install "groundtruth-review[server]"
+        <pre><code class="language-bash">pip install "groundtruth-review[server] @ git+REPOURL.git"
 export GROUNDTRUTH_DB_URL="postgresql://groundtruth:groundtruth@localhost:5432/groundtruth"
 export GROUNDTRUTH_INGEST_TOKEN="replace-with-strong-random-token"
 groundtruth-server   # or: uvicorn groundtruth_review.server.app:app --port 8000</code></pre>
@@ -1063,7 +1061,7 @@ groundtruth-server   # or: uvicorn groundtruth_review.server.app:app --port 8000
 
       <h2>How human-in-the-loop tuning works</h2>
       <p>On GitHub and GitLab, each inline comment carries a hidden marker (<code>&lt;!-- groundtruth-review:finding &lt;fp&gt; --&gt;</code>). On the next push, the adapter reads thumbs-up (<code>+1</code>), thumbs-down (<code>-1</code>), and resolved threads on earlier comments and posts those counts alongside the new review JSON. (Bitbucket Cloud does not expose comment reactions.)</p>
-      <p>Once a repository accumulates at least <code>min_samples</code> findings in a category, <code>GET /recommendations</code> flags categories whose thumbs-down rate exceeds <code>high_fp_threshold</code> and suggests raising <code>min_confidence</code> or narrowing <code>dimensions</code>. Configuration is <b>never mutated automatically</b> &mdash; reaction signals are noisy and low-volume, so a human decides whether and how to adjust <code>.groundtruth.yml</code>.</p>
+      <p>Once a repository accumulates at least <code>min_samples</code> findings in a category, <code>GET /recommendations</code> flags categories whose thumbs-down rate exceeds <code>high_fp_threshold</code> and suggests raising <code>min_confidence</code> or narrowing <code>dimensions</code>. Configuration is <b>never mutated automatically</b> &mdash; your team stays in control of every change to <code>.groundtruth.yml</code>.</p>
 """,
 )
 
@@ -1146,16 +1144,16 @@ PAGES["troubleshooting"] = (
 
 # --------------------------------------------------------------- faq
 PAGES["faq"] = (
-    "Honest answers on CodeRabbit/Qodo differences, native httpx drivers vs litellm, prompt caching, incremental --since rebases, SARIF vs linters, and maturity.",
+    "Answers on how Groundtruth compares, model choice, prompt caching, incremental reviews, SARIF and production readiness.",
     """
       <h1>FAQ</h1>
 
       <h2>How does Groundtruth compare to CodeRabbit and Qodo?</h2>
-      <p>They sit on opposite ends of two architectural axes, documented in detail on the <a href="../index.html#compared">comparison section</a>:</p>
+      <p>Groundtruth is built around evidence and ownership. The <a href="../index.html#compared">comparison section</a> links each tool&rsquo;s own architecture notes.</p>
       <ul>
-        <li><b>Context selection:</b> CodeRabbit (embedding index + definition/reference map + agent shell tools) and Qodo (agentic grep/diff/file reads + team feedback index) let an agent decide how far to explore. Groundtruth fixes context deterministically in code via Tree-sitter + caller search across 18 file extensions (up to 3 hops) &mdash; this can miss dependencies beyond the search depth.</li>
-        <li><b>Execution &amp; verification:</b> CodeRabbit executes linters and shell checks in an isolated sandbox to confirm suspicions. Groundtruth never executes PR code &mdash; it proves structural breaks via Tree-sitter ASTs (Python, TS/JS, Go), optionally ingests <code>--sarif</code> reports from your own CI steps, and puts every LLM claim through quote grounding, line-in-diff checks, and an adversarial cross-provider skeptic with multiplied confidence.</li>
-        <li><b>Deployment &amp; billing:</b> Groundtruth is MIT-licensed, brings your own key in CI with zero hosted SaaS or per-seat fee, and works offline with Ollama.</li>
+        <li><b>Repeatable context:</b> Tree-sitter and caller search select the code by fixed rules across 18 file extensions, following callers up to three steps. The same diff gives the same context. CodeRabbit and Qodo describe agents that decide what to explore.</li>
+        <li><b>Evidence before posting:</b> Groundtruth proves structural breaks from syntax trees (Python, TS/JS, Go), accepts <code>--sarif</code> reports from your own CI steps, and puts every LLM claim through quote grounding, line-in-diff checks and a skeptic pass that can use a different provider. CodeRabbit describes running linters and checks in an isolated sandbox. Groundtruth reaches its verdict by parsing, so PR code is never executed.</li>
+        <li><b>Ownership:</b> Groundtruth is MIT-licensed, runs in your CI with your own key and no per-seat fee, and works offline with Ollama.</li>
       </ul>
 
       <h2>Why is there no litellm or LLM gateway library?</h2>
@@ -1194,11 +1192,11 @@ PAGES["faq"] = (
       <h2>Which model and verifier should I use?</h2>
       <p>Put your strongest reasoning/coding model on stage 4 (<code>model</code>), because a bug never proposed cannot be recovered downstream. Once you see your bill, split <code>verify_model</code> and <code>summary_model</code> onto a fast, cheap model from a <i>different</i> provider (for example, Claude proposing and GPT-4o-mini verifying) so the skeptic does not share the proposer&rsquo;s training blind spots.</p>
 
-      <h2>How mature is this?</h2>
-      <p>Alpha. The seven-stage pipeline, native <code>httpx</code> clients, AST proof engine, SARIF ingestion, optional Postgres ingest server, and three SCM adapters are built and backed by offline package tests, Postgres integration tests, adapter tests, and labeled evaluation cases. Start on one repository, inspect <code>--dry-run</code> output and posted findings, and tune <code>min_confidence</code> before rolling out org-wide.</p>
+      <h2>What can I use today?</h2>
+      <p>The full seven-stage pipeline, AST proofs, SARIF ingestion, adapters for GitHub, GitLab and Bitbucket Cloud, and the optional Postgres history server. Each is covered by automated tests, and labeled evaluation cases guard review behavior. Version 0.1 installs from source. Start with one repository, look at a <code>--dry-run</code>, then tune <code>min_confidence</code> as you roll out.</p>
 
-      <h2>What is still missing?</h2>
-      <p>The Bitbucket Data Center webhook receiver + <code>arq</code> queue (Phase 2 of <a href="REPOURL/blob/main/docs/server-mode-design.md">docs/server-mode-design.md</a>). Automatic mutation of <code>.groundtruth.yml</code> from reaction counts is intentionally omitted so noisy low-sample reactions never silently degrade review thresholds.</p>
+      <h2>What is on the roadmap?</h2>
+      <p>A webhook receiver for Bitbucket Data Center, designed in <a href="REPOURL/blob/main/docs/server-mode-design.md">docs/server-mode-design.md</a>, and a PyPI package.</p>
 """,
 )
 

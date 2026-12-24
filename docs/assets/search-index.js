@@ -83,8 +83,8 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "section": "Getting started",
     "url": "guide/getting-started.html#install-the-cli",
     "group": "Start",
-    "snippet": "Groundtruth is in alpha. These commands install the current source in a virtual environment on macOS or Linux.",
-    "content": "Groundtruth is in alpha. These commands install the current source in a virtual environment on macOS or Linux. git clone https://github.com/groundtruth-code-review/groundtruth-code-review.git cd groundtruth-code-review python3 -m venv .venv source .venv/bin/activate python -m pip install -e ."
+    "snippet": "These commands install the current source in a virtual environment on macOS or Linux.",
+    "content": "These commands install the current source in a virtual environment on macOS or Linux. git clone https://github.com/groundtruth-code-review/groundtruth-code-review.git cd groundtruth-code-review python3 -m venv .venv source .venv/bin/activate python -m pip install -e ."
   },
   {
     "title": "Try it first without a key",
@@ -100,7 +100,7 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "url": "guide/getting-started.html#add-it-to-ci",
     "group": "Start",
     "snippet": "On GitHub Actions, a complete install is one workflow file and one repository secret: Add ANTHROPIC_API_KEY under Settings → Secrets and…",
-    "content": "On GitHub Actions, a complete install is one workflow file and one repository secret: # .github/workflows/groundtruth.yml on: pull_request concurrency: group: groundtruth-${{ github.event.pull_request.number }} cancel-in-progress: true permissions: contents: read pull-requests: write jobs: review: runs-on: ubuntu-latest steps: - uses: actions/checkout@v7 with: { fetch-depth: 0 } - uses: groundtruth-code-review/groundtruth-code-review/adapters/github@main with: { model: anthropic/claude-sonnet-5 } env: ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }} Add ANTHROPIC_API_KEY under Settings → Secrets and variables → Actions . For live reviews, the model name and its matching key must agree. GitLab CI and Bitbucket Cloud examples, container status, and token requirements are in Integrations . Three settings people miss. fetch-depth: 0 gives the job the history it needs to diff against the base ref. pull-requests: write lets the job's GITHUB_TOKEN post reviews and summary comments. concurrency cancels an older run when you push again so two jobs never race to overwrite the summary marker — see what happens if I push twice quickly ."
+    "content": "On GitHub Actions, a complete install is one workflow file and one repository secret: # .github/workflows/groundtruth.yml on: pull_request concurrency: group: groundtruth-${{ github.event.pull_request.number }} cancel-in-progress: true permissions: contents: read pull-requests: write jobs: review: runs-on: ubuntu-latest steps: - uses: actions/checkout@v7 with: { fetch-depth: 0 } - uses: groundtruth-code-review/groundtruth-code-review/adapters/github@main with: { model: anthropic/claude-sonnet-5 } env: ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }} Add ANTHROPIC_API_KEY under Settings → Secrets and variables → Actions . For live reviews, the model name and its matching key must agree. GitLab CI and Bitbucket Cloud examples, container status, and token requirements are in Integrations . Three settings to include. fetch-depth: 0 gives the job the history it needs to diff against the base ref. pull-requests: write lets the job's GITHUB_TOKEN post reviews and summary comments. concurrency cancels an older run when you push again so two jobs never race to overwrite the summary marker — see what happens if I push twice quickly ."
   },
   {
     "title": "What lands on a pull request",
@@ -115,8 +115,8 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "section": "Getting started",
     "url": "guide/getting-started.html#next",
     "group": "Start",
-    "snippet": "Configuration — choose a model, set its environment key, and tune review limits. Integrations — check current alpha support and setup for…",
-    "content": "Configuration — choose a model, set its environment key, and tune review limits. Integrations — check current alpha support and setup for GitHub, GitLab, Bitbucket Cloud, and container CI. Proofs & SARIF — see what the AST parser proves without a model and how to attach ruff , mypy , tsc , semgrep , or golangci-lint . Security & trust model — how Groundtruth stays safe on fork pull requests and pull_request_target workflows."
+    "snippet": "Configuration — choose a model, set its environment key, and tune review limits. Integrations — set up GitHub, GitLab, Bitbucket Cloud…",
+    "content": "Configuration — choose a model, set its environment key, and tune review limits. Integrations — set up GitHub, GitLab, Bitbucket Cloud, and container CI. Proofs & SARIF — see what the AST parser proves without a model and how to attach ruff , mypy , tsc , semgrep , or golangci-lint . Security & trust model — how Groundtruth stays safe on fork pull requests and pull_request_target workflows."
   },
   {
     "title": "Configuration",
@@ -508,16 +508,16 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "section": "Proofs & SARIF",
     "url": "guide/proofs-and-sarif.html#deleted-symbol-proofs",
     "group": "Architecture",
-    "snippet": "prove_deleted_symbols catches a failure mode diff-only reviewers routinely miss: deleting a top-level function (or deleting an entire…",
-    "content": "prove_deleted_symbols catches a failure mode diff-only reviewers routinely miss: deleting a top-level function (or deleting an entire file) while callers elsewhere in the repository still invoke it. When a top-level function disappears in Python, TypeScript/JavaScript, or Go, Groundtruth searches the repository for remaining call sites, verifies that the symbol is no longer defined anywhere in the codebase, anchors the finding on the deleted header line (grounded against base source), and attaches the live call sites as proof."
+    "snippet": "prove_deleted_symbols catches a break that sits outside the diff: deleting a top-level function (or deleting an entire file) while callers…",
+    "content": "prove_deleted_symbols catches a break that sits outside the diff: deleting a top-level function (or deleting an entire file) while callers elsewhere in the repository still invoke it. When a top-level function disappears in Python, TypeScript/JavaScript, or Go, Groundtruth searches the repository for remaining call sites, verifies that the symbol is no longer defined anywhere in the codebase, anchors the finding on the deleted header line (grounded against base source), and attaches the live call sites as proof."
   },
   {
-    "title": "Conservatism and honesty rules",
+    "title": "Precision rules",
     "section": "Proofs & SARIF",
-    "url": "guide/proofs-and-sarif.html#conservatism-and-honesty-rules",
+    "url": "guide/proofs-and-sarif.html#precision-rules",
     "group": "Architecture",
-    "snippet": "Name-based search finds text that looks like a call, not necessarily the symbol you changed. To keep false positives near zero, proof.py…",
-    "content": "Name-based search finds text that looks like a call, not necessarily the symbol you changed. To keep false positives near zero, proof.py declines to claim a proof whenever ambiguity exists: Unique definition required. The symbol name must be defined 1 time in the repository for signature changes, or 0 times for deleted symbols. If two unrelated modules define process() , proofs stand down and the LLM/skeptic path handles it. Import / module binding across files. Cross-file callers must visibly import the symbol from the changed file’s module (or, in Go, import the changed file’s package using go.mod module resolution). A bare loads(x) imported from stdlib json will never be confused with a local loads() . Python methods scoped to self . Instance methods are only proved against self.method(...) calls in the same file, because obj.method(...) cannot be bound reliably without whole-program type inference. Dynamic call shapes skipped. Calls passing *args , **kwargs , JS/TS ...spread , or Go variadic xs... are skipped because their arity is unknown statically. Decorated functions skipped. Decorators can wrap or alter effective parameters at runtime, so decorated definitions are left to the model. You can turn AST proofs off via proofs: false in .groundtruth.yml or --no-proofs on the CLI (including groundtruth eval --live --no-proofs when benchmarking model recall alone)."
+    "snippet": "A proof is posted only when the call and the changed symbol match unambiguously. proof.py applies these rules, and everything else goes to…",
+    "content": "A proof is posted only when the call and the changed symbol match unambiguously. proof.py applies these rules, and everything else goes to the model and skeptic: Unique definition required. The symbol name must be defined 1 time in the repository for signature changes, or 0 times for deleted symbols. If two unrelated modules define process() , proofs stand down and the LLM/skeptic path handles it. Import / module binding across files. Cross-file callers must visibly import the symbol from the changed file’s module (or, in Go, import the changed file’s package using go.mod module resolution). A bare loads(x) imported from stdlib json will never be confused with a local loads() . Python methods scoped to self . Instance methods are only proved against self.method(...) calls in the same file, because obj.method(...) cannot be bound reliably without whole-program type inference. Dynamic call shapes skipped. Calls passing *args , **kwargs , JS/TS ...spread , or Go variadic xs... are skipped because their arity is unknown statically. Decorated functions skipped. Decorators can wrap or alter effective parameters at runtime, so decorated definitions are left to the model. You can turn AST proofs off via proofs: false in .groundtruth.yml or --no-proofs on the CLI (including groundtruth eval --live --no-proofs when benchmarking model recall alone)."
   },
   {
     "title": "SARIF 2.1.0 ingestion (--sarif)",
@@ -628,8 +628,8 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "section": "Language support",
     "url": "guide/languages.html#all-18-caller-search-extensions",
     "group": "Architecture",
-    "snippet": "Outside those 18 extensions , Groundtruth still parses enclosing chunks if a grammar exists and reviews the diff, but will not search…",
-    "content": ".py .js .jsx .ts .tsx .go .java .rb .rs .c .h .cpp .hpp .cs .php .kt .swift .scala Outside those 18 extensions , Groundtruth still parses enclosing chunks if a grammar exists and reviews the diff, but will not search other files for callers — so cross-file contract breaks are only caught on the 18 extensions above."
+    "snippet": "For every other file type , Groundtruth reviews the diff and adds the enclosing block when a grammar is available. Cross-file caller…",
+    "content": ".py .js .jsx .ts .tsx .go .java .rb .rs .c .h .cpp .hpp .cs .php .kt .swift .scala For every other file type , Groundtruth reviews the diff and adds the enclosing block when a grammar is available. Cross-file caller search covers the 18 extensions above."
   },
   {
     "title": "AST callee and type extraction",
@@ -644,16 +644,16 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "section": "Language support",
     "url": "guide/languages.html#air-gapped-ci-pre-baked-docker-grammars",
     "group": "Architecture",
-    "snippet": "tree_sitter_language_pack downloads missing language grammars on demand when running locally, which fails in air-gapped or restricted CI…",
-    "content": "tree_sitter_language_pack downloads missing language grammars on demand when running locally, which fails in air-gapped or restricted CI environments without outbound internet access. The current Dockerfile pre-bakes 15 Tree-sitter grammars directly into the non-root reviewer user’s cache during build: python javascript typescript tsx go java rust ruby c cpp csharp php kotlin swift scala Those 15 grammars cover all 18 caller-search extensions ( .h / .hpp map to C/C++, .jsx maps to JavaScript), so containerized runs work completely offline against internal model endpoints or Ollama."
+    "snippet": "tree_sitter_language_pack downloads language grammars on demand when running locally. For air-gapped or restricted CI, the Dockerfile…",
+    "content": "tree_sitter_language_pack downloads language grammars on demand when running locally. For air-gapped or restricted CI, the Dockerfile pre-bakes 15 Tree-sitter grammars directly into the non-root reviewer user’s cache during build: python javascript typescript tsx go java rust ruby c cpp csharp php kotlin swift scala Those 15 grammars cover all 18 caller-search extensions ( .h / .hpp map to C/C++, .jsx maps to JavaScript), so containerized runs work completely offline against internal model endpoints or Ollama."
   },
   {
-    "title": "What degrades, and directories skipped",
+    "title": "Built-in fallbacks and skipped directories",
     "section": "Language support",
-    "url": "guide/languages.html#what-degrades-and-directories-skipped",
+    "url": "guide/languages.html#built-in-fallbacks-and-skipped-directories",
     "group": "Architecture",
-    "snippet": "Missing or unparseable grammar: that single file degrades to raw diff lines; the rest of the review continues normally. ripgrep absent…",
-    "content": "Missing or unparseable grammar: that single file degrades to raw diff lines; the rest of the review continues normally. ripgrep absent: pure-Python directory walk uses the exact same constants ( _SKIP_DIRS , _SEARCHABLE_EXT , 2 MB max file size) and returns identical hits. Skipped directories: caller search always ignores .git , node_modules , vendor , .venv , venv , __pycache__ , dist , build , .mypy_cache , and .pytest_cache , and skips files over 2 MB."
+    "snippet": "Missing or unparseable grammar: that file is reviewed from its raw diff lines, and the rest of the review continues normally. ripgrep…",
+    "content": "Missing or unparseable grammar: that file is reviewed from its raw diff lines, and the rest of the review continues normally. ripgrep absent: pure-Python directory walk uses the exact same constants ( _SKIP_DIRS , _SEARCHABLE_EXT , 2 MB max file size) and returns identical hits. Skipped directories: caller search always ignores .git , node_modules , vendor , .venv , venv , __pycache__ , dist , build , .mypy_cache , and .pytest_cache , and skips files over 2 MB."
   },
   {
     "title": "Adding a language",
@@ -677,7 +677,7 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "url": "guide/integrations.html#github-actions-and-github-enterprise-server",
     "group": "Production",
     "snippet": "fetch-depth: 0 is required so git has the base commit to diff against. pull-requests: write lets the job’s GITHUB_TOKEN post reviews and…",
-    "content": "# .github/workflows/groundtruth.yml on: pull_request concurrency: group: groundtruth-${{ github.event.pull_request.number }} cancel-in-progress: true permissions: contents: read pull-requests: write jobs: review: runs-on: ubuntu-latest steps: - uses: actions/checkout@v7 with: { fetch-depth: 0 } - uses: groundtruth-code-review/groundtruth-code-review/adapters/github@main with: model: anthropic/claude-sonnet-5 # Optional inputs: # fail-on: high # incremental: \"true\" # auto-resolve: \"true\" # package-version: \"0.1.0\" env: ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }} fetch-depth: 0 is required so git has the base commit to diff against. pull-requests: write lets the job’s GITHUB_TOKEN post reviews and update the summary comment. Batched PR review + committable suggestions: all inline comments submit in one POST /pulls/{pr}/reviews call (one notification), rendering GitHub ```suggestion blocks whenever suggested_fix is present. GitHub Enterprise Server: GITHUB_API_URL is read automatically by adapters/github/publish.py (including GraphQL resolution for /api/v3 endpoints). Action inputs ( adapters/github/action.yml ): fail-on : exit non-zero after posting if any finding meets or exceeds high , medium , low , or info . incremental : pass \"true\" to review only commits pushed since the last reviewed SHA marker via --since (automatically falls back to full PR diff after rebases). auto-resolve : defaults to \"true\" ; resolves earlier Groundtruth review threads via GraphQL once their finding disappears on re-reviewed files. package-version : pin a PyPI release (e.g. \"0.1.0\" ) instead of installing from the action’s git ref. To use a custom endpoint or cross-provider verifier, add the endpoint and both keys under env: : env: ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }} OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }} # Or for NVIDIA NIM: # NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }} # GROUNDTRUTH_BASE_URL: https://integrate.api.nvidia.com/v1"
+    "content": "# .github/workflows/groundtruth.yml on: pull_request concurrency: group: groundtruth-${{ github.event.pull_request.number }} cancel-in-progress: true permissions: contents: read pull-requests: write jobs: review: runs-on: ubuntu-latest steps: - uses: actions/checkout@v7 with: { fetch-depth: 0 } - uses: groundtruth-code-review/groundtruth-code-review/adapters/github@main with: model: anthropic/claude-sonnet-5 # Optional inputs: # fail-on: high # incremental: \"true\" # auto-resolve: \"true\" env: ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }} fetch-depth: 0 is required so git has the base commit to diff against. pull-requests: write lets the job’s GITHUB_TOKEN post reviews and update the summary comment. Batched PR review + committable suggestions: all inline comments submit in one POST /pulls/{pr}/reviews call (one notification), rendering GitHub ```suggestion blocks whenever suggested_fix is present. GitHub Enterprise Server: GITHUB_API_URL is read automatically by adapters/github/publish.py (including GraphQL resolution for /api/v3 endpoints). Action inputs ( adapters/github/action.yml ): fail-on : exit non-zero after posting if any finding meets or exceeds high , medium , low , or info . incremental : pass \"true\" to review only commits pushed since the last reviewed SHA marker via --since (automatically falls back to full PR diff after rebases). auto-resolve : defaults to \"true\" ; resolves earlier Groundtruth review threads via GraphQL once their finding disappears on re-reviewed files. To use a custom endpoint or cross-provider verifier, add the endpoint and both keys under env: : env: ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }} OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }} # Or for NVIDIA NIM: # NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }} # GROUNDTRUTH_BASE_URL: https://integrate.api.nvidia.com/v1"
   },
   {
     "title": "Combining Groundtruth with SARIF in CI",
@@ -756,8 +756,8 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "section": "Security & trust model",
     "url": "guide/security.html#zero-execution-of-pr-code",
     "group": "Production",
-    "snippet": "Unlike agentic reviewers that run test suites, linters, or shell commands inside the repository under review, Groundtruth never executes…",
-    "content": "Unlike agentic reviewers that run test suites, linters, or shell commands inside the repository under review, Groundtruth never executes code from the repository : It invokes only git (for diffs and git show ) and optionally rg (for text search). AST chunking and deterministic proofs parse syntax trees in memory with Tree-sitter; nothing is imported or evaluated. If you want linter checks, run your linter in a separate sandboxed CI step (with no LLM secrets in its environment) and pass its SARIF JSON file to Groundtruth via --sarif ."
+    "snippet": "Groundtruth never executes code from the repository : It invokes only git (for diffs and git show ) and optionally rg (for text search).…",
+    "content": "Groundtruth never executes code from the repository : It invokes only git (for diffs and git show ) and optionally rg (for text search). AST chunking and deterministic proofs parse syntax trees in memory with Tree-sitter; nothing is imported or evaluated. If you want linter checks, run your linter in a separate sandboxed CI step (with no LLM secrets in its environment) and pass its SARIF JSON file to Groundtruth via --sarif ."
   },
   {
     "title": "Prompt-injection and output boundaries",
@@ -792,12 +792,12 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "popular": 0
   },
   {
-    "title": "What is built today (and what isn’t)",
+    "title": "What server mode includes",
     "section": "Server mode & feedback",
-    "url": "guide/server-mode.html#what-is-built-today-and-what-isn-t",
+    "url": "guide/server-mode.html#what-server-mode-includes",
     "group": "Production",
-    "snippet": "Per docs/server-mode-design.md , server mode is strictly additive: Built & tested against real Postgres: the ingest API ( POST /reviews )…",
-    "content": "Per docs/server-mode-design.md , server mode is strictly additive: Built & tested against real Postgres: the ingest API ( POST /reviews ), health probe ( GET /healthz ), per-repo analytics ( GET /stats ), read-only tuning advisories ( GET /recommendations ), and GitHub/GitLab adapter feedback polling ( +1 , -1 , and resolved threads). Not yet built: the Bitbucket Data Center webhook receiver + arq job queue (Phase 2), and automatic mutation of .groundtruth.yml from feedback (deliberately excluded — see below). When GROUNDTRUTH_INGEST_URL is unset, CI adapters make zero calls to any ingest server."
+    "snippet": "Per docs/server-mode-design.md , server mode adds: History and analytics, tested against real Postgres: the ingest API ( POST /reviews )…",
+    "content": "Per docs/server-mode-design.md , server mode adds: History and analytics, tested against real Postgres: the ingest API ( POST /reviews ), health probe ( GET /healthz ), per-repo analytics ( GET /stats ), read-only tuning advisories ( GET /recommendations ), and GitHub/GitLab adapter feedback polling ( +1 , -1 , and resolved threads). Human-controlled tuning: recommendations are advisory, and your team decides when .groundtruth.yml changes. When GROUNDTRUTH_INGEST_URL is unset, CI adapters make zero calls to any ingest server."
   },
   {
     "title": "Docker Compose quickstart",
@@ -805,7 +805,7 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "url": "guide/server-mode.html#docker-compose-quickstart",
     "group": "Production",
     "snippet": "Start Postgres 16 and the ingest server locally from the repository root: Or install and run the server directly with the optional extra…",
-    "content": "Start Postgres 16 and the ingest server locally from the repository root: docker compose -f deploy/docker-compose.yml up Or install and run the server directly with the optional extra: pip install \"groundtruth-review[server]\" export GROUNDTRUTH_DB_URL=\"postgresql://groundtruth:groundtruth@localhost:5432/groundtruth\" export GROUNDTRUTH_INGEST_TOKEN=\"replace-with-strong-random-token\" groundtruth-server # or: uvicorn groundtruth_review.server.app:app --port 8000 Then configure your CI adapter to report runs to it: env: GROUNDTRUTH_INGEST_URL: https://groundtruth-ingest.internal.example/reviews GROUNDTRUTH_INGEST_TOKEN: ${{ secrets.GROUNDTRUTH_INGEST_TOKEN }}"
+    "content": "Start Postgres 16 and the ingest server locally from the repository root: docker compose -f deploy/docker-compose.yml up Or install and run the server directly with the optional extra: pip install \"groundtruth-review[server] @ git+https://github.com/groundtruth-code-review/groundtruth-code-review.git\" export GROUNDTRUTH_DB_URL=\"postgresql://groundtruth:groundtruth@localhost:5432/groundtruth\" export GROUNDTRUTH_INGEST_TOKEN=\"replace-with-strong-random-token\" groundtruth-server # or: uvicorn groundtruth_review.server.app:app --port 8000 Then configure your CI adapter to report runs to it: env: GROUNDTRUTH_INGEST_URL: https://groundtruth-ingest.internal.example/reviews GROUNDTRUTH_INGEST_TOKEN: ${{ secrets.GROUNDTRUTH_INGEST_TOKEN }}"
   },
   {
     "title": "HTTP API reference",
@@ -837,7 +837,7 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "url": "guide/server-mode.html#how-human-in-the-loop-tuning-works",
     "group": "Production",
     "snippet": "On GitHub and GitLab, each inline comment carries a hidden marker ( <!-- groundtruth-review:finding <fp> --> ). On the next push, the…",
-    "content": "On GitHub and GitLab, each inline comment carries a hidden marker ( <!-- groundtruth-review:finding <fp> --> ). On the next push, the adapter reads thumbs-up ( +1 ), thumbs-down ( -1 ), and resolved threads on earlier comments and posts those counts alongside the new review JSON. (Bitbucket Cloud does not expose comment reactions.) Once a repository accumulates at least min_samples findings in a category, GET /recommendations flags categories whose thumbs-down rate exceeds high_fp_threshold and suggests raising min_confidence or narrowing dimensions . Configuration is never mutated automatically — reaction signals are noisy and low-volume, so a human decides whether and how to adjust .groundtruth.yml ."
+    "content": "On GitHub and GitLab, each inline comment carries a hidden marker ( <!-- groundtruth-review:finding <fp> --> ). On the next push, the adapter reads thumbs-up ( +1 ), thumbs-down ( -1 ), and resolved threads on earlier comments and posts those counts alongside the new review JSON. (Bitbucket Cloud does not expose comment reactions.) Once a repository accumulates at least min_samples findings in a category, GET /recommendations flags categories whose thumbs-down rate exceeds high_fp_threshold and suggests raising min_confidence or narrowing dimensions . Configuration is never mutated automatically — your team stays in control of every change to .groundtruth.yml ."
   },
   {
     "title": "Troubleshooting",
@@ -980,7 +980,7 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "section": "Guide",
     "url": "guide/faq.html",
     "group": "Reference",
-    "snippet": "Honest answers on CodeRabbit/Qodo differences, native httpx drivers vs litellm, prompt caching, incremental --since rebases, SARIF vs…",
+    "snippet": "Answers on how Groundtruth compares, model choice, prompt caching, incremental reviews, SARIF and production readiness.",
     "popular": 0
   },
   {
@@ -988,8 +988,8 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "section": "FAQ",
     "url": "guide/faq.html#how-does-groundtruth-compare-to-coderabbit-and-qodo",
     "group": "Reference",
-    "snippet": "They sit on opposite ends of two architectural axes, documented in detail on the comparison section : Context selection: CodeRabbit…",
-    "content": "They sit on opposite ends of two architectural axes, documented in detail on the comparison section : Context selection: CodeRabbit (embedding index + definition/reference map + agent shell tools) and Qodo (agentic grep/diff/file reads + team feedback index) let an agent decide how far to explore. Groundtruth fixes context deterministically in code via Tree-sitter + caller search across 18 file extensions (up to 3 hops) — this can miss dependencies beyond the search depth. Execution & verification: CodeRabbit executes linters and shell checks in an isolated sandbox to confirm suspicions. Groundtruth never executes PR code — it proves structural breaks via Tree-sitter ASTs (Python, TS/JS, Go), optionally ingests --sarif reports from your own CI steps, and puts every LLM claim through quote grounding, line-in-diff checks, and an adversarial cross-provider skeptic with multiplied confidence. Deployment & billing: Groundtruth is MIT-licensed, brings your own key in CI with zero hosted SaaS or per-seat fee, and works offline with Ollama."
+    "snippet": "Groundtruth is built around evidence and ownership. The comparison section links each tool’s own architecture notes. Repeatable context…",
+    "content": "Groundtruth is built around evidence and ownership. The comparison section links each tool’s own architecture notes. Repeatable context: Tree-sitter and caller search select the code by fixed rules across 18 file extensions, following callers up to three steps. The same diff gives the same context. CodeRabbit and Qodo describe agents that decide what to explore. Evidence before posting: Groundtruth proves structural breaks from syntax trees (Python, TS/JS, Go), accepts --sarif reports from your own CI steps, and puts every LLM claim through quote grounding, line-in-diff checks and a skeptic pass that can use a different provider. CodeRabbit describes running linters and checks in an isolated sandbox. Groundtruth reaches its verdict by parsing, so PR code is never executed. Ownership: Groundtruth is MIT-licensed, runs in your CI with your own key and no per-seat fee, and works offline with Ollama."
   },
   {
     "title": "Why is there no litellm or LLM gateway library?",
@@ -1088,19 +1088,19 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "content": "Put your strongest reasoning/coding model on stage 4 ( model ), because a bug never proposed cannot be recovered downstream. Once you see your bill, split verify_model and summary_model onto a fast, cheap model from a different provider (for example, Claude proposing and GPT-4o-mini verifying) so the skeptic does not share the proposer’s training blind spots."
   },
   {
-    "title": "How mature is this?",
+    "title": "What can I use today?",
     "section": "FAQ",
-    "url": "guide/faq.html#how-mature-is-this",
+    "url": "guide/faq.html#what-can-i-use-today",
     "group": "Reference",
-    "snippet": "Alpha. The seven-stage pipeline, native httpx clients, AST proof engine, SARIF ingestion, optional Postgres ingest server, and three SCM…",
-    "content": "Alpha. The seven-stage pipeline, native httpx clients, AST proof engine, SARIF ingestion, optional Postgres ingest server, and three SCM adapters are built and backed by offline package tests, Postgres integration tests, adapter tests, and labeled evaluation cases. Start on one repository, inspect --dry-run output and posted findings, and tune min_confidence before rolling out org-wide."
+    "snippet": "The full seven-stage pipeline, AST proofs, SARIF ingestion, adapters for GitHub, GitLab and Bitbucket Cloud, and the optional Postgres…",
+    "content": "The full seven-stage pipeline, AST proofs, SARIF ingestion, adapters for GitHub, GitLab and Bitbucket Cloud, and the optional Postgres history server. Each is covered by automated tests, and labeled evaluation cases guard review behavior. Version 0.1 installs from source. Start with one repository, look at a --dry-run , then tune min_confidence as you roll out."
   },
   {
-    "title": "What is still missing?",
+    "title": "What is on the roadmap?",
     "section": "FAQ",
-    "url": "guide/faq.html#what-is-still-missing",
+    "url": "guide/faq.html#what-is-on-the-roadmap",
     "group": "Reference",
-    "snippet": "The Bitbucket Data Center webhook receiver + arq queue (Phase 2 of docs/server-mode-design.md ). Automatic mutation of .groundtruth.yml…",
-    "content": "The Bitbucket Data Center webhook receiver + arq queue (Phase 2 of docs/server-mode-design.md ). Automatic mutation of .groundtruth.yml from reaction counts is intentionally omitted so noisy low-sample reactions never silently degrade review thresholds."
+    "snippet": "A webhook receiver for Bitbucket Data Center, designed in docs/server-mode-design.md , and a PyPI package.",
+    "content": "A webhook receiver for Bitbucket Data Center, designed in docs/server-mode-design.md , and a PyPI package."
   }
 ];
