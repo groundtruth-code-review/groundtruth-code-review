@@ -11,7 +11,7 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "section": "Overview",
     "url": "index.html#example",
     "group": "Home",
-    "snippet": "See Claude Opus 5.6 paired with Gemini Helium on a payment retry that hides three bugs across five files."
+    "snippet": "See Claude Opus 5.6 paired with Gemini Helium on real code from a finance app, where corrected payments go missing from spending."
   },
   {
     "title": "How it works",
@@ -188,7 +188,7 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "url": "guide/configuration.html#review-with-a-different-model",
     "group": "Start",
     "snippet": "Code written by one frontier model can be reviewed by another. The review model is your choice and doesn’t depend on what wrote the code.…",
-    "content": "Code written by one frontier model can be reviewed by another. The review model is your choice and doesn’t depend on what wrote the code. If your team writes with Gemini Helium, for example, Claude Opus 5.6 can review every pull request: # Your coding assistant: Gemini Helium (or any other) # Your reviewer: model: anthropic/claude-opus-5-6 model_params: {max_tokens: 16384} # room for the model to reason Set ANTHROPIC_API_KEY in your CI environment and open a pull request. Swap the pair whenever you like: the same line accepts OpenAI, Gemini, Groq, OpenRouter, Azure, NVIDIA NIM or a local Ollama model. See the payment retry example ."
+    "content": "Code written by one frontier model can be reviewed by another. The review model is your choice and doesn’t depend on what wrote the code. If your team writes with Gemini Helium, for example, Claude Opus 5.6 can review every pull request: # Your coding assistant: Gemini Helium (or any other) # Your reviewer: model: anthropic/claude-opus-5-6 model_params: {max_tokens: 16384} # room for the model to reason Set ANTHROPIC_API_KEY in your CI environment and open a pull request. Swap the pair whenever you like: the same line accepts OpenAI, Gemini, Groq, OpenRouter, Azure, NVIDIA NIM or a local Ollama model. See the finance app example ."
   },
   {
     "title": "Verify with a different provider",

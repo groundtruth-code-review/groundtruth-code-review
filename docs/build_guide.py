@@ -463,7 +463,7 @@ rules_file: .groundtruth-rules.md  # markdown rules loaded from --base by defaul
 model: anthropic/claude-opus-5-6
 model_params: {max_tokens: 16384}   # room for the model to reason</code></pre>
       </div>
-      <p>Set <code>ANTHROPIC_API_KEY</code> in your CI environment and open a pull request. Swap the pair whenever you like: the same line accepts OpenAI, Gemini, Groq, OpenRouter, Azure, NVIDIA NIM or a local Ollama model. See the <a href="../index.html#example">payment retry example</a>.</p>
+      <p>Set <code>ANTHROPIC_API_KEY</code> in your CI environment and open a pull request. Swap the pair whenever you like: the same line accepts OpenAI, Gemini, Groq, OpenRouter, Azure, NVIDIA NIM or a local Ollama model. See the <a href="../index.html#example">finance app example</a>.</p>
 
       <h2>Verify with a different provider</h2>
       <p>Three stages call a model, and each can point to a different model and provider:</p>
@@ -1388,7 +1388,7 @@ def landing_search_entries() -> list[dict]:
     """Keep legacy landing page links discoverable alongside the full guide."""
     sections = [
         ("conversation", "GitHub review example", "See how concurrent retries cause duplicate stock reservations and compare the PostgreSQL fix."),
-        ("example", "Cross-model review", "See Claude Opus 5.6 paired with Gemini Helium on a payment retry that hides three bugs across five files."),
+        ("example", "Cross-model review", "See Claude Opus 5.6 paired with Gemini Helium on real code from a finance app, where corrected payments go missing from spending."),
         ("stages", "How it works", "Trace the seven stages from a pull request to a verified comment."),
         ("why", "Confidence simulator", "Adjust proposer and skeptic confidence to see which findings clear min_confidence."),
         ("compared", "Compare review approaches", "How Groundtruth, CodeRabbit, Qodo and Open Code Review select context and check claims."),

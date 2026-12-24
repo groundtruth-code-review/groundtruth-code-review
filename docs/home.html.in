@@ -120,7 +120,7 @@ RETURNING available;</code></pre>
     <div class="intro">
       <div class="overline">Cross-model review</div>
       <h2>Written by one model. Reviewed by another.</h2>
-      <p>Say Gemini Helium writes your code. Claude Opus 5.6 can review it, so the change gets a second opinion from a model that didn’t write it. This pull request adds retries to a payment. It has an idempotency key, a timeout handler and backoff, and it hides three bugs across five files.</p>
+      <p>Say Gemini Helium writes your code. Claude Opus 5.6 can review it, so the change gets a second opinion from a model that didn’t write it. This example uses real code from a household finance app. The change saves corrections from a review screen: you mark a rent payment as housing, not a transfer. The screen says it worked, but the rent never reaches your monthly spending.</p>
     </div>
     <ol class="relay" aria-label="Example cross-model review">
       <li><span>Writes the code</span><b>Gemini Helium</b></li>
@@ -128,88 +128,66 @@ RETURNING available;</code></pre>
       <li><span>Checks the evidence</span><b>Groundtruth</b></li>
     </ol>
     <div class="demo" data-tabs>
-      <div class="tab-list" role="tablist" aria-label="Findings on the payment retry">
-        <button role="tab" id="twice-tab" aria-controls="twice" data-tab="twice" aria-selected="true">Double charge</button>
-        <button role="tab" id="unpaid-tab" aria-controls="unpaid" data-tab="unpaid" aria-selected="false">Unpaid shipment</button>
-        <button role="tab" id="nightly-tab" aria-controls="nightly" data-tab="nightly" aria-selected="false">Broken job</button>
+      <div class="tab-list" role="tablist" aria-label="Findings on the review screen change">
+        <button role="tab" id="stuck-tab" aria-controls="stuck" data-tab="stuck" aria-selected="true">Missing rent</button>
+        <button role="tab" id="siblings-tab" aria-controls="siblings" data-tab="siblings" aria-selected="false">Half a fix</button>
         <button role="tab" id="rejected-tab" aria-controls="rejected" data-tab="rejected" aria-selected="false">Rejected claim</button>
       </div>
-      <div role="tabpanel" id="twice" aria-labelledby="twice-tab" data-panel="twice">
+      <div role="tabpanel" id="stuck" aria-labelledby="stuck-tab" data-panel="stuck">
         <div class="sample">
-          <div class="file-label">payments/charge.py <span>Changed</span></div>
-          <pre><code class="language-diff">+def charge(order, attempts=3):
-+    for attempt in range(attempts):
-+        try:
-+            return capture(order.id, order.total, idempotency_key=str(uuid4()))
-+        except GatewayTimeout:
-+            time.sleep(2 ** attempt)
-+    return None</code></pre>
+          <div class="file-label">confirm_review_items() <span>Added</span></div>
+          <pre><code class="language-diff">+        result = categorize_transaction_and_compile_rule(
++            db, config, tx_id, category=category, create_rule=create_rule
++        )
++        confirmed += 1</code></pre>
+          <div class="file-label">categorize_transaction_and_compile_rule() <span>Unchanged</span></div>
+          <pre><code class="language-sql">UPDATE transactions
+SET category_id = ?,
+    ...
+    is_transfer = CASE WHEN ? = 1 THEN 1 ELSE is_transfer END,</code></pre>
         </div>
         <div class="outcome">
-          <div class="overline">High · charge.py:10 · confidence 0.90</div>
-          <h3>A retry can charge the customer twice</h3>
-          <p>A timeout doesn’t mean the payment failed. <code>uuid4()</code> runs inside the loop, so each retry carries a new key and the gateway treats it as a new payment.</p>
-          <p>Run with one timeout after a successful capture, this code charges $240 for a $120 order. Create the key once per order, before the loop.</p>
-          <a href="REPOURL/blob/main/cases/recall_retry_double_charge_and_unpaid_shipment.json">Inspect the test case ↗</a>
+          <div class="overline">High · vault_api.py:139</div>
+          <h3>A corrected payment is still marked as a transfer</h3>
+          <p>The app leaves transfers out of spending. This <code>CASE</code> can set <code>is_transfer</code> to 1 but never back to 0, so the category changes and the mark stays.</p>
+          <p>We ran this code on three made-up rent payments of $1,850. After the correction, monthly spending still showed $0.</p>
+          <a href="REPOURL/blob/main/cases/recall_corrected_payment_keeps_transfer_flag.json">Inspect the test case ↗</a>
         </div>
       </div>
-      <div role="tabpanel" id="unpaid" aria-labelledby="unpaid-tab" data-panel="unpaid">
+      <div role="tabpanel" id="siblings" aria-labelledby="siblings-tab" data-panel="siblings">
         <div class="sample">
-          <div class="file-label">payments/charge.py <span>Changed</span></div>
-          <pre><code class="language-diff">+        except GatewayTimeout:
-+            time.sleep(2 ** attempt)
-+    return None</code></pre>
-          <div class="file-label">payments/checkout.py <span>Unchanged</span></div>
-          <pre><code class="language-python">def pay(order):
-    return charge(order)</code></pre>
-          <div class="file-label">orders/fulfil.py <span>Unchanged</span></div>
-          <pre><code class="language-python">def place_order(order):
-    receipt = pay(order)
-    ship(order)
-    return receipt</code></pre>
+          <div class="file-label">confirm_review_items() <span>Added</span></div>
+          <pre><code class="language-diff">+                    UPDATE transactions
++                    SET category_id = ?, categorized_by = 'user', confidence = 1.0,
++                        needs_review = 0, review_reason = NULL,
++                        updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
++                    WHERE id != ?</code></pre>
         </div>
         <div class="outcome">
-          <div class="overline">High · charge.py:13 · confidence 0.86</div>
-          <h3>Orders ship without payment</h3>
-          <p>The old code raised an error, which stopped the order. After three timeouts the new code returns <code>None</code>, and <code>place_order()</code> ships anyway.</p>
-          <p>The damage is two calls away, in a file the pull request never touched. Groundtruth follows the callers and puts both files in front of the reviewer.</p>
-          <a href="REPOURL/blob/main/cases/recall_retry_double_charge_and_unpaid_shipment.json">Inspect the test case ↗</a>
-        </div>
-      </div>
-      <div role="tabpanel" id="nightly" aria-labelledby="nightly-tab" data-panel="nightly">
-        <div class="sample">
-          <div class="file-label">payments/gateway.py <span>Changed</span></div>
-          <pre><code class="language-diff">-def capture(order_id, amount):
-+def capture(order_id, amount, *, idempotency_key):</code></pre>
-          <div class="file-label">jobs/settle.py <span>Unchanged</span></div>
-          <pre><code class="language-python">def settle(orders):
-    for order in orders:
-        capture(order.id, order.total)</code></pre>
-        </div>
-        <div class="outcome">
-          <div class="overline">Proven by parsing · gateway.py:8</div>
-          <h3>The nightly settlement job crashes</h3>
-          <p><code>idempotency_key</code> is now required, and <code>settle()</code> doesn’t pass it. Python raises a <code>TypeError</code> on the first order.</p>
-          <p>The parser proves this break from the syntax trees, so it needs no model call.</p>
-          <a href="REPOURL/blob/main/cases/recall_retry_double_charge_and_unpaid_shipment.json">Inspect the test case ↗</a>
+          <div class="overline">High · vault_api.py:155</div>
+          <h3>Fixing the first bug leaves a second one</h3>
+          <p>One correction also updates the merchant’s other payments. That second query sets their category and never touches <code>is_transfer</code>.</p>
+          <p>With only the first bug fixed, one month showed $1,850 and the other two still showed $0. With both fixed, all three were right.</p>
+          <a href="REPOURL/blob/main/cases/recall_corrected_payment_keeps_transfer_flag.json">Inspect the test case ↗</a>
         </div>
       </div>
       <div role="tabpanel" id="rejected" aria-labelledby="rejected-tab" data-panel="rejected">
         <div class="sample">
-          <div class="file-label">payments/charge.py <span>Changed</span></div>
-          <pre><code class="language-diff">+        except GatewayTimeout:
-+            time.sleep(2 ** attempt)</code></pre>
+          <div class="file-label">confirm_review_items() <span>Added</span></div>
+          <pre><code class="language-diff">+                placeholders = ",".join("?" for _ in REVIEW_MODEL_REASONS)
+...
++                           OR (needs_review = 1 AND review_reason IN ({placeholders})));</code></pre>
         </div>
         <div class="outcome">
           <div class="overline">Dropped before posting</div>
-          <h3>“Retry loop blocks the event loop”</h3>
-          <p>It sounds plausible, but <code>charge()</code> is synchronous and none of its callers run an event loop.</p>
+          <h3>“SQL injection through the f-string”</h3>
+          <p>It looks alarming, but the f-string only inserts question marks, one per entry in a fixed list. Every value is passed as a parameter.</p>
           <p>The verification pass rejects the claim, so it never reaches the pull request. Groundtruth records the reason.</p>
-          <a href="REPOURL/blob/main/cases/recall_retry_double_charge_and_unpaid_shipment.json">Inspect the test case ↗</a>
+          <a href="REPOURL/blob/main/cases/recall_corrected_payment_keeps_transfer_flag.json">Inspect the test case ↗</a>
         </div>
       </div>
     </div>
-    <p class="preview-note">Illustrative pull request. The bugs are reproduced by running the code, and the findings replay through Groundtruth’s pipeline from recorded model responses. <a href="guide/configuration.html#review-with-a-different-model">Set up cross-model review →</a></p>
+    <p class="preview-note">Real code and real bugs, with file paths renamed. The pull request is reconstructed, the model pairing is an illustration, and the model responses are written by hand and replayed through Groundtruth’s pipeline. <a href="guide/configuration.html#review-with-a-different-model">Set up cross-model review →</a></p>
   </section>
 
   <section id="quickstart" class="block try">
