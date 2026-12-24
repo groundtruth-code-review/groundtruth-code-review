@@ -1399,6 +1399,10 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Summarize"
     },
     {
+      "id": "scaledown/toolcall-fast",
+      "name": "Toolcall Fast"
+    },
+    {
       "id": "scaledown/toolcall:free",
       "name": "Toolcall (free)"
     },
@@ -1433,6 +1437,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "tencent/hy4-flash",
       "name": "Hy4 flash"
+    },
+    {
+      "id": "tencent/hy4.1-flash",
+      "name": "Hy4.1 flash"
     },
     {
       "id": "thedrummer/cydonia-24b-v4.1",
@@ -1585,6 +1593,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "z-ai/glm-5.3-prime",
       "name": "GLM 5.3 Prime"
+    },
+    {
+      "id": "z-ai/glm-5.3:free",
+      "name": "GLM 5.3 (free)"
     },
     {
       "id": "z-ai/glm-5.3:tee",
