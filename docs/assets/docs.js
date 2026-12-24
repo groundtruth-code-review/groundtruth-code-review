@@ -503,73 +503,6 @@
     });
   }
 
-  // ---- Tabs & Stepper ----
-  function initTabs() {
-    document.querySelectorAll("[data-tabs]").forEach(function (root) {
-      var tabs = Array.prototype.slice.call(root.querySelectorAll("[data-tab]"));
-      var panels = Array.prototype.slice.call(root.querySelectorAll("[data-panel]"));
-      var prevBtn = root.querySelector("[data-step-prev]");
-      var nextBtn = root.querySelector("[data-step-next]");
-      var statusEl = root.querySelector("[data-step-status]");
-      if (!tabs.length || !panels.length) return;
-
-      var activeIndex = 0;
-      tabs.forEach(function (tab, i) {
-        if (tab.classList.contains("is-active") || tab.getAttribute("aria-selected") === "true") {
-          activeIndex = i;
-        }
-      });
-
-      function activate(index, focusTab) {
-        if (index < 0) index = 0;
-        if (index >= tabs.length) index = tabs.length - 1;
-        activeIndex = index;
-        var targetId = tabs[index].getAttribute("data-tab");
-
-        tabs.forEach(function (tab, i) {
-          var isOn = i === index;
-          tab.classList.toggle("is-active", isOn);
-          tab.setAttribute("aria-selected", isOn ? "true" : "false");
-          tab.setAttribute("tabindex", isOn ? "0" : "-1");
-        });
-
-        panels.forEach(function (panel, i) {
-          var panelId = panel.getAttribute("data-panel");
-          var isOn = targetId ? panelId === targetId : i === index;
-          panel.classList.toggle("is-active", isOn);
-          panel.hidden = !isOn;
-        });
-
-        if (prevBtn) prevBtn.disabled = index === 0;
-        if (nextBtn) nextBtn.disabled = index === tabs.length - 1;
-        if (statusEl) statusEl.textContent = "Step " + (index + 1) + " of " + tabs.length;
-        if (focusTab) tabs[index].focus();
-      }
-
-      tabs.forEach(function (tab, i) {
-        tab.addEventListener("click", function () { activate(i, false); });
-        tab.addEventListener("keydown", function (e) {
-          if (e.key === "ArrowRight") {
-            e.preventDefault();
-            activate((i + 1) % tabs.length, true);
-          } else if (e.key === "ArrowLeft") {
-            e.preventDefault();
-            activate((i - 1 + tabs.length) % tabs.length, true);
-          }
-        });
-      });
-
-      if (prevBtn) {
-        prevBtn.addEventListener("click", function () { activate(activeIndex - 1, false); });
-      }
-      if (nextBtn) {
-        nextBtn.addEventListener("click", function () { activate(activeIndex + 1, false); });
-      }
-
-      activate(activeIndex, false);
-    });
-  }
-
   // ---- Interactive Confidence-Multiplication Simulator ----
   function initGateSim() {
     document.querySelectorAll("[data-gate-sim]").forEach(function (sim) {
@@ -1265,46 +1198,7 @@
     });
   }
 
-  function initReviewPreview() {
-    var preview = document.querySelector(".review-preview");
-    if (!preview) return;
-    var image = preview.querySelector("img");
-    var still = image.getAttribute("src");
-    var toggle = preview.querySelector("[data-motion]");
-    var motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    var observer;
-    var playing = false;
-
-    function show(animate) {
-      if (observer) observer.disconnect();
-      playing = animate;
-      image.src = playing ? image.dataset.animation : still;
-      toggle.classList.toggle("playing", playing);
-      toggle.textContent = playing ? "Full thread" : "Play animation";
-    }
-
-    toggle.hidden = false;
-    toggle.addEventListener("click", function () { show(!playing); });
-    image.addEventListener("error", function () {
-      if (playing) {
-        show(false);
-        toggle.hidden = true;
-      }
-    });
-    motion.addEventListener("change", function () {
-      if (motion.matches) show(false);
-    });
-    // Start when the thread enters view, so the reader sees the question first.
-    if (!motion.matches && "IntersectionObserver" in window) {
-      observer = new IntersectionObserver(function (entries) {
-        if (entries.some(function (entry) { return entry.intersectionRatio >= 0.45; })) show(true);
-      }, { threshold: 0.45 });
-      observer.observe(image);
-    }
-  }
-
   document.addEventListener("DOMContentLoaded", function () {
-    initReviewPreview();
     initThemeToggle();
     enhanceCodeBlocks();
     document.querySelectorAll("pre code, .tablewrap").forEach(function (region) {
@@ -1314,7 +1208,6 @@
     openDetailsForHash();
     buildScrollspy();
     initMobileSidebar();
-    initTabs();
     initGateSim();
     initConfigBuilder();
     initSearch();

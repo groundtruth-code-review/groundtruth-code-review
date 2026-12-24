@@ -29,14 +29,17 @@ pre div { padding:0 20px; white-space:pre; } pre .a { background:#173225; color:
 .item { padding:13px 18px; font-size:17px; color:var(--text); } .item small { display:block; font-size:14px; color:var(--muted); }
 .row { position:relative; display:grid; grid-template-columns:480px 1fr 116px; gap:22px; align-items:center; padding:0 22px; height:104px; border-top:1px solid var(--line); } .row:first-child { border:0; }
 .row h4 { font-size:18px; line-height:1.3; color:var(--text); font-weight:580; } .row small { font-size:14px; color:var(--muted); } .row p { font-size:17px; line-height:1.4; } .row .pill { justify-self:end; font-size:15px; }
-.inline { border-top:1px solid var(--line); padding:14px 20px; background:#1a1c20; } .inline h4 { color:var(--text); font-size:17.5px; line-height:1.35; margin:5px 0; font-weight:580; } .inline p { font-size:15px; line-height:1.4; color:var(--muted); } .inline .m { font-size:14px; color:var(--muted); display:flex; } .inline .m b { color:var(--red); margin-right:6px; }
+.inline { border-top:1px solid var(--line); padding:9px 20px 11px; background:#1a1c20; } .inline h4 { color:var(--text); font-size:17.5px; line-height:1.35; margin:5px 0; font-weight:580; } .inline p { font-size:15px; line-height:1.4; color:var(--muted); } 
 .tight pre { font-size:14.5px; line-height:1.5; padding:7px 0; } .tight .file { padding:6px 20px; }
+.pay { display:grid; grid-template-columns:150px 1fr 110px 260px; align-items:center; padding:24px 22px; border-top:1px solid var(--line); font-size:19px; } .pay b { color:var(--text); font-weight:580; } .pay em { font-style:normal; font-size:15.5px; }
+.five .row { height:86px; grid-template-columns:440px 1fr 112px; }
+.bar { padding:15px 20px; display:grid; grid-template-columns:1fr auto; gap:9px; font-size:18px; } .bar b { font-size:21px; } .bar i { grid-column:1/-1; height:10px; border-radius:6px; background:#2a2b30; overflow:hidden; } .bar u { display:block; height:100%; background:var(--green); }
 svg.links { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; } svg.links path { fill:none; stroke:var(--orange); stroke-width:2.5; }
 .stack { position:relative; } .stack > .alt { position:absolute; right:0; top:0; }
 .spin { display:inline-block; width:17px; height:17px; border:3px solid #54443b; border-top-color:var(--orange); border-radius:50%; }
 </style>
 <div id="rail"><img src="../docs/assets/mark.svg" alt=""><b>Groundtruth</b></div>
-<div id="film"></div><div id="cap"></div><div id="note">Simulated demo. The pull request and model replies are made up; the results come from Groundtruth’s own pipeline.</div>
+<div id="film"></div><div id="cap"></div><div id="note">Simulated demo, based on real app code. The pull request is reconstructed and the model replies are made up.</div>
 <script src="run.js"></script>
 <script>
 // Every element with data-at="s" appears s seconds into its scene; data-to="s"
@@ -45,56 +48,66 @@ svg.links { position:absolute; inset:0; width:100%; height:100%; pointer-events:
 const R = window.RUN, F = R.files, [first, second] = R.runs;
 const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
 const tidy = s => esc(s).replace(/`/g,"");
-const hunk = (diff, file, keep = () => true) => diff.split("diff --git ").find(p => p.startsWith(`a/${file} `))
-  .split("\n").slice(1).filter(l => /^[+-](?![+-])/.test(l) && l.trim().length > 1 && keep(l))
-  .map(l => `<div class="${l[0] === "+" ? "a" : "d"}">${esc(l)}</div>`).join("");
-const src = (text, mark) => text.trim().split("\n").filter(l => l && !/^(from|import)/.test(l))
-  .map(l => `<div class="${mark && l.includes(mark) ? "hit" : ""}">${esc(l)}</div>`).join("");
 const find = (list, words) => { const f = list.find(x => x.title.includes(words)); if (!f) throw Error(words); return f; };
-const crash = find(first.outcome.findings, "Guest orders crash"), broke = find(first.outcome.findings, "changed its signature");
-const unquoted = find(first.outcome.dropped, "session"), unreal = find(first.outcome.dropped, "validation");
-if (unquoted.dropped_at !== "hallucination" || unreal.dropped_at !== "low_confidence" || second.resolved_threads !== 2) throw Error("the recorded run no longer matches the film");
-const hasContext = p => first.context.some(c => c.startsWith(p) && c.includes("caller of"));
-if (!hasContext("shop/receipts.py") || !hasContext("jobs/reorder.py")) throw Error("missing caller");
-const brokeTitle = "create_order() needs an email, but the reorder job doesn’t pass one";
+const V = "app/vault_api.py", found = first.outcome.findings, lost = first.outcome.dropped;
+const stuck = find(found, "never clears"), siblings = find(found, "same merchant"), broke = find(found, "changed its signature");
+const unquoted = find(lost, "silently"), unreal = find(lost, "SQL injection");
+const { before, first_bug_only: half, after } = R.result, usd = n => "$" + n.toLocaleString("en-US");
+const check = (ok, what) => { if (!ok) throw Error("the recorded run no longer matches the film: " + what); };
+check(unquoted.dropped_at === "hallucination" && unreal.dropped_at === "low_confidence" && second.resolved_threads === 3, "review");
+check(first.context.some(c => c.startsWith("app/assistant.py") && c.includes("caller of")), "caller");
+check(before.confirmed === 3 && before.spending.every(n => n === 0) && before.assistant_error && !after.assistant_error, "before");
+check(half.spending.join() === "1850,0,0" && after.spending.every(n => n === 1850), "after");
+const brokeTitle = "The assistant’s call is missing the new source argument";
+const lines = (file, stage, from, to) => { const all = F[stage][file].split("\n"), a = all.findIndex(l => l.includes(from)), b = all.findIndex((l, n) => n >= a && l.includes(to)); check(a >= 0 && b >= a, from); return all.slice(a, b + 1); };
+const code = (ls, mark) => { const pad = Math.min(...ls.filter(l => l.trim()).map(l => l.search(/\S/))); return ls.map(l => `<div class="${mark && l.includes(mark) ? "hit" : ""}">${esc(l.slice(pad)) || " "}</div>`).join(""); };
+const patch = ls => ls.map(l => `<div class="${l[0] === "+" ? "a" : "d"}">${l[0]} ${esc(l.slice(1).trim())}</div>`).join("");
+const changed = (diff, file, re) => diff.split("diff --git ").find(p => p.startsWith(`a/${file} `)).split("\n").filter(l => /^[+-](?![+-])/.test(l) && re.test(l));
+const long = first.diff.split("diff --git ").find(p => p.startsWith(`a/${V} `)).split("\n").slice(3);
+const added = first.diff.split("\n").filter(l => /^\+(?!\+)/.test(l)).length, removed = first.diff.split("\n").filter(l => /^-(?!-)/.test(l)).length;
+const months = ["September", "October", "November"];
+const bars = (label, r, at, tone) => `<div class="card" style="width:350px" data-at="${at}"><div class="head"><strong style="font-size:18px">${label}</strong></div>${months.map((m, i) => `<div class="bar"><span>${m}</span><b style="color:var(--${r.spending[i] ? "green" : "red"})">${usd(r.spending[i])}</b><i><u data-grow="${at + .5 + i * .25}" data-w="${r.spending[i] / 1850}"></u></i></div>`).join("")}</div>`;
 
 const SCENES = [
- { len:4.5, step:-1, cap:"", html:`<div class="big"><img src="../docs/assets/mark.svg" data-at="0"><h1 data-at=".2">How Groundtruth reviews<br>a pull request</h1><p data-at=".9">Written by one model. Reviewed by another.</p></div>` },
- { len:9, step:0, cap:"A pull request adds guest checkout. Gemini Helium wrote the code.", html:`
-  <div class="card tight" style="width:900px" data-at="0"><div class="head"><span class="pill open">Open</span><strong>Add guest checkout</strong><span>#1</span><span class="r pill o" data-at=".8">Written with Gemini Helium</span></div>
-  <div data-at="1.4"><div class="file">shop/customers.py</div><pre>${hunk(first.diff,"shop/customers.py")}</pre></div>
-  <div data-at="2.6"><div class="file">shop/orders.py</div><pre>${hunk(first.diff,"shop/orders.py")}</pre></div>
-  <div data-at="3.8"><div class="file">shop/checkout.py</div><pre>${hunk(first.diff,"shop/checkout.py", l => /def checkout|validate_email\(|= create_order/.test(l))}</pre></div></div>` },
- { len:7.5, step:1, cap:"That starts Groundtruth in your own CI, with your own API key.", html:`
+ { len:4, step:-1, cap:"", html:`<div class="big"><img src="../docs/assets/mark.svg" data-at="0"><h1 data-at=".2">How Groundtruth reviews<br>a pull request</h1><p data-at=".9">Written by one model. Reviewed by another.</p></div>` },
+ { len:10, step:0, cap:"A finance app filed three rent payments as transfers. You correct them on its review screen.", html:`
+  <div class="card" style="width:980px" data-at="0"><div class="head"><strong>Review payments</strong><span class="r">Transfers don’t count as spending</span></div>
+  ${months.map((m, i) => `<div class="pay"><span>${m} 1</span><b>Oak Street Properties</b><span>${usd(1850)}</span><span class="stack" style="height:30px"><em class="pill x alt" data-at="0" data-to="${4 + i * .5}">Transfers &amp; CC Payments</em><em class="pill g alt" data-at="${4.2 + i * .5}">${esc(before.categories[i])}</em></span></div>`).join("")}</div>` },
+ { len:12, step:0, cap:"Gemini Helium writes the code that saves those corrections. It looks fine at a glance.", html:`
+  <div class="card tight" style="width:1040px;height:470px" data-at="0"><div class="head"><span class="pill open">Open</span><strong>Save corrections from the review screen</strong><span class="r mono" style="color:var(--green)">+${added}</span><span class="mono" style="color:var(--red)">−${removed}</span><span class="pill o">Written with Gemini Helium</span></div>
+  <div class="file" style="position:relative;z-index:1">${V}</div><div style="height:380px;overflow:hidden"><pre data-scroll="1.6" data-over="8.6" data-view="380" style="font-size:14px">${long.map(l => `<div class="${l[0] === "+" ? "a" : l[0] === "-" ? "d" : ""}">${esc(l) || " "}</div>`).join("")}</pre></div></div>` },
+ { len:7, step:1, cap:"Opening the pull request starts Groundtruth in your own CI, with your own API key.", html:`
   <div class="card" style="width:560px" data-at="0"><div class="file">.github/workflows/groundtruth.yml</div><pre style="font-size:15px"><div>on: pull_request</div><div>...</div><div>- uses: groundtruth-code-review/</div><div>    groundtruth-code-review/adapters/github@main</div><div>  with:</div><div class="hit">    model: ${esc(first.outcome.model)}</div><div>  env:</div><div>    ANTHROPIC_API_KEY: \${{ secrets... }}</div></pre></div>
-  <div class="card" style="width:470px" data-at="1.2"><div class="head"><strong>Checks</strong></div><div class="item" style="display:flex;align-items:center;gap:14px;height:86px"><i class="spin" data-spin></i><div>Groundtruth review<small><span>Running on pull request #1</span></small></div></div></div>` },
- { len:11.5, step:2, cap:"It looks up the code that depends on the change, even in files the pull request didn’t touch.", html:`
-  <svg class="links" viewBox="0 0 1184 504"><path data-draw="2.6" d="M 520 135 L 662 135"/><path data-draw="4.6" d="M 520 356 L 662 356"/></svg>
-  <div style="position:absolute;left:0;top:44px;width:520px;height:182px" class="card" data-at="0"><div class="file">shop/customers.py <i>Changed</i></div><pre>${src(F.change["shop/customers.py"],"return None")}</pre></div>
-  <div style="position:absolute;left:0;top:300px;width:520px;height:112px" class="card" data-at=".5"><div class="file">shop/orders.py <i>Changed</i></div><pre>${src(F.change["shop/orders.py"].split("\n").filter(l => !l.includes("return")).join("\n"),"def create_order")}</pre></div>
-  <div style="position:absolute;right:0;top:44px;width:522px;height:182px" class="card" data-at="3.2"><div class="file">shop/receipts.py <i style="color:var(--orange)">Not in this pull request</i></div><pre style="font-size:15px">${src(F.base["shop/receipts.py"],"customer.email")}</pre></div>
-  <div style="position:absolute;right:0;top:300px;width:522px;height:166px" class="card" data-at="5.2"><div class="file">jobs/reorder.py <i style="color:var(--orange)">Not in this pull request</i></div><pre style="font-size:15px">${src(F.base["jobs/reorder.py"],"create_order")}</pre></div>` },
- { len:10.5, step:3, cap:"Claude Opus 5.6 reads the change with that code and suggests findings. The parser adds one it can prove.", html:`
-  <div class="col" style="width:250px"><div class="card item" data-at="0">The change<small>3 files</small></div><div class="card item" data-at=".4">Related code<small>2 callers from other files</small></div></div>
-  <div class="col"><div class="card model" data-at="1.1"><small>Reviews the change</small><b>Claude Opus 5.6</b></div><div class="card model" style="border-color:#2f6349" data-at="5.4"><small>Checks calls, no model</small><b>Parser</b></div></div>
-  <div class="col" style="width:560px">${[[crash.title,crash,2.6],[unreal.title,unreal,3.3],[unquoted.title,unquoted,4]].map(([t,f,a]) => `<div class="card item" data-at="${a}">${tidy(t)}<small class="mono">${f.file}</small></div>`).join("")}<div class="card item" style="border-color:#2f6349" data-at="6.6">${brokeTitle}<small class="mono">${broke.file}</small></div></div>` },
- { len:17, step:4, cap:"Each finding has to hold up against the code. Here, two don’t.", html:`
-  <div class="card" style="width:1130px" data-at="0">
-  ${[[unquoted.title,unquoted,1.2,"The code it quotes isn’t in the change.","Dropped"],
-     [unreal.title,unreal,4.4,`Second pass: ${tidy(unreal.reason)}`,"Dropped"],
-     [crash.title,crash,8,`Second pass agrees: ${tidy(R.verdicts[crash.title])}`,"Kept "+crash.confidence.toFixed(2)],
-     [brokeTitle,broke,11.4,"Proven by parsing. No second pass needed.","Kept "+broke.confidence.toFixed(2)]]
-   .map(([t,f,a,why,res]) => `<div class="row"><div ${res==="Dropped"?`data-dim="${a+1}"`:""}><h4>${tidy(t)}</h4><small class="mono">${f.file}</small></div><p data-at="${a}">${why}</p><span class="pill ${res==="Dropped"?"x":"g"}" data-at="${a+1}">${res}</span></div>`).join("")}</div>` },
- { len:11.5, step:5, cap:"Only the verified findings are posted, each on the line that caused it.", html:`
-  <div class="card" style="width:1000px" data-at="0"><div class="head"><strong>Groundtruth review</strong><span class="r">2 verified findings</span></div>
-  <div data-at="1"><div class="file">${crash.file}</div><pre><div class="a">+${esc(crash.quoted_code)}</div></pre><div class="inline" data-at="1.6"><div class="m"><b>HIGH</b> ${crash.category} · confidence ${crash.confidence.toFixed(2)}</div><h4>${tidy(crash.title)}</h4><p>${tidy(crash.explanation)}</p></div></div>
-  <div data-at="4.6"><div class="file">${broke.file}</div><pre><div class="a">+${esc(broke.quoted_code)}</div></pre><div class="inline" data-at="5.2"><div class="m"><b>HIGH</b> ${broke.category} · confidence ${broke.confidence.toFixed(2)}</div><h4>${tidy(broke.title)}</h4></div></div></div>` },
- { len:11, step:6, cap:"Push a fix, and Groundtruth reviews again and resolves both threads.", html:`
-  <div class="card" style="width:610px" data-at="0"><div class="head"><strong>Use the order’s email</strong><span class="r">New commit</span></div><div class="file">shop/receipts.py</div><pre style="font-size:14.5px">${hunk(second.diff,"shop/receipts.py", l => /send\(|find_customer\(/.test(l))}</pre><div class="file">jobs/reorder.py</div><pre style="font-size:14.5px">${hunk(second.diff,"jobs/reorder.py")}</pre></div>
-  <div class="col" style="width:520px"><div class="card item" data-at="2" style="display:flex;gap:14px;align-items:center;height:64px">Groundtruth review<span class="stack" style="margin-left:auto;width:90px;height:28px"><i class="spin alt" data-spin data-at="2" data-to="4.2"></i><span class="pill g alt" data-at="4.4">Passed</span></span></div>
-  <div class="card item" data-at="5.2" style="display:flex;gap:12px;align-items:center"><div data-dim="5.2">${tidy(crash.title)}</div><span class="pill g" style="margin-left:auto">Resolved</span></div>
-  <div class="card item" data-at="6" style="display:flex;gap:12px;align-items:center"><div data-dim="6">${brokeTitle}</div><span class="pill g" style="margin-left:auto">Resolved</span></div></div>` },
- { len:5.5, step:7, cap:"", html:`<div class="big"><img src="../docs/assets/mark.svg" data-at="0"><h1 data-at=".2">AI code review,<br>backed by evidence<span style="color:var(--orange)">.</span></h1><p data-at=".9">Open source. Your CI, your choice of model.</p></div>` },
+  <div class="card" style="width:470px" data-at="1.2"><div class="head"><strong>Checks</strong></div><div class="item" style="display:flex;align-items:center;gap:14px;height:86px"><i class="spin" data-spin></i><div>Groundtruth review<small>Running on the new pull request</small></div></div></div>` },
+ { len:14, step:2, cap:"It gathers the code around the change: what it calls, and who else calls that.", html:`
+  <svg class="links" viewBox="0 0 1184 504"><path data-draw="2.2" d="M 560 120 L 624 120"/><path data-draw="7" d="M 904 268 L 904 318"/></svg>
+  <div style="position:absolute;left:0;top:20px;width:560px" class="card" data-at="0"><div class="file">confirm_review_items() <i>New</i></div><pre style="font-size:14.5px">${code(lines(V,"change","        result = categorize_transaction","        confirmed += 1"),"categorize_transaction")}</pre></div>
+  <div style="position:absolute;left:0;top:226px;width:560px" class="card" data-at=".5"><div class="file">confirm_review_items() <i>New, further down</i></div><pre style="font-size:14px">${code(lines(V,"change","                    SET category_id = ?, categorized_by","                    WHERE id != ?"))}</pre></div>
+  <div style="position:absolute;right:0;top:20px;width:560px;height:248px" class="card" data-at="2.8"><div class="file">categorize_transaction_and_compile_rule()</div><pre style="font-size:14px">${code([...lines(V,"change","            UPDATE transactions","                merchant_clean = ?,"),"                ...",...lines(V,"change","                is_transfer = CASE","            WHERE id = ?")],"is_transfer = CASE")}</pre></div>
+  <div style="position:absolute;right:0;top:318px;width:560px" class="card" data-at="7.6"><div class="file">app/assistant.py <i style="color:var(--orange)">Not in this pull request</i></div><pre style="font-size:13.5px">${code(lines("app/assistant.py","base","        return categorize_transaction","        )"),"return categorize")}</pre></div>` },
+ { len:12, step:3, cap:"Claude Opus 5.6 reads it all and suggests four findings. The parser adds one it can prove.", html:`
+  <div class="col" style="width:250px"><div class="card item" data-at="0">The change<small>+${added} −${removed} lines</small></div><div class="card item" data-at=".4">Related code<small>From ${new Set(first.context.map(c => c.split("#")[0])).size - 2} other files</small></div></div>
+  <div class="col"><div class="card model" data-at="1.1"><small>Reviews the change</small><b>Claude Opus 5.6</b></div><div class="card model" style="border-color:#2f6349" data-at="6"><small>Checks calls, no model</small><b>Parser</b></div></div>
+  <div class="col" style="width:580px">${[[stuck,2.4],[siblings,3.1],[unreal,3.8],[unquoted,4.5]].map(([f,a]) => `<div class="card item" data-at="${a}">${tidy(f.title)}</div>`).join("")}<div class="card item" style="border-color:#2f6349" data-at="7">${brokeTitle}</div></div>` },
+ { len:20, step:4, cap:"Each finding has to hold up against the code. Here, two don’t.", html:`
+  <div class="card five" style="width:1150px" data-at="0">
+  ${[[unquoted.title,1.2,"The code it quotes isn’t in the change.","Dropped"],
+     [unreal.title,4.4,`Second pass: ${tidy(unreal.reason)}`,"Dropped"],
+     [stuck.title,8,`Second pass agrees: ${tidy(R.verdicts[stuck.title])}`,"Kept "+stuck.confidence.toFixed(2)],
+     [siblings.title,11.2,`Second pass agrees: ${tidy(R.verdicts[siblings.title])}`,"Kept "+siblings.confidence.toFixed(2)],
+     [brokeTitle,14.4,"Proven by parsing. No second pass needed.","Kept "+broke.confidence.toFixed(2)]]
+   .map(([t,a,why,res]) => `<div class="row"><div ${res==="Dropped"?`data-dim="${a+1}"`:""}><h4>${tidy(t)}</h4></div><p data-at="${a}">${why}</p><span class="pill ${res==="Dropped"?"x":"g"}" data-at="${a+1}">${res}</span></div>`).join("")}</div>` },
+ { len:13, step:5, cap:"Only the three verified findings are posted, each on the line it’s about.", html:`
+  <div class="card tight" style="width:1080px" data-at="0"><div class="head"><strong>Groundtruth review</strong><span class="r">${found.length} verified findings</span></div>
+  ${[[stuck,tidy(stuck.title),tidy(stuck.explanation),1],[siblings,tidy(siblings.title),tidy(siblings.explanation),4.4],[broke,brokeTitle,"",7.6]].map(([f,t,why,a]) => `<div data-at="${a}"><div class="file">${f.file}:${f.line}<i><b style="color:var(--red)">HIGH</b> · confidence ${f.confidence.toFixed(2)}</i></div><pre><div class="a">+ ${esc(f.quoted_code.trim())}</div></pre><div class="inline"><h4>${t}</h4>${why ? `<p>${why}</p>` : ""}</div></div>`).join("")}</div>` },
+ { len:12, step:6, cap:"Push a fix, and Groundtruth reviews again and resolves all three threads.", html:`
+  <div class="card tight" style="width:700px" data-at="0"><div class="head"><strong>Clear the transfer flag</strong><span class="r">New commit</span></div>
+  <div class="file">${V} <i>Both updates</i></div><pre style="font-size:13px">${patch(changed(second.diff,V,/^\+\s+is_transfer = CASE/))}</pre>
+  <div class="file">app/assistant.py</div><pre style="font-size:13px">${patch(changed(second.diff,"app/assistant.py",/create_rule=/))}</pre></div>
+  <div class="col" style="width:450px"><div class="card item" data-at="2" style="display:flex;gap:14px;align-items:center;height:64px">Groundtruth review<span class="stack" style="margin-left:auto;width:90px;height:28px"><i class="spin alt" data-spin data-at="2" data-to="4.2"></i><span class="pill g alt" data-at="4.4">Passed</span></span></div>
+  ${[tidy(stuck.title),tidy(siblings.title),brokeTitle].map((t,i) => `<div class="card item" data-at="${5.2+i*.7}" style="display:flex;gap:12px;align-items:center;font-size:16px"><div data-dim="${5.2+i*.7}">${t}</div><span class="pill g" style="margin-left:auto">Resolved</span></div>`).join("")}</div>` },
+ { len:11, step:6, cap:"The rent now shows up in monthly spending. Fixing only the first bug would have missed two months.", html:`${bars("As first written",before,0)}${bars("First bug fixed",half,2.4)}${bars("After the full fix",after,4.8)}` },
+ { len:5, step:7, cap:"", html:`<div class="big"><img src="../docs/assets/mark.svg" data-at="0"><h1 data-at=".2">AI code review,<br>backed by evidence<span style="color:var(--orange)">.</span></h1><p data-at=".9">Open source. Your CI, your choice of model.</p></div>` },
 ];
 const STEPS = ["Pull request","CI","Context","Review","Evidence","Comments","Fix"];
 const rail = document.getElementById("rail"), film = document.getElementById("film"), cap = document.getElementById("cap");
@@ -116,6 +129,8 @@ window.seek = t => {
     s.el.querySelectorAll("[data-dim]").forEach(e => { e.style.opacity = 1 - .5 * ease((x - e.dataset.dim) / .5); });
     s.el.querySelectorAll("[data-draw]").forEach(e => { e.style.strokeDashoffset = e.getTotalLength() * (1 - ease((x - e.dataset.draw) / .7)); });
     s.el.querySelectorAll("[data-spin]").forEach(e => { e.style.rotate = `${x * 360}deg`; });
+    s.el.querySelectorAll("[data-grow]").forEach(e => { e.style.width = 100 * e.dataset.w * ease((x - e.dataset.grow) / .8) + "%"; });
+    s.el.querySelectorAll("[data-scroll]").forEach(e => { const p = Math.min(1, Math.max(0, (x - e.dataset.scroll) / e.dataset.over)); e.style.transform = `translateY(${-(p * p * (3 - 2 * p)) * (e.offsetHeight - e.dataset.view)}px)`; });
     cap.textContent = s.cap; cap.style.opacity = Math.min(fade, ease((x - .15) / .4));
     rail.style.opacity = s.step < 0 || s.step > 6 ? 0 : 1;
     [...rail.querySelectorAll("span")].forEach((e, i) => { e.className = i === s.step ? "on" : i < s.step ? "done" : ""; });

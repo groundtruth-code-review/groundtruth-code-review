@@ -1,9 +1,13 @@
 """Record the review shown in the product video.
 
-Builds a small shop repo in a temp folder, then runs Groundtruth's own pipeline
+Puts the sample app in a temporary git repo, then runs Groundtruth's own pipeline
 and GitHub publisher on it twice: once on the pull request, once after the fix.
-Only two things are stand-ins: the model's replies (written by hand below) and
-GitHub itself (kept in memory). Everything else the video shows is real output.
+The model's replies are written by hand below and GitHub is kept in memory.
+
+sample/ is code from a household finance app, cut down, with paths renamed. The
+two transfer flag bugs are the app's own. The pull request is reconstructed, and
+its new required `source` argument was added for the demo. The app's database and
+rule engine are small stand-ins.
 
     python demo/record_run.py    # writes demo/run.js
 """
@@ -28,126 +32,113 @@ from groundtruth_review.llm.client import LlmClient  # noqa: E402
 
 MODEL = "anthropic/claude-opus-5-6"
 
-BASE = {
-    "shop/customers.py": '''from shop.db import customers
+SAMPLE = HERE / "sample"
 
 
-def find_customer(order):
-    return customers.get(order.customer_id)
-''',
-    "shop/orders.py": '''from shop.db import orders
+def layer(name: str) -> dict[str, str]:
+    root = SAMPLE / name
+    return {str(p.relative_to(root)): p.read_text() for p in sorted(root.rglob("*.py"))}
 
 
-def create_order(cart, customer_id):
-    return orders.insert(cart=cart, customer_id=customer_id)
-''',
-    "shop/checkout.py": '''from shop.orders import create_order
-from shop.payments import charge
-from shop.receipts import send_receipt
+BASE, CHANGE, FIX = layer("base"), layer("change"), layer("fix")
+VAULT = "app/vault_api.py"
 
-
-def checkout(cart, card, customer_id):
-    order = create_order(cart, customer_id)
-    charge(card, order.total)
-    send_receipt(order)
-    return order
-''',
-    "shop/receipts.py": '''from shop.customers import find_customer
-from shop.mail import send
-
-
-def send_receipt(order):
-    customer = find_customer(order)
-    send(customer.email, "Your receipt", order.total)
-''',
-    "jobs/reorder.py": '''from shop.orders import create_order
-
-
-def run(subscriptions):
-    for sub in subscriptions:
-        create_order(sub.cart, sub.customer_id)
-''',
+# The fix, without its change to the second UPDATE.
+HALF_FIX = {
+    **FIX,
+    VAULT: FIX[VAULT].replace(
+        " " * 24 + "is_transfer = CASE WHEN ? = 1 OR transfer_pair_id IS NOT NULL THEN 1 ELSE 0 END,\n", ""
+    ).replace('(cat_id, result["is_transfer"], tx_id', "(cat_id, tx_id"),
 }
 
-CHANGE = {
-    "shop/customers.py": '''from shop.db import customers
+STUCK = "Correcting a payment never clears its transfer flag"
+SIBLINGS = "Other payments from the same merchant keep the old transfer flag"
+INJECTION = "SQL injection through the f-string in the UPDATE"
+SWALLOWED = "Failed updates are silently ignored"
 
 
-def find_customer(order):
-    if order.customer_id is None:
-        return None  # guest checkout
-    return customers.get(order.customer_id)
-''',
-    "shop/orders.py": '''from shop.db import orders
+def finding(quote: str, category: str, confidence: float, title: str, explanation: str) -> dict:
+    lines = CHANGE[VAULT].splitlines()
+    start = next(i for i, text in enumerate(lines) if text.startswith("def confirm_review_items"))
+    # A quote that isn't in the file gets a made-up line number, as a model would give it.
+    line = next((i for i, text in enumerate(lines, 1) if i > start and quote in text), start + 40)
+    return {
+        "file": VAULT, "line": line, "category": category, "severity": "high", "confidence": confidence,
+        "title": title, "explanation": explanation, "suggested_fix": None,
+        "quoted_code": lines[line - 1] if quote in lines[line - 1] else quote,
+    }
 
-
-def create_order(cart, customer_id, email):
-    return orders.insert(cart=cart, customer_id=customer_id, email=email)
-''',
-    "shop/checkout.py": '''from shop.forms import validate_email
-from shop.orders import create_order
-from shop.payments import charge
-from shop.receipts import send_receipt
-
-
-def checkout(cart, card, email, customer_id=None):
-    validate_email(email)
-    order = create_order(cart, customer_id, email)
-    charge(card, order.total)
-    send_receipt(order)
-    return order
-''',
-}
-
-FIX = {
-    "shop/receipts.py": '''from shop.mail import send
-
-
-def send_receipt(order):
-    send(order.email, "Your receipt", order.total)
-''',
-    "jobs/reorder.py": '''from shop.orders import create_order
-
-
-def run(subscriptions):
-    for sub in subscriptions:
-        create_order(sub.cart, sub.customer_id, sub.email)
-''',
-}
-
-CRASH = "Guest orders crash after payment, when the receipt is sent"
-EMAIL = "Guest email is used without validation"
-SESSION = "Guest email is stored in the session in plain text"
 
 FINDINGS = [
-    {
-        "file": "shop/customers.py", "line": 6, "category": "correctness", "severity": "high",
-        "confidence": 0.96, "title": CRASH,
-        "explanation": "find_customer() now returns None for guests, but send_receipt() reads "
-        "customer.email. The card is already charged by then.",
-        "quoted_code": "        return None  # guest checkout", "suggested_fix": None,
-    },
-    {
-        "file": "shop/checkout.py", "line": 9, "category": "security", "severity": "medium",
-        "confidence": 0.8, "title": EMAIL,
-        "explanation": "The address goes straight into the order.",
-        "quoted_code": "    order = create_order(cart, customer_id, email)", "suggested_fix": None,
-    },
-    {
-        "file": "shop/checkout.py", "line": 8, "category": "security", "severity": "high",
-        "confidence": 0.85, "title": SESSION,
-        "explanation": "Session data is readable by the browser.",
-        "quoted_code": '    session["guest_email"] = email', "suggested_fix": None,
-    },
+    finding(
+        "result = categorize_transaction_and_compile_rule(", "correctness", 0.96, STUCK,
+        "The UPDATE it calls can set is_transfer to 1 but never back to 0, so a corrected payment "
+        "still counts as a transfer.",
+    ),
+    finding(
+        "SET category_id = ?, categorized_by", "correctness", 0.94, SIBLINGS,
+        "This second UPDATE changes their category and leaves is_transfer as it was.",
+    ),
+    finding("IN ({placeholders})", "security", 0.8, INJECTION, "The query is built with an f-string."),
+    finding("except Exception: pass", "correctness", 0.85, SWALLOWED, "Errors are caught and dropped."),
 ]
 VERDICTS = {
-    CRASH: (True, 0.96, "send_receipt() reads customer.email with no check for None."),
-    EMAIL: (False, 0.95, "checkout() calls validate_email(email) one line earlier."),
+    STUCK: (True, 0.96, "The CASE has no branch that writes 0."),
+    SIBLINGS: (True, 0.95, "is_transfer is missing from the SET list."),
+    INJECTION: (False, 0.95, "The f-string only inserts \"?\" marks. Every value is a parameter."),
 }
 SUMMARY = (
-    "Guest checkout breaks two places this pull request does not touch: "
-    "sending receipts and the subscription reorder job."
+    "Corrected payments keep their transfer flag in two separate updates, "
+    "and the assistant still calls the old function signature."
 )
+
+# Three rent payments the AI filed as transfers. The user corrects the first on
+# the review screen, and the app applies it to the other two.
+TRY_IT = """
+import json
+from app.config import AppConfig
+from app.db import FinanceDatabase
+from app import assistant, vault_api
+db = FinanceDatabase()
+db.conn.executescript('''
+CREATE TABLE categories (id INTEGER PRIMARY KEY, name TEXT);
+INSERT INTO categories VALUES (1, 'Transfers & CC Payments'), (2, 'Housing & Rent');
+CREATE TABLE transactions (id INTEGER PRIMARY KEY, date TEXT, amount_cents INT, merchant_raw TEXT,
+  merchant_clean TEXT, category_id INT, categorized_by TEXT, confidence REAL, needs_review INT,
+  review_reason TEXT, suggested_rule_pattern TEXT, is_transfer INT, transfer_pair_id TEXT, updated_at TEXT);
+''')
+for month in ("09", "10", "11"):
+    db.conn.execute(
+        "INSERT INTO transactions (date, amount_cents, merchant_raw, merchant_clean, category_id,"
+        " categorized_by, confidence, needs_review, review_reason, is_transfer)"
+        " VALUES (?, -185000, 'OAK STREET PROPERTIES', 'Oak Street Properties', 1, 'llm', 0.8, 1,"
+        " 'claude_suggestion', 1)", (f"2026-{month}-01",))
+saved = vault_api.confirm_review_items(db, AppConfig(), [{"id": 1, "category": "Housing & Rent"}])
+try:
+    action = {"tx_id": 1, "category": "Housing & Rent", "create_rule": False}
+    assistant.run_action("categorize", action, db, AppConfig())
+    error = None
+except TypeError as exc:
+    error = str(exc)
+categories = [r[0] for r in db.conn.execute(
+    "SELECT c.name FROM transactions t JOIN categories c ON c.id = t.category_id")]
+print(json.dumps({"confirmed": saved["confirmed"], "categories": categories,
+                  "spending": [r[1] for r in db.monthly_spending()], "assistant_error": error}))
+"""
+
+
+def try_it(*layers: dict[str, str]) -> dict:
+    """Run the sample app itself and report what the user would see."""
+    with tempfile.TemporaryDirectory() as folder:
+        for files in layers:
+            for name, text in files.items():
+                path = Path(folder) / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+        done = subprocess.run(
+            [sys.executable, "-c", TRY_IT], cwd=folder, check=True, capture_output=True, text=True
+        )
+    return json.loads(done.stdout)
 
 
 class MockModel(LlmClient):
@@ -225,6 +216,9 @@ def main() -> None:
     github = MemoryGitHub()
     config = Config(model=MODEL, summary=True)
     recorded: dict = {"files": {"base": BASE, "change": CHANGE, "fix": FIX}, "runs": [],
+                      "result": {"before": try_it(BASE, CHANGE),
+                                 "first_bug_only": try_it(BASE, CHANGE, HALF_FIX),
+                                 "after": try_it(BASE, CHANGE, FIX)},
                       "verdicts": {title: reason for title, (_, _, reason) in VERDICTS.items()}}
     blocks: list = []
 
@@ -248,16 +242,17 @@ def main() -> None:
     publish.GitHubClient = lambda **_: github
 
     with tempfile.TemporaryDirectory() as folder:
-        repo = Path(folder) / "shop"
+        repo = Path(folder) / "app"
         repo.mkdir()
         git(repo, "init", "-q")
-        base = commit(repo, BASE, "Shop")
+        base = commit(repo, BASE, "Finance app")
         event = Path(folder) / "event.json"
         os.environ.update(
             GITHUB_EVENT_PATH=str(event), GH_TOKEN="none",
-            GITHUB_REPOSITORY="demo/shop", GITHUB_WORKSPACE=str(repo)
+            GITHUB_REPOSITORY="demo/finance", GITHUB_WORKSPACE=str(repo)
         )
-        for files, message in ((CHANGE, "Add guest checkout"), (FIX, "Use the order's email")):
+        pushes = ((CHANGE, "Save corrections from the review screen"), (FIX, "Clear the transfer flag"))
+        for files, message in pushes:
             head = commit(repo, files, message)
             MockModel.fixed = files is FIX
             event.write_text(json.dumps(

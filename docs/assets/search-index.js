@@ -1,12 +1,5 @@
 window.GROUNDTRUTH_SEARCH_INDEX = [
   {
-    "title": "GitHub review example",
-    "section": "Overview",
-    "url": "index.html#conversation",
-    "group": "Home",
-    "snippet": "See how concurrent retries cause duplicate stock reservations and compare the PostgreSQL fix."
-  },
-  {
     "title": "Product demo video",
     "section": "Overview",
     "url": "index.html#demo",
