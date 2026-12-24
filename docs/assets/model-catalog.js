@@ -45,6 +45,10 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Claude Opus 5.5"
     },
     {
+      "id": "claude-opus-5-6",
+      "name": "Claude Opus 5.6"
+    },
+    {
       "id": "claude-sonnet-4-6",
       "name": "Claude Sonnet 4.6"
     },
@@ -55,6 +59,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "claude-sonnet-5-5",
       "name": "Claude Sonnet 5.5"
+    },
+    {
+      "id": "claude-sonnet-5-6",
+      "name": "Claude Sonnet 5.6"
     }
   ],
   "openai": [
@@ -177,6 +185,10 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Gemini 3 Flash Preview"
     },
     {
+      "id": "gemini-3.1-flash-lite",
+      "name": "Gemini 3.1 Flash Lite"
+    },
+    {
       "id": "gemini-3.1-pro-preview",
       "name": "Gemini 3.1 Pro Preview"
     },
@@ -217,6 +229,10 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Gemini Flash-Lite Latest"
     },
     {
+      "id": "gemini-helium",
+      "name": "Gemini Helium"
+    },
+    {
       "id": "gemini-pro-latest",
       "name": "Gemini Pro Latest"
     },
@@ -249,16 +265,8 @@ window.GROUNDTRUTH_MODELS = {
   ],
   "nvidia_nim": [
     {
-      "id": "google/google-paligemma",
-      "name": "paligemma"
-    },
-    {
       "id": "minimaxai/minimax-m3.1-flash",
       "name": "MiniMax-M3.1-Flash"
-    },
-    {
-      "id": "mistralai/mistral-large-4-1t-a52b",
-      "name": "Mistral Large 4"
     },
     {
       "id": "moonshotai/kimi-k3.1-pro",
@@ -287,6 +295,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "poolside/laguna-xs-2.1",
       "name": "Laguna XS 2.1"
+    },
+    {
+      "id": "qwen/qwen4-35b-a3b",
+      "name": "Qwen4 35B-A3B"
     },
     {
       "id": "stepfun-ai/step-5-preview",
@@ -375,10 +387,6 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Claude Haiku 5.5"
     },
     {
-      "id": "anthropic/claude-opus-4.1",
-      "name": "Claude Opus 4.1 (latest)"
-    },
-    {
       "id": "anthropic/claude-opus-4.5",
       "name": "Claude Opus 4.5 (latest)"
     },
@@ -403,6 +411,10 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Claude Opus 5.5"
     },
     {
+      "id": "anthropic/claude-opus-5.6",
+      "name": "Claude Opus 5.6"
+    },
+    {
       "id": "anthropic/claude-sonnet-4.5",
       "name": "Claude Sonnet 4.5 (latest)"
     },
@@ -417,6 +429,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "anthropic/claude-sonnet-5.5",
       "name": "Claude Sonnet 5.5"
+    },
+    {
+      "id": "anthropic/claude-sonnet-5.6",
+      "name": "Claude Sonnet 5.6"
     },
     {
       "id": "baidu/ernie-5.5-flash-preview",
@@ -523,20 +539,20 @@ window.GROUNDTRUTH_MODELS = {
       "name": "DeepSeek V4.1 Flash 1017 (TEE)"
     },
     {
+      "id": "deepseek/deepseek-v4.1-flash-1214",
+      "name": "DeepSeek V4.1 Flash 1214"
+    },
+    {
+      "id": "deepseek/deepseek-v4.1-flash-1214:tee",
+      "name": "DeepSeek V4.1 Flash 1214 (TEE)"
+    },
+    {
       "id": "elorian/glimpse",
       "name": "Glimpse"
     },
     {
-      "id": "fireworks/ember-1",
-      "name": "Ember-1"
-    },
-    {
       "id": "google/gemini-2.5-flash-lite",
       "name": "Gemini 2.5 Flash-Lite"
-    },
-    {
-      "id": "google/gemini-2.5-pro-preview",
-      "name": "Gemini 2.5 Pro Preview 06-05"
     },
     {
       "id": "google/gemini-3-flash-preview",
@@ -545,10 +561,6 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "google/gemini-3.1-flash-lite",
       "name": "Gemini 3.1 Flash Lite"
-    },
-    {
-      "id": "google/gemini-3.1-flash-lite-preview",
-      "name": "Gemini 3.1 Flash Lite Preview"
     },
     {
       "id": "google/gemini-3.1-pro-preview",
@@ -565,14 +577,6 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "google/gemini-3.5-flash-lite",
       "name": "Gemini 3.5 Flash Lite"
-    },
-    {
-      "id": "google/gemini-3.6-flash",
-      "name": "Gemini 3.6 Flash"
-    },
-    {
-      "id": "google/gemini-3.7-flash",
-      "name": "Gemini 3.7 Flash"
     },
     {
       "id": "google/gemini-3.8-flash",
@@ -593,6 +597,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "google/gemini-4-neon",
       "name": "Gemini 4 Neon"
+    },
+    {
+      "id": "google/gemini-helium",
+      "name": "Gemini Helium"
     },
     {
       "id": "google/gemini-nano-banana-2.1",
@@ -659,10 +667,6 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Granite 4.2 8B"
     },
     {
-      "id": "inclusionai/ling-3.0-flash",
-      "name": "Ling 3.0 Flash"
-    },
-    {
       "id": "inclusionai/ling-3.1-flash",
       "name": "Ling 3.1 Flash"
     },
@@ -681,6 +685,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "inference-net/schematron-v2-turbo",
       "name": "Schematron V2 Turbo"
+    },
+    {
+      "id": "juice/juice-1",
+      "name": "Juice 1"
     },
     {
       "id": "kt/midm-k-3.0-pro",
@@ -727,8 +735,12 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Muse Ember"
     },
     {
-      "id": "meta/muse-ember-1.1:free",
-      "name": "Muse Ember 1.1 (free)"
+      "id": "meta/muse-ember-1.1",
+      "name": "Muse Ember 1.1"
+    },
+    {
+      "id": "meta/muse-glimmer-1.5",
+      "name": "Muse Glimmer 1.5"
     },
     {
       "id": "meta/muse-glimmer-30b",
@@ -743,16 +755,8 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Muse Spark 1.2"
     },
     {
-      "id": "meta/muse-spark-1.2-contributor",
-      "name": "Muse Spark 1.2 Contributor"
-    },
-    {
       "id": "meta/muse-spark-1.3",
       "name": "Muse Spark 1.3"
-    },
-    {
-      "id": "meta/muse-spark-1.3-contributor",
-      "name": "Muse Spark 1.3 Contributor"
     },
     {
       "id": "meta/muse-spark-open",
@@ -795,12 +799,24 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Ministral 3 8B 2512"
     },
     {
+      "id": "mistralai/mistral-5-flash",
+      "name": "Mistral 5 Flash"
+    },
+    {
+      "id": "mistralai/mistral-5-nano",
+      "name": "Mistral 5 Nano"
+    },
+    {
       "id": "mistralai/mistral-large-2512",
       "name": "Mistral Large 3"
     },
     {
       "id": "mistralai/mistral-large-4-0",
       "name": "Mistral Large 4"
+    },
+    {
+      "id": "mistralai/mistral-medium-3-5",
+      "name": "Mistral Medium 3.5"
     },
     {
       "id": "mistralai/mistral-nemo",
@@ -831,10 +847,6 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Voxtral Small 24B 2507"
     },
     {
-      "id": "moonshotai/kimi-k2.5",
-      "name": "Kimi K2.5"
-    },
-    {
       "id": "moonshotai/kimi-k2.6",
       "name": "Kimi K2.6"
     },
@@ -851,6 +863,14 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Kimi K3.1 Pro"
     },
     {
+      "id": "moonshotai/kimi-k3.1-pro:tee",
+      "name": "Kimi K3.1 Pro (TEE)"
+    },
+    {
+      "id": "moonshotai/kimi-k3:tee",
+      "name": "Kimi K3 (TEE)"
+    },
+    {
       "id": "morph/morph-v3-fast",
       "name": "Morph V3 Fast"
     },
@@ -863,12 +883,8 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Motif 3"
     },
     {
-      "id": "nousresearch/hermes-4-405b",
-      "name": "Hermes 4 405B"
-    },
-    {
-      "id": "nvidia/nemotron-3-nano-30b-a3b",
-      "name": "Nemotron 3 Nano 30B A3B"
+      "id": "nex-agi/nex-ic",
+      "name": "Nex-IC"
     },
     {
       "id": "nvidia/nemotron-3-super-120b-a12b",
@@ -903,10 +919,6 @@ window.GROUNDTRUTH_MODELS = {
       "name": "GPT-4.1"
     },
     {
-      "id": "openai/gpt-4.1-mini",
-      "name": "GPT-4.1 mini"
-    },
-    {
       "id": "openai/gpt-4.1-nano",
       "name": "GPT-4.1 nano"
     },
@@ -929,6 +941,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "openai/gpt-4o-mini-2024-07-18",
       "name": "GPT-4o-mini (2024-07-18)"
+    },
+    {
+      "id": "openai/gpt-5-mini",
+      "name": "GPT-5 Mini"
     },
     {
       "id": "openai/gpt-5.1",
@@ -1071,14 +1087,6 @@ window.GROUNDTRUTH_MODELS = {
       "name": "GPT-6.3 Astra"
     },
     {
-      "id": "openai/gpt-audio",
-      "name": "GPT-Audio"
-    },
-    {
-      "id": "openai/gpt-audio-mini",
-      "name": "GPT-Audio Mini"
-    },
-    {
       "id": "openai/gpt-chat-latest",
       "name": "GPT Chat Latest"
     },
@@ -1111,6 +1119,10 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Particle-1"
     },
     {
+      "id": "particle-ai/particle-1:free",
+      "name": "Particle-1 (free)"
+    },
+    {
       "id": "perceptron/perceptron-mk1",
       "name": "Perceptron Mk1"
     },
@@ -1137,6 +1149,14 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "perplexity/sonar-reasoning-pro",
       "name": "Sonar Reasoning Pro"
+    },
+    {
+      "id": "prime-intellect/intellect-4",
+      "name": "INTELLECT-4"
+    },
+    {
+      "id": "prime-intellect/intellect-4:free",
+      "name": "INTELLECT-4 (free)"
     },
     {
       "id": "prism-ml/ternary-bonsai-2-27b",
@@ -1235,6 +1255,10 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Qwen3.5 397B-A17B"
     },
     {
+      "id": "qwen/qwen3.5-9b",
+      "name": "Qwen3.5 9B"
+    },
+    {
       "id": "qwen/qwen3.5-flash-02-23",
       "name": "Qwen3.5-Flash"
     },
@@ -1277,10 +1301,6 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "qwen/qwen3.7-plus",
       "name": "Qwen3.7 Plus"
-    },
-    {
-      "id": "qwen/qwen3.8-2.4t-a95b",
-      "name": "Qwen3.8 2.4T A95B"
     },
     {
       "id": "qwen/qwen3.8-27b",
@@ -1367,6 +1387,10 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Sakana Namazu"
     },
     {
+      "id": "sao10k/l3-lunaris-8b",
+      "name": "Llama 3 8B Lunaris"
+    },
+    {
       "id": "scaledown/extract",
       "name": "Extract"
     },
@@ -1385,6 +1409,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "stepfun/step-5",
       "name": "Step 5"
+    },
+    {
+      "id": "subquadratic/subq-savant-1.5",
+      "name": "SubQ Savant 1.5"
     },
     {
       "id": "tencent/hy-mt2-1.8b",
@@ -1435,8 +1463,8 @@ window.GROUNDTRUTH_MODELS = {
       "name": "Inkling 2 Small"
     },
     {
-      "id": "thinkingmachines/inkling-small",
-      "name": "Inkling Small"
+      "id": "thinkingmachines/inkling-2-small:tee",
+      "name": "Inkling 2 Small (TEE)"
     },
     {
       "id": "tngtech/deepseek-r1t2-chimera",
@@ -1511,16 +1539,16 @@ window.GROUNDTRUTH_MODELS = {
       "name": "GLM-4.6V"
     },
     {
+      "id": "z-ai/glm-4.7",
+      "name": "GLM-4.7"
+    },
+    {
       "id": "z-ai/glm-4.7-flash",
       "name": "GLM-4.7-Flash"
     },
     {
       "id": "z-ai/glm-5",
       "name": "GLM-5"
-    },
-    {
-      "id": "z-ai/glm-5-turbo",
-      "name": "GLM-5-Turbo"
     },
     {
       "id": "z-ai/glm-5.1",
@@ -1557,6 +1585,10 @@ window.GROUNDTRUTH_MODELS = {
     {
       "id": "z-ai/glm-5.3-prime",
       "name": "GLM 5.3 Prime"
+    },
+    {
+      "id": "z-ai/glm-5.3:tee",
+      "name": "GLM 5.3 (TEE)"
     },
     {
       "id": "z-ai/glm-5.4",
