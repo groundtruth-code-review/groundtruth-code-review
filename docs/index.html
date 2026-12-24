@@ -19,8 +19,8 @@
 <meta property="og:description" content="Run open-source AI code review in your CI. See how Groundtruth checks findings against your code, configure models, and connect your first repository.">
 <meta property="og:type" content="website">
 <link rel="icon" href="assets/mark.svg">
-<link rel="stylesheet" href="assets/site.css?v=92d860197438">
-<script src="assets/docs.js?v=9a71ed42c145" data-index="assets/search-index.js?v=d4f74a0da53b"></script>
+<link rel="stylesheet" href="assets/site.css?v=739003d83fc9">
+<script src="assets/docs.js?v=9a71ed42c145" data-index="assets/search-index.js?v=c662f85bc01d"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -78,7 +78,7 @@
     <div>
       <div class="overline">Groundtruth Docs</div>
       <h1>AI code review,<br>backed by evidence<span>.</span></h1>
-      <p>Groundtruth is an open-source reviewer that runs in your CI. It checks each finding against the diff and quotes the relevant code.</p>
+      <p>Code written by one frontier model, reviewed by another. Groundtruth is an open-source reviewer that runs in your CI and backs each finding with code from your change.</p>
       <div class="actions">
         <a class="btn primary" href="guide/getting-started.html">Get started
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
@@ -193,53 +193,98 @@ RETURNING available;</code></pre>
 
   <section id="example" class="block">
     <div class="intro">
-      <div class="overline">Review walkthrough</div>
-      <h2>One change, two outcomes</h2>
-      <p>What happens when a function gains an argument? Compare two cases from Groundtruth’s offline tests. In both, the model returns zero findings.</p>
+      <div class="overline">Cross-model review</div>
+      <h2>Written by one model. Reviewed by another.</h2>
+      <p>Say Gemini Helium writes your code. Claude Opus 5.6 can review it, so the change gets a second opinion from a model that didn’t write it. This pull request adds retries to a payment. It has an idempotency key, a timeout handler and backoff, and it hides three bugs across five files.</p>
     </div>
+    <ol class="relay" aria-label="Example cross-model review">
+      <li><span>Writes the code</span><b>Gemini Helium</b></li>
+      <li><span>Reviews the change</span><b>Claude Opus 5.6</b></li>
+      <li><span>Checks the evidence</span><b>Groundtruth</b></li>
+    </ol>
     <div class="demo" data-tabs>
-      <div class="tab-list" role="tablist" aria-label="Change the function signature">
-        <button role="tab" id="required-tab" aria-controls="required" data-tab="required" aria-selected="true">Required argument</button>
-        <button role="tab" id="optional-tab" aria-controls="optional" data-tab="optional" aria-selected="false">Optional argument</button>
+      <div class="tab-list" role="tablist" aria-label="Findings on the payment retry">
+        <button role="tab" id="twice-tab" aria-controls="twice" data-tab="twice" aria-selected="true">Double charge</button>
+        <button role="tab" id="unpaid-tab" aria-controls="unpaid" data-tab="unpaid" aria-selected="false">Unpaid shipment</button>
+        <button role="tab" id="nightly-tab" aria-controls="nightly" data-tab="nightly" aria-selected="false">Broken job</button>
+        <button role="tab" id="rejected-tab" aria-controls="rejected" data-tab="rejected" aria-selected="false">Rejected claim</button>
       </div>
-      <div role="tabpanel" id="required" aria-labelledby="required-tab" data-panel="required">
+      <div role="tabpanel" id="twice" aria-labelledby="twice-tab" data-panel="twice">
         <div class="sample">
-          <div class="file-label">invoice.py <span>Changed</span></div>
-          <pre><code class="language-diff">-def calculate_discount(price):
--    return price * 0.9
-+def calculate_discount(price, promos):
-+    return price * (1 - sum(promos))</code></pre>
-          <div class="file-label">checkout.py <span>Unchanged</span></div>
-          <pre><code class="language-python">def checkout(price):
-    return calculate_discount(price)</code></pre>
+          <div class="file-label">payments/charge.py <span>Changed</span></div>
+          <pre><code class="language-diff">+def charge(order, attempts=3):
++    for attempt in range(attempts):
++        try:
++            return capture(order.id, order.total, idempotency_key=str(uuid4()))
++        except GatewayTimeout:
++            time.sleep(2 ** attempt)
++    return None</code></pre>
         </div>
         <div class="outcome">
-          <div class="overline">1 finding · invoice.py:1</div>
-          <h3>Missing argument at checkout</h3>
-          <p>The parser checks the call in <code>checkout.py</code> against both signatures. It used to work. Now Python raises a <code>TypeError</code> because <code>promos</code> is required.</p>
-          <p>The syntax trees establish the break, so this finding skips the second model check.</p>
-          <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/blob/main/cases/proof_break_found_without_the_model.json">Inspect the test case ↗</a>
+          <div class="overline">High · charge.py:10 · confidence 0.90</div>
+          <h3>A retry can charge the customer twice</h3>
+          <p>A timeout doesn’t mean the payment failed. <code>uuid4()</code> runs inside the loop, so each retry carries a new key and the gateway treats it as a new payment.</p>
+          <p>Run with one timeout after a successful capture, this code charges $240 for a $120 order. Create the key once per order, before the loop.</p>
+          <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/blob/main/cases/recall_retry_double_charge_and_unpaid_shipment.json">Inspect the test case ↗</a>
         </div>
       </div>
-      <div role="tabpanel" id="optional" aria-labelledby="optional-tab" data-panel="optional">
+      <div role="tabpanel" id="unpaid" aria-labelledby="unpaid-tab" data-panel="unpaid">
         <div class="sample">
-          <div class="file-label">invoice.py <span>Changed</span></div>
-          <pre><code class="language-diff">-def calculate_discount(price):
-+def calculate_discount(price, promos=None):
-     return price * 0.9</code></pre>
-          <div class="file-label">checkout.py <span>Unchanged</span></div>
-          <pre><code class="language-python">def checkout(price):
-    return calculate_discount(price)</code></pre>
+          <div class="file-label">payments/charge.py <span>Changed</span></div>
+          <pre><code class="language-diff">+        except GatewayTimeout:
++            time.sleep(2 ** attempt)
++    return None</code></pre>
+          <div class="file-label">payments/checkout.py <span>Unchanged</span></div>
+          <pre><code class="language-python">def pay(order):
+    return charge(order)</code></pre>
+          <div class="file-label">orders/fulfil.py <span>Unchanged</span></div>
+          <pre><code class="language-python">def place_order(order):
+    receipt = pay(order)
+    ship(order)
+    return receipt</code></pre>
         </div>
         <div class="outcome">
-          <div class="overline">0 findings</div>
-          <h3>The caller still works</h3>
-          <p>Here <code>promos</code> defaults to <code>None</code>. Python accepts the existing call with one argument, and the calculation is unchanged.</p>
-          <p>The parser finds no signature break. Groundtruth posts no inline comment.</p>
-          <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/blob/main/cases/proof_compatible_change_stays_silent.json">Inspect the test case ↗</a>
+          <div class="overline">High · charge.py:13 · confidence 0.86</div>
+          <h3>Orders ship without payment</h3>
+          <p>The old code raised an error, which stopped the order. After three timeouts the new code returns <code>None</code>, and <code>place_order()</code> ships anyway.</p>
+          <p>The damage is two calls away, in a file the pull request never touched. Groundtruth follows the callers and puts both files in front of the reviewer.</p>
+          <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/blob/main/cases/recall_retry_double_charge_and_unpaid_shipment.json">Inspect the test case ↗</a>
+        </div>
+      </div>
+      <div role="tabpanel" id="nightly" aria-labelledby="nightly-tab" data-panel="nightly">
+        <div class="sample">
+          <div class="file-label">payments/gateway.py <span>Changed</span></div>
+          <pre><code class="language-diff">-def capture(order_id, amount):
++def capture(order_id, amount, *, idempotency_key):</code></pre>
+          <div class="file-label">jobs/settle.py <span>Unchanged</span></div>
+          <pre><code class="language-python">def settle(orders):
+    for order in orders:
+        capture(order.id, order.total)</code></pre>
+        </div>
+        <div class="outcome">
+          <div class="overline">Proven by parsing · gateway.py:8</div>
+          <h3>The nightly settlement job crashes</h3>
+          <p><code>idempotency_key</code> is now required, and <code>settle()</code> doesn’t pass it. Python raises a <code>TypeError</code> on the first order.</p>
+          <p>The parser proves this break from the syntax trees, so it needs no model call.</p>
+          <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/blob/main/cases/recall_retry_double_charge_and_unpaid_shipment.json">Inspect the test case ↗</a>
+        </div>
+      </div>
+      <div role="tabpanel" id="rejected" aria-labelledby="rejected-tab" data-panel="rejected">
+        <div class="sample">
+          <div class="file-label">payments/charge.py <span>Changed</span></div>
+          <pre><code class="language-diff">+        except GatewayTimeout:
++            time.sleep(2 ** attempt)</code></pre>
+        </div>
+        <div class="outcome">
+          <div class="overline">Dropped before posting</div>
+          <h3>“Retry loop blocks the event loop”</h3>
+          <p>It sounds plausible, but <code>charge()</code> is synchronous and none of its callers run an event loop.</p>
+          <p>The verification pass rejects the claim, so it never reaches the pull request. Groundtruth records the reason.</p>
+          <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/blob/main/cases/recall_retry_double_charge_and_unpaid_shipment.json">Inspect the test case ↗</a>
         </div>
       </div>
     </div>
+    <p class="preview-note">Illustrative pull request. The bugs are reproduced by running the code, and the findings replay through Groundtruth’s pipeline from recorded model responses. <a href="guide/configuration.html#review-with-a-different-model">Set up cross-model review →</a></p>
   </section>
 
   <section id="quickstart" class="block try">

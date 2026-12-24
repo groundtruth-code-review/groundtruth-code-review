@@ -19,9 +19,9 @@
 <meta property="og:description" content="Complete .groundtruth.yml reference, native provider routing, .groundtruth-rules.md, CLI flags, and an interactive config builder.">
 <meta property="og:type" content="article">
 <link rel="icon" href="../assets/mark.svg">
-<link rel="stylesheet" href="../assets/site.css?v=92d860197438">
+<link rel="stylesheet" href="../assets/site.css?v=739003d83fc9">
 <script defer src="../assets/model-catalog.js?v=a2cce37b394f"></script>
-<script src="../assets/docs.js?v=9a71ed42c145" data-index="../assets/search-index.js?v=d4f74a0da53b"></script>
+<script src="../assets/docs.js?v=9a71ed42c145" data-index="../assets/search-index.js?v=c662f85bc01d"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -263,6 +263,16 @@ rules_file: .groundtruth-rules.md  # markdown rules loaded from --base by defaul
       </div>
       <p>When a finding drops for low confidence, inspect its score before adjusting <code>min_confidence</code>. If there are no candidates, check <code>review_incomplete</code> and <code>review_failures</code> in the JSON output. A dry run with <code>--format json</code> lists excluded files in <code>skipped_files</code> and context removed to stay within budget in <code>context_cut</code>.</p>
 
+      <h2 id="review-with-a-different-model">Review with a different model<a class="h-anchor" href="#review-with-a-different-model" aria-label="Link to this section">#</a></h2>
+      <p>Code written by one frontier model can be reviewed by another. The review model is your choice and doesn&rsquo;t depend on what wrote the code. If your team writes with Gemini Helium, for example, Claude Opus 5.6 can review every pull request:</p>
+      <div class="code-box">
+        <pre><code class="language-yaml"># Your coding assistant: Gemini Helium (or any other)
+# Your reviewer:
+model: anthropic/claude-opus-5-6
+model_params: {max_tokens: 16384}   # room for the model to reason</code></pre>
+      </div>
+      <p>Set <code>ANTHROPIC_API_KEY</code> in your CI environment and open a pull request. Swap the pair whenever you like: the same line accepts OpenAI, Gemini, Groq, OpenRouter, Azure, NVIDIA NIM or a local Ollama model. See the <a href="../index.html#example">payment retry example</a>.</p>
+
       <h2 id="verify-with-a-different-provider">Verify with a different provider<a class="h-anchor" href="#verify-with-a-different-provider" aria-label="Link to this section">#</a></h2>
       <p>Three stages call a model, and each can point to a different model and provider:</p>
       <div class="code-box">
@@ -343,6 +353,7 @@ verify_model_params: {temperature: 0.1, max_tokens: 2048}</code></pre>
           <li><a href="#native-provider-routing">Native provider routing</a></li>
           <li><a href="#repository-rules-groundtruth-rules-md">Repository rules (.groundtruth-rules.md)</a></li>
           <li><a href="#making-it-quieter-or-louder">Making it quieter or louder</a></li>
+          <li><a href="#review-with-a-different-model">Review with a different model</a></li>
           <li><a href="#verify-with-a-different-provider">Verify with a different provider</a></li>
           <li><a href="#sampling-settings-endpoints">Sampling settings &amp; endpoints</a></li>
           <li><a href="#cli-flags">CLI flags</a></li>

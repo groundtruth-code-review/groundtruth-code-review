@@ -189,7 +189,7 @@ findings. That is what makes "any platform, any model" true rather than a slogan
 ## Status
 
 All seven stages work today on GitHub, GitLab and Bitbucket Cloud. Offline package
-tests run against fake model clients, adapter tests cover each platform, 30 eval
+tests run against fake model clients, adapter tests cover each platform, 31 eval
 cases check the pipeline (100% catch rate on recorded findings, 0 false
 positives), and the server tests run against a real Postgres.
 

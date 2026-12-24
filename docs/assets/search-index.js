@@ -7,11 +7,11 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "snippet": "See how concurrent retries cause duplicate stock reservations and compare the PostgreSQL fix."
   },
   {
-    "title": "Review walkthrough",
+    "title": "Cross-model review",
     "section": "Overview",
     "url": "index.html#example",
     "group": "Home",
-    "snippet": "Inspect a Python signature change and see when the parser proves a caller will break."
+    "snippet": "See Claude Opus 5.6 paired with Gemini Helium on a payment retry that hides three bugs across five files."
   },
   {
     "title": "How it works",
@@ -181,6 +181,14 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "group": "Start",
     "snippet": "If the reviewer is posting too much: Raise min_confidence to 0.8 or 0.85 . Confidence is reviewer × skeptic , so raising this threshold…",
     "content": "If the reviewer is posting too much: Raise min_confidence to 0.8 or 0.85 . Confidence is reviewer × skeptic , so raising this threshold cuts anything either model hedged on. Lower max_inline_comments to 3 or 5 . Findings are ranked by severity × confidence first. Narrow dimensions to [correctness, security] to suppress subjective style and convention notes. If it is too quiet, run with --format text and inspect the gate drop summary: No findings survived the quality gate — 4 dropped (3 low confidence, 1 hallucination). When a finding drops for low confidence, inspect its score before adjusting min_confidence . If there are no candidates, check review_incomplete and review_failures in the JSON output. A dry run with --format json lists excluded files in skipped_files and context removed to stay within budget in context_cut ."
+  },
+  {
+    "title": "Review with a different model",
+    "section": "Configuration",
+    "url": "guide/configuration.html#review-with-a-different-model",
+    "group": "Start",
+    "snippet": "Code written by one frontier model can be reviewed by another. The review model is your choice and doesn’t depend on what wrote the code.…",
+    "content": "Code written by one frontier model can be reviewed by another. The review model is your choice and doesn’t depend on what wrote the code. If your team writes with Gemini Helium, for example, Claude Opus 5.6 can review every pull request: # Your coding assistant: Gemini Helium (or any other) # Your reviewer: model: anthropic/claude-opus-5-6 model_params: {max_tokens: 16384} # room for the model to reason Set ANTHROPIC_API_KEY in your CI environment and open a pull request. Swap the pair whenever you like: the same line accepts OpenAI, Gemini, Groq, OpenRouter, Azure, NVIDIA NIM or a local Ollama model. See the payment retry example ."
   },
   {
     "title": "Verify with a different provider",
@@ -1086,6 +1094,14 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "group": "Reference",
     "snippet": "Put your strongest reasoning/coding model on stage 4 ( model ), because a bug never proposed cannot be recovered downstream. Once you see…",
     "content": "Put your strongest reasoning/coding model on stage 4 ( model ), because a bug never proposed cannot be recovered downstream. Once you see your bill, split verify_model and summary_model onto a fast, cheap model from a different provider (for example, Claude proposing and GPT-4o-mini verifying) so the skeptic does not share the proposer’s training blind spots."
+  },
+  {
+    "title": "Can one model review code written by another?",
+    "section": "FAQ",
+    "url": "guide/faq.html#can-one-model-review-code-written-by-another",
+    "group": "Reference",
+    "snippet": "Yes. Groundtruth reviews the diff, so it works with any coding assistant. Write with Gemini Helium and review with Claude Opus 5.6, or…",
+    "content": "Yes. Groundtruth reviews the diff, so it works with any coding assistant. Write with Gemini Helium and review with Claude Opus 5.6, or reverse the roles by changing model . A reviewer that didn’t write the code brings different training to it, and verify_model can add a third. See Review with a different model ."
   },
   {
     "title": "What can I use today?",
