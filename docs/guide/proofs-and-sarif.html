@@ -20,7 +20,7 @@
 <meta property="og:type" content="article">
 <link rel="icon" href="../assets/mark.svg">
 <link rel="stylesheet" href="../assets/site.css?v=92d860197438">
-<script src="../assets/docs.js?v=9a71ed42c145" data-index="../assets/search-index.js?v=9d902ea96b46"></script>
+<script src="../assets/docs.js?v=9a71ed42c145" data-index="../assets/search-index.js?v=d4f74a0da53b"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -101,11 +101,11 @@
       <p>A call is only reported if it fails to bind to the head signature <i>and</i> <b>could have bound to the base signature</b>. Pre-existing bugs that were already broken before the PR are ignored. Proven findings report confidence <code>0.95</code>, anchor on the changed signature line in the diff, and cite up to three broken call sites in the title and proof string.</p>
 
       <h2 id="deleted-symbol-proofs">Deleted-symbol proofs<a class="h-anchor" href="#deleted-symbol-proofs" aria-label="Link to this section">#</a></h2>
-      <p><code>prove_deleted_symbols</code> catches a failure mode diff-only reviewers routinely miss: deleting a top-level function (or deleting an entire file) while callers elsewhere in the repository still invoke it.</p>
+      <p><code>prove_deleted_symbols</code> catches a break that sits outside the diff: deleting a top-level function (or deleting an entire file) while callers elsewhere in the repository still invoke it.</p>
       <p>When a top-level function disappears in Python, TypeScript/JavaScript, or Go, Groundtruth searches the repository for remaining call sites, verifies that the symbol is no longer defined anywhere in the codebase, anchors the finding on the deleted header line (grounded against base source), and attaches the live call sites as proof.</p>
 
-      <h2 id="conservatism-and-honesty-rules">Conservatism and honesty rules<a class="h-anchor" href="#conservatism-and-honesty-rules" aria-label="Link to this section">#</a></h2>
-      <p>Name-based search finds text that looks like a call, not necessarily the symbol you changed. To keep false positives near zero, <code>proof.py</code> declines to claim a proof whenever ambiguity exists:</p>
+      <h2 id="precision-rules">Precision rules<a class="h-anchor" href="#precision-rules" aria-label="Link to this section">#</a></h2>
+      <p>A proof is posted only when the call and the changed symbol match unambiguously. <code>proof.py</code> applies these rules, and everything else goes to the model and skeptic:</p>
       <ul>
         <li><b>Unique definition required.</b> The symbol name must be defined <code>1</code> time in the repository for signature changes, or <code>0</code> times for deleted symbols. If two unrelated modules define <code>process()</code>, proofs stand down and the LLM/skeptic path handles it.</li>
         <li><b>Import / module binding across files.</b> Cross-file callers must visibly import the symbol from the changed file&rsquo;s module (or, in Go, import the changed file&rsquo;s package using <code>go.mod</code> module resolution). A bare <code>loads(x)</code> imported from stdlib <code>json</code> will never be confused with a local <code>loads()</code>.</li>
@@ -171,7 +171,7 @@ golangci-lint run --out-format sarif > golangci.sarif</code></pre>
           <li><a href="#why-deterministic-proofs-beat-llm-guessing">Why deterministic proofs beat LLM guessing</a></li>
           <li><a href="#ast-signature-break-proofs">AST signature-break proofs</a></li>
           <li><a href="#deleted-symbol-proofs">Deleted-symbol proofs</a></li>
-          <li><a href="#conservatism-and-honesty-rules">Conservatism and honesty rules</a></li>
+          <li><a href="#precision-rules">Precision rules</a></li>
           <li><a href="#sarif-2-1-0-ingestion-sarif">SARIF 2.1.0 ingestion (--sarif)</a></li>
           <li><a href="#ci-recipes-for-popular-analyzers">CI recipes for popular analyzers</a></li>
       </ul>

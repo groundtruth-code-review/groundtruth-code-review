@@ -1,14 +1,11 @@
-# Server mode: a scoped design, phases 1 and 3 partly built
+# Server mode: design and roadmap
 
-This describes the server-mode piece of the project (`adapters/bitbucket_dc` + `deploy/`).
-Phase 1 below — ingest — is built, tested against a real Postgres, and
-covered by CI. Phase 3 — feedback — is built up to the point of *reporting*
-it: collected on GitHub and GitLab, stored, and readable at `GET /stats`. What
-is not built is anything that acts on it. Phase 2 is not built at all. They
-remain what would need to be true before they exist, not a promise of order. Treat everything past
-"A path that ships value before the hard part" as an RFC, and that section
-itself as the line between what's real and what's still proposed;
-[design.md](design.md) is the status report for the rest of the system.
+Server mode is an optional, self-hosted service that gives Groundtruth a memory
+across pull requests. Available today: review ingest, history in Postgres,
+feedback capture on GitHub and GitLab, `GET /stats` and `GET /recommendations`,
+all tested against a real Postgres in CI. Planned: a webhook receiver for
+Bitbucket Data Center (phase 2 below). [design.md](design.md) covers the rest of
+the system.
 
 ## Try it
 
@@ -24,9 +21,9 @@ GitLab the same run also reads what people did with its earlier comments — thu
 up or down, resolved threads — and sends that along, so `GET /stats?repo=owner/name`
 can say, per category, how many posted findings got a thumbs-down or were resolved,
 and `GET /recommendations?repo=owner/name` surfaces read-only tuning suggestions
-once enough samples exist. It reports counts and advisories without mutating
-configuration; see "What a dashboard and a feedback loop are, concretely" below for
-what it does and doesn't do.
+once enough samples exist. Your team
+decides when configuration changes; see "What a dashboard and a feedback loop are,
+concretely" below.
 
 ## Production hardening
 
@@ -58,7 +55,7 @@ Two unrelated gaps turn out to need the same piece of infrastructure:
    webhooks instead. That something is a server.
 2. **Nothing outlives one pull request.** The only memory this design has
    is a fingerprint marker inside the PR's own summary comment (see
-   [design.md](design.md#what-it-deliberately-does-not-use)). Once a PR
+   [design.md](design.md#design-choices)). Once a PR
    merges, that history is unindexed prose in a closed comment thread. There
    is no way to ask "what did we find last month," no signal from a
    dismissed finding or a 👎 reaction that could tune `min_confidence`, and
@@ -177,7 +174,7 @@ read-only dashboard do not depend on it existing first:
    ingest API and a database — no dashboard reads it yet (that's still
    below), but the data to build one on is there from the first ingested
    review.
-2. **The Bitbucket Data Center receiver — not built.** Webhook in, `arq`
+2. **The Bitbucket Data Center receiver — planned.** Webhook in, `arq`
    job, same core pipeline, `reviews`/`findings` written directly instead
    of only POSTed. This is where the queue described above is load-bearing
    rather than optional.
@@ -189,5 +186,4 @@ read-only dashboard do not depend on it existing first:
    thumbs-down can mean "wrong" or "not worth fixing here"), and a threshold that
    tunes itself on thin data would be a way to quietly make the reviewer worse.
 
-Phases 2 and 3 are where the actual uncertainty in this document lives, and
-where a review of this RFC should focus before anyone starts phase 2.
+Phase 2 is open for design feedback.

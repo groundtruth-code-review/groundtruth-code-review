@@ -20,7 +20,7 @@
 <meta property="og:type" content="article">
 <link rel="icon" href="../assets/mark.svg">
 <link rel="stylesheet" href="../assets/site.css?v=92d860197438">
-<script src="../assets/docs.js?v=9a71ed42c145" data-index="../assets/search-index.js?v=9d902ea96b46"></script>
+<script src="../assets/docs.js?v=9a71ed42c145" data-index="../assets/search-index.js?v=d4f74a0da53b"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -104,7 +104,6 @@ jobs:
           # fail-on: high
           # incremental: "true"
           # auto-resolve: "true"
-          # package-version: "0.1.0"
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}</code></pre>
       </div>
@@ -118,7 +117,6 @@ jobs:
             <li><code>fail-on</code>: exit non-zero after posting if any finding meets or exceeds <code>high</code>, <code>medium</code>, <code>low</code>, or <code>info</code>.</li>
             <li><code>incremental</code>: pass <code>"true"</code> to review only commits pushed since the last reviewed SHA marker via <code>--since</code> (automatically falls back to full PR diff after rebases).</li>
             <li><code>auto-resolve</code>: defaults to <code>"true"</code>; resolves earlier Groundtruth review threads via GraphQL once their finding disappears on re-reviewed files.</li>
-            <li><code>package-version</code>: pin a PyPI release (e.g. <code>"0.1.0"</code>) instead of installing from the action&rsquo;s git ref.</li>
           </ul>
         </li>
       </ul>

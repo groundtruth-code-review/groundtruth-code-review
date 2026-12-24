@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FAQ · Groundtruth Docs</title>
-<meta name="description" content="Honest answers on CodeRabbit/Qodo differences, native httpx drivers vs litellm, prompt caching, incremental --since rebases, SARIF vs linters, and maturity.">
+<meta name="description" content="Answers on how Groundtruth compares, model choice, prompt caching, incremental reviews, SARIF and production readiness.">
 <meta name="color-scheme" content="light dark">
 <link rel="canonical" href="https://groundtruth-code-review.github.io/groundtruth-code-review/guide/faq.html">
 <meta property="og:site_name" content="Groundtruth Docs">
@@ -16,11 +16,11 @@
 <meta property="og:image:alt" content="Groundtruth. AI code review, backed by evidence.">
 <meta name="twitter:card" content="summary_large_image">
 <meta property="og:title" content="FAQ · Groundtruth Docs">
-<meta property="og:description" content="Honest answers on CodeRabbit/Qodo differences, native httpx drivers vs litellm, prompt caching, incremental --since rebases, SARIF vs linters, and maturity.">
+<meta property="og:description" content="Answers on how Groundtruth compares, model choice, prompt caching, incremental reviews, SARIF and production readiness.">
 <meta property="og:type" content="article">
 <link rel="icon" href="../assets/mark.svg">
 <link rel="stylesheet" href="../assets/site.css?v=92d860197438">
-<script src="../assets/docs.js?v=9a71ed42c145" data-index="../assets/search-index.js?v=9d902ea96b46"></script>
+<script src="../assets/docs.js?v=9a71ed42c145" data-index="../assets/search-index.js?v=d4f74a0da53b"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -83,11 +83,11 @@
 <details id="how-does-groundtruth-compare-to-coderabbit-and-qodo">
   <summary>How does Groundtruth compare to CodeRabbit and Qodo?</summary>
   <div class="details-body">
-<p>They sit on opposite ends of two architectural axes, documented in detail on the <a href="../index.html#compared">comparison section</a>:</p>
+<p>Groundtruth is built around evidence and ownership. The <a href="../index.html#compared">comparison section</a> links each tool&rsquo;s own architecture notes.</p>
       <ul>
-        <li><b>Context selection:</b> CodeRabbit (embedding index + definition/reference map + agent shell tools) and Qodo (agentic grep/diff/file reads + team feedback index) let an agent decide how far to explore. Groundtruth fixes context deterministically in code via Tree-sitter + caller search across 18 file extensions (up to 3 hops) &mdash; this can miss dependencies beyond the search depth.</li>
-        <li><b>Execution &amp; verification:</b> CodeRabbit executes linters and shell checks in an isolated sandbox to confirm suspicions. Groundtruth never executes PR code &mdash; it proves structural breaks via Tree-sitter ASTs (Python, TS/JS, Go), optionally ingests <code>--sarif</code> reports from your own CI steps, and puts every LLM claim through quote grounding, line-in-diff checks, and an adversarial cross-provider skeptic with multiplied confidence.</li>
-        <li><b>Deployment &amp; billing:</b> Groundtruth is MIT-licensed, brings your own key in CI with zero hosted SaaS or per-seat fee, and works offline with Ollama.</li>
+        <li><b>Repeatable context:</b> Tree-sitter and caller search select the code by fixed rules across 18 file extensions, following callers up to three steps. The same diff gives the same context. CodeRabbit and Qodo describe agents that decide what to explore.</li>
+        <li><b>Evidence before posting:</b> Groundtruth proves structural breaks from syntax trees (Python, TS/JS, Go), accepts <code>--sarif</code> reports from your own CI steps, and puts every LLM claim through quote grounding, line-in-diff checks and a skeptic pass that can use a different provider. CodeRabbit describes running linters and checks in an isolated sandbox. Groundtruth reaches its verdict by parsing, so PR code is never executed.</li>
+        <li><b>Ownership:</b> Groundtruth is MIT-licensed, runs in your CI with your own key and no per-seat fee, and works offline with Ollama.</li>
       </ul>
   </div>
   <a class="question-link" href="#how-does-groundtruth-compare-to-coderabbit-and-qodo">Link to this question</a>
@@ -189,20 +189,20 @@
   <a class="question-link" href="#which-model-and-verifier-should-i-use">Link to this question</a>
 </details>
 
-<details id="how-mature-is-this">
-  <summary>How mature is this?</summary>
+<details id="what-can-i-use-today">
+  <summary>What can I use today?</summary>
   <div class="details-body">
-<p>Alpha. The seven-stage pipeline, native <code>httpx</code> clients, AST proof engine, SARIF ingestion, optional Postgres ingest server, and three SCM adapters are built and backed by offline package tests, Postgres integration tests, adapter tests, and labeled evaluation cases. Start on one repository, inspect <code>--dry-run</code> output and posted findings, and tune <code>min_confidence</code> before rolling out org-wide.</p>
+<p>The full seven-stage pipeline, AST proofs, SARIF ingestion, adapters for GitHub, GitLab and Bitbucket Cloud, and the optional Postgres history server. Each is covered by automated tests, and labeled evaluation cases guard review behavior. Version 0.1 installs from source. Start with one repository, look at a <code>--dry-run</code>, then tune <code>min_confidence</code> as you roll out.</p>
   </div>
-  <a class="question-link" href="#how-mature-is-this">Link to this question</a>
+  <a class="question-link" href="#what-can-i-use-today">Link to this question</a>
 </details>
 
-<details id="what-is-still-missing">
-  <summary>What is still missing?</summary>
+<details id="what-is-on-the-roadmap">
+  <summary>What is on the roadmap?</summary>
   <div class="details-body">
-<p>The Bitbucket Data Center webhook receiver + <code>arq</code> queue (Phase 2 of <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/blob/main/docs/server-mode-design.md">docs/server-mode-design.md</a>). Automatic mutation of <code>.groundtruth.yml</code> from reaction counts is intentionally omitted so noisy low-sample reactions never silently degrade review thresholds.</p>
+<p>A webhook receiver for Bitbucket Data Center, designed in <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/blob/main/docs/server-mode-design.md">docs/server-mode-design.md</a>, and a PyPI package.</p>
   </div>
-  <a class="question-link" href="#what-is-still-missing">Link to this question</a>
+  <a class="question-link" href="#what-is-on-the-roadmap">Link to this question</a>
 </details>
     <nav class="doc-nextprev" aria-label="Adjacent guides"><a href="troubleshooting.html"><small>← Previous</small>Troubleshooting</a></nav>
   </main>

@@ -1,9 +1,8 @@
 # Contributing
 
-Thanks for looking at this. It's early but runnable: the pipeline, the CLI,
-the eval harness and three platform adapters exist. The self-hosted server
-mode for Bitbucket Data Center does not, so there's real room to shape that
-one.
+Thanks for looking at this. The pipeline, the CLI, the eval harness, three
+platform adapters and an optional history server are ready to build on, and
+there's real room to shape what comes next, starting with Bitbucket Data Center.
 
 ## Setup
 
@@ -96,9 +95,9 @@ that already happened once:
 
 Two pieces are open: publishing to PyPI, and `adapters/bitbucket_dc` with the
 Helm chart that installs it (scoped in
-[docs/server-mode-design.md](docs/server-mode-design.md)). The honest version
-of the second needs real repositories to profile: the claim that module makes is a deployment sized from measurement,
-not a Helm chart full of guessed numbers.
+[docs/server-mode-design.md](docs/server-mode-design.md)). The second
+starts with profiling real repositories, so the deployment is sized from
+measurement.
 
 Adding a case to `cases/` is the smallest useful contribution, and often the
 most valuable: every case is a bug the tool can never silently stop

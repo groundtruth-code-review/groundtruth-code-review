@@ -20,7 +20,7 @@
 <meta property="og:type" content="article">
 <link rel="icon" href="../assets/mark.svg">
 <link rel="stylesheet" href="../assets/site.css?v=92d860197438">
-<script src="../assets/docs.js?v=9a71ed42c145" data-index="../assets/search-index.js?v=9d902ea96b46"></script>
+<script src="../assets/docs.js?v=9a71ed42c145" data-index="../assets/search-index.js?v=d4f74a0da53b"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -81,11 +81,11 @@
     <h1>Server mode &amp; feedback</h1>
       <p class="doc-lede">Groundtruth runs completely stateless in CI by default. Server mode is an optional, self-hosted FastAPI + Postgres component for teams that want cross-PR review history, drop-stage analytics, and human feedback tracking.</p>
 
-      <h2 id="what-is-built-today-and-what-isn-t">What is built today (and what isn&rsquo;t)<a class="h-anchor" href="#what-is-built-today-and-what-isn-t" aria-label="Link to this section">#</a></h2>
-      <p>Per <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/blob/main/docs/server-mode-design.md">docs/server-mode-design.md</a>, server mode is strictly additive:</p>
+      <h2 id="what-server-mode-includes">What server mode includes<a class="h-anchor" href="#what-server-mode-includes" aria-label="Link to this section">#</a></h2>
+      <p>Per <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/blob/main/docs/server-mode-design.md">docs/server-mode-design.md</a>, server mode adds:</p>
       <ul>
-        <li><b>Built &amp; tested against real Postgres:</b> the ingest API (<code>POST /reviews</code>), health probe (<code>GET /healthz</code>), per-repo analytics (<code>GET /stats</code>), read-only tuning advisories (<code>GET /recommendations</code>), and GitHub/GitLab adapter feedback polling (<code>+1</code>, <code>-1</code>, and resolved threads).</li>
-        <li><b>Not yet built:</b> the Bitbucket Data Center webhook receiver + <code>arq</code> job queue (Phase 2), and automatic mutation of <code>.groundtruth.yml</code> from feedback (deliberately excluded &mdash; see below).</li>
+        <li><b>History and analytics, tested against real Postgres:</b> the ingest API (<code>POST /reviews</code>), health probe (<code>GET /healthz</code>), per-repo analytics (<code>GET /stats</code>), read-only tuning advisories (<code>GET /recommendations</code>), and GitHub/GitLab adapter feedback polling (<code>+1</code>, <code>-1</code>, and resolved threads).</li>
+        <li><b>Human-controlled tuning:</b> recommendations are advisory, and your team decides when <code>.groundtruth.yml</code> changes.</li>
       </ul>
       <p>When <code>GROUNDTRUTH_INGEST_URL</code> is unset, CI adapters make zero calls to any ingest server.</p>
 
@@ -96,7 +96,7 @@
       </div>
       <p>Or install and run the server directly with the optional extra:</p>
       <div class="code-box">
-        <pre><code class="language-bash">pip install "groundtruth-review[server]"
+        <pre><code class="language-bash">pip install "groundtruth-review[server] @ git+https://github.com/groundtruth-code-review/groundtruth-code-review.git"
 export GROUNDTRUTH_DB_URL="postgresql://groundtruth:groundtruth@localhost:5432/groundtruth"
 export GROUNDTRUTH_INGEST_TOKEN="replace-with-strong-random-token"
 groundtruth-server   # or: uvicorn groundtruth_review.server.app:app --port 8000</code></pre>
@@ -152,13 +152,13 @@ groundtruth-server   # or: uvicorn groundtruth_review.server.app:app --port 8000
 
       <h2 id="how-human-in-the-loop-tuning-works">How human-in-the-loop tuning works<a class="h-anchor" href="#how-human-in-the-loop-tuning-works" aria-label="Link to this section">#</a></h2>
       <p>On GitHub and GitLab, each inline comment carries a hidden marker (<code>&lt;!-- groundtruth-review:finding &lt;fp&gt; --&gt;</code>). On the next push, the adapter reads thumbs-up (<code>+1</code>), thumbs-down (<code>-1</code>), and resolved threads on earlier comments and posts those counts alongside the new review JSON. (Bitbucket Cloud does not expose comment reactions.)</p>
-      <p>Once a repository accumulates at least <code>min_samples</code> findings in a category, <code>GET /recommendations</code> flags categories whose thumbs-down rate exceeds <code>high_fp_threshold</code> and suggests raising <code>min_confidence</code> or narrowing <code>dimensions</code>. Configuration is <b>never mutated automatically</b> &mdash; reaction signals are noisy and low-volume, so a human decides whether and how to adjust <code>.groundtruth.yml</code>.</p>
+      <p>Once a repository accumulates at least <code>min_samples</code> findings in a category, <code>GET /recommendations</code> flags categories whose thumbs-down rate exceeds <code>high_fp_threshold</code> and suggests raising <code>min_confidence</code> or narrowing <code>dimensions</code>. Configuration is <b>never mutated automatically</b> &mdash; your team stays in control of every change to <code>.groundtruth.yml</code>.</p>
     <nav class="doc-nextprev" aria-label="Adjacent guides"><a href="security.html"><small>← Previous</small>Security & trust model</a><a class="next" href="troubleshooting.html"><small>Next →</small>Troubleshooting</a></nav>
   </main>
     <aside class="toc">
       <strong>On this page</strong>
       <ul>
-          <li><a href="#what-is-built-today-and-what-isn-t">What is built today (and what isn&rsquo;t)</a></li>
+          <li><a href="#what-server-mode-includes">What server mode includes</a></li>
           <li><a href="#docker-compose-quickstart">Docker Compose quickstart</a></li>
           <li><a href="#http-api-reference">HTTP API reference</a></li>
           <li><a href="#database-schema">Database schema</a></li>

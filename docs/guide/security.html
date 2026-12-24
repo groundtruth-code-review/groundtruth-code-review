@@ -20,7 +20,7 @@
 <meta property="og:type" content="article">
 <link rel="icon" href="../assets/mark.svg">
 <link rel="stylesheet" href="../assets/site.css?v=92d860197438">
-<script src="../assets/docs.js?v=9a71ed42c145" data-index="../assets/search-index.js?v=9d902ea96b46"></script>
+<script src="../assets/docs.js?v=9a71ed42c145" data-index="../assets/search-index.js?v=d4f74a0da53b"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -104,7 +104,7 @@
       </ul>
 
       <h2 id="zero-execution-of-pr-code">Zero execution of PR code<a class="h-anchor" href="#zero-execution-of-pr-code" aria-label="Link to this section">#</a></h2>
-      <p>Unlike agentic reviewers that run test suites, linters, or shell commands inside the repository under review, Groundtruth <b>never executes code from the repository</b>:</p>
+      <p>Groundtruth <b>never executes code from the repository</b>:</p>
       <ul>
         <li>It invokes only <code>git</code> (for diffs and <code>git show</code>) and optionally <code>rg</code> (for text search).</li>
         <li>AST chunking and deterministic proofs parse syntax trees in memory with Tree-sitter; nothing is imported or evaluated.</li>

@@ -20,7 +20,7 @@
 <meta property="og:type" content="article">
 <link rel="icon" href="../assets/mark.svg">
 <link rel="stylesheet" href="../assets/site.css?v=92d860197438">
-<script src="../assets/docs.js?v=9a71ed42c145" data-index="../assets/search-index.js?v=9d902ea96b46"></script>
+<script src="../assets/docs.js?v=9a71ed42c145" data-index="../assets/search-index.js?v=d4f74a0da53b"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -79,7 +79,7 @@
   <main id="main" class="doc-body prose">
     <div class="breadcrumb"><a href="../index.html">Docs</a> <span>/</span> Architecture</div>
     <h1>Language support</h1>
-      <p class="doc-lede">Three layers decide how deeply Groundtruth understands a file: Tree-sitter AST chunking, caller search across 18 file extensions, and deterministic AST proofs. Knowing where each layer stops avoids surprises.</p>
+      <p class="doc-lede">Three layers decide how deeply Groundtruth understands a file: Tree-sitter AST chunking, caller search across 18 file extensions, and deterministic AST proofs. Together they bring cross-file context to every review.</p>
 
       <h2 id="three-capability-layers">Three capability layers<a class="h-anchor" href="#three-capability-layers" aria-label="Link to this section">#</a></h2>
       <div class="tablewrap">
@@ -129,7 +129,7 @@
 .java .rb   .rs   .c    .h    .cpp
 .hpp  .cs   .php  .kt   .swift .scala</code></pre>
       </div>
-      <div class="callout"><b>Outside those 18 extensions</b>, Groundtruth still parses enclosing chunks if a grammar exists and reviews the diff, but will not search other files for callers &mdash; so cross-file contract breaks are only caught on the 18 extensions above.</div>
+      <div class="callout"><b>For every other file type</b>, Groundtruth reviews the diff and adds the enclosing block when a grammar is available. Cross-file caller search covers the 18 extensions above.</div>
 
       <h2 id="ast-callee-and-type-extraction">AST callee and type extraction<a class="h-anchor" href="#ast-callee-and-type-extraction" aria-label="Link to this section">#</a></h2>
       <p>Two deterministic context rules go beyond simple line matching:</p>
@@ -139,7 +139,7 @@
       </ul>
 
       <h2 id="air-gapped-ci-pre-baked-docker-grammars">Air-gapped CI &amp; pre-baked Docker grammars<a class="h-anchor" href="#air-gapped-ci-pre-baked-docker-grammars" aria-label="Link to this section">#</a></h2>
-      <p><code>tree_sitter_language_pack</code> downloads missing language grammars on demand when running locally, which fails in air-gapped or restricted CI environments without outbound internet access. The current <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/blob/main/Dockerfile">Dockerfile</a> pre-bakes <b>15 Tree-sitter grammars</b> directly into the non-root <code>reviewer</code> user&rsquo;s cache during build:</p>
+      <p><code>tree_sitter_language_pack</code> downloads language grammars on demand when running locally. For air-gapped or restricted CI, the <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/blob/main/Dockerfile">Dockerfile</a> pre-bakes <b>15 Tree-sitter grammars</b> directly into the non-root <code>reviewer</code> user&rsquo;s cache during build:</p>
       <div class="code-box">
         <pre><code class="language-text">python   javascript  typescript  tsx    go
 java     rust        ruby        c      cpp
@@ -147,9 +147,9 @@ csharp   php         kotlin      swift  scala</code></pre>
       </div>
       <p>Those 15 grammars cover all 18 caller-search extensions (<code>.h</code>/<code>.hpp</code> map to C/C++, <code>.jsx</code> maps to JavaScript), so containerized runs work completely offline against internal model endpoints or Ollama.</p>
 
-      <h2 id="what-degrades-and-directories-skipped">What degrades, and directories skipped<a class="h-anchor" href="#what-degrades-and-directories-skipped" aria-label="Link to this section">#</a></h2>
+      <h2 id="built-in-fallbacks-and-skipped-directories">Built-in fallbacks and skipped directories<a class="h-anchor" href="#built-in-fallbacks-and-skipped-directories" aria-label="Link to this section">#</a></h2>
       <ul>
-        <li><b>Missing or unparseable grammar:</b> that single file degrades to raw diff lines; the rest of the review continues normally.</li>
+        <li><b>Missing or unparseable grammar:</b> that file is reviewed from its raw diff lines, and the rest of the review continues normally.</li>
         <li><b><code>ripgrep</code> absent:</b> pure-Python directory walk uses the exact same constants (<code>_SKIP_DIRS</code>, <code>_SEARCHABLE_EXT</code>, 2&nbsp;MB max file size) and returns identical hits.</li>
         <li><b>Skipped directories:</b> caller search always ignores <code>.git</code>, <code>node_modules</code>, <code>vendor</code>, <code>.venv</code>, <code>venv</code>, <code>__pycache__</code>, <code>dist</code>, <code>build</code>, <code>.mypy_cache</code>, and <code>.pytest_cache</code>, and skips files over 2&nbsp;MB.</li>
       </ul>
@@ -166,7 +166,7 @@ csharp   php         kotlin      swift  scala</code></pre>
           <li><a href="#all-18-caller-search-extensions">All 18 caller-search extensions</a></li>
           <li><a href="#ast-callee-and-type-extraction">AST callee and type extraction</a></li>
           <li><a href="#air-gapped-ci-pre-baked-docker-grammars">Air-gapped CI &amp; pre-baked Docker grammars</a></li>
-          <li><a href="#what-degrades-and-directories-skipped">What degrades, and directories skipped</a></li>
+          <li><a href="#built-in-fallbacks-and-skipped-directories">Built-in fallbacks and skipped directories</a></li>
           <li><a href="#adding-a-language">Adding a language</a></li>
       </ul>
     </aside>

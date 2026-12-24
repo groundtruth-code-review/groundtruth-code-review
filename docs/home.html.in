@@ -405,19 +405,19 @@ RETURNING available;</code></pre>
   <section id="compared" class="block">
     <div class="intro">
       <h2>Compare review approaches</h2>
-      <p>These design differences come from the linked architecture notes. They describe specific versions and don’t measure review accuracy.</p>
+      <p>Groundtruth builds repeatable context and checks the evidence before it posts. See how each tool describes its own design in the linked architecture notes.</p>
     </div>
     <div class="tablewrap">
       <table>
         <thead><tr><th>Reviewer</th><th>How it selects context</th><th>How it checks a claim</th></tr></thead>
         <tbody>
-          <tr><th>Groundtruth</th><td>Fixed rules select changed functions, callers and definitions.</td><td>Checks quotes and locations, then uses a second model for claims without static evidence.</td></tr>
+          <tr><th>Groundtruth</th><td>Repeatable rules select changed functions, callers and definitions.</td><td>Matches quotes and locations to the diff, proves signature breaks by parsing, and asks a second model to challenge the remaining claims.</td></tr>
           <tr><th><a href="https://www.coderabbit.ai/blog/how-coderabbit-delivers-accurate-ai-code-reviews-on-massive-codebases">CodeRabbit ↗</a></th><td>A code map and embedding index help an agent explore related code.</td><td>Can run commands in an isolated environment to check assumptions.</td></tr>
-          <tr><th><a href="https://www.qodo.ai/blog/we-built-a-state-of-the-art-rag-system-for-code-review-in-qodo-2-4-we-took-most-of-it-out/">Qodo 2.4 ↗</a></th><td>An agent uses Git, text search and file reads with past review feedback.</td><td>The linked article focuses on context selection and leaves final filtering unspecified.</td></tr>
+          <tr><th><a href="https://www.qodo.ai/blog/we-built-a-state-of-the-art-rag-system-for-code-review-in-qodo-2-4-we-took-most-of-it-out/">Qodo 2.4 ↗</a></th><td>An agent uses Git, text search and file reads with past review feedback.</td><td>The linked article covers context selection.</td></tr>
           <tr><th><a href="https://github.com/alibaba/open-code-review">Open Code Review ↗</a></th><td>Rules group files for an agent to read and search.</td><td>Separate modules handle comment placement and content.</td></tr>
         </tbody>
       </table>
     </div>
-    <p>Groundtruth’s fixed search depth makes its inputs easier to inspect. It can miss connections a review agent might discover by looking further. <a href="guide/faq.html">Read the FAQ →</a></p>
+    <p>The same diff always produces the same context, so you can inspect exactly what the model reads. <a href="guide/faq.html">Read the FAQ →</a></p>
   </section>
 </main>

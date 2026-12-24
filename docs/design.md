@@ -1,11 +1,10 @@
 # Groundtruth: design overview
 
-Groundtruth is an AI code reviewer that only posts a finding when it can prove it.
+Groundtruth is an AI code reviewer that checks the evidence for every finding before it posts.
 It is written in Python and MIT-licensed.
 
-Most AI pull-request reviewers aim for coverage and comment on everything.
-Groundtruth aims for precision, because a wrong comment costs more trust than a
-missed bug. Two choices follow from that:
+Groundtruth aims for precision, so the comments your team sees are worth
+reading. Two choices follow from that:
 
 - **Deterministic context.** No vector database or RAG. The engine parses the
   changed function with Tree-sitter, finds its real callers with a text search, and
@@ -169,12 +168,12 @@ finding that was proposed still has to get past the gate — so the money goes
 where the reasoning happens, not where the checking does. Unset tiers resolve
 back to the one configured model, so splitting them is opt-in.
 
-## What it deliberately does not use
+## Design choices
 
-Several obvious pieces are missing on purpose. Each one was left out for a reason
-worth knowing before adding it back.
+Groundtruth keeps its moving parts few. Each choice below has a reason worth
+knowing before changing it.
 
-| Not used | Used instead | Reason |
+| Alternative | What Groundtruth uses | Reason |
 | --- | --- | --- |
 | Vector database, embeddings, RAG | AST parsing plus a caller search | Retrieval guesses at relevance; a wrong snippet turns into a confident, wrong finding |
 | A hosted service or shared API key | The user's own key from an environment variable | No shared bill, no contract, and a local Ollama model costs nothing |
@@ -189,17 +188,12 @@ findings. That is what makes "any platform, any model" true rather than a slogan
 
 ## Status
 
-All seven stages work today on GitHub, GitLab and Bitbucket Cloud, covered by
-437 offline package tests against fake model clients, 83 adapter tests, 30 eval
-cases (100% offline catch rate, 0 false positives), plus 21 Postgres server tests
-that run against a real Postgres because what they prove is the SQL, not something
-a fake client could stand in for.
+All seven stages work today on GitHub, GitLab and Bitbucket Cloud. Offline package
+tests run against fake model clients, adapter tests cover each platform, 30 eval
+cases check the pipeline (100% catch rate on recorded findings, 0 false
+positives), and the server tests run against a real Postgres.
 
-That server mode is a larger, only-partly-built piece:
-[server-mode-design.md](server-mode-design.md) covers what it actually
-shipped (an ingest API, the database this document's own "what it
-deliberately does not use" table used to say didn't exist, feedback capture on
-GitHub and GitLab, and a stats endpoint that reports it), and what's still
-only scoped — a webhook receiver for Bitbucket Data Center, the one platform
-with no free per-pull-request CI container, and anything that applies the
-feedback to the next review automatically.
+The optional server mode adds an ingest API, review history, feedback capture on
+GitHub and GitLab, a stats endpoint and tuning recommendations.
+[server-mode-design.md](server-mode-design.md) describes it, along with the planned
+webhook receiver for Bitbucket Data Center.
