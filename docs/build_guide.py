@@ -463,7 +463,7 @@ rules_file: .groundtruth-rules.md  # markdown rules loaded from --base by defaul
 model: anthropic/claude-opus-5-6
 model_params: {max_tokens: 16384}   # room for the model to reason</code></pre>
       </div>
-      <p>Set <code>ANTHROPIC_API_KEY</code> in your CI environment and open a pull request. Swap the pair whenever you like: the same line accepts OpenAI, Gemini, Groq, OpenRouter, Azure, NVIDIA NIM or a local Ollama model. See the <a href="../index.html#example">finance app example</a>.</p>
+      <p>Set <code>ANTHROPIC_API_KEY</code> in your CI environment and open a pull request. Swap the pair whenever you like: the same line accepts OpenAI, Gemini, Groq, OpenRouter, Azure, NVIDIA NIM or a local Ollama model. <a href="../index.html#demo">Watch the demo</a> to see a review from start to finish.</p>
 
       <h2>Verify with a different provider</h2>
       <p>Three stages call a model, and each can point to a different model and provider:</p>
@@ -671,6 +671,8 @@ PAGES["what-gets-sent"] = (
       <h2>What never leaves</h2>
       <ul>
         <li><b>Files outside the diff and assembled context.</b> Unrelated files in the repository are never read into a prompt. Setting <code>caller_depth: 1</code> and <code>include_callees: false</code> narrows context further to direct callers only, and <code>--dry-run</code> previews the exact context before any network call.</li>
+        <li><b>Secrets Groundtruth recognizes in your code.</b> Every model call goes through <code>LlmClient.complete_json</code>, which first replaces known key formats, private keys, passwords in URLs, and values assigned to names like <code>password</code> or <code>api_key</code> with <code>[redacted]</code>. A secret hard-coded on a changed line is still reported, without its value.</li>
+        <li><b>A copy of your code for indexing.</b> Context is found by parsing and text search on the runner&rsquo;s own checkout. There are no embeddings, no vector database and no remote index.</li>
         <li><b>Your API key, anywhere except the provider header.</b> Keys are read only from environment variables, scrubbed from error logs by <code>redact.py</code>, and banned from <code>.groundtruth.yml</code>.</li>
         <li><b>To an endpoint chosen by the pull request.</b> Endpoints cannot live in <code>.groundtruth.yml</code>; only environment variables and CLI flags set by the runner owner decide where requests go.</li>
         <li><b>Telemetry.</b> Groundtruth has no telemetry, no analytics ping, and no project-operated backend.</li>
@@ -978,6 +980,15 @@ PAGES["security"] = (
         <li>Logs go to <code>stderr</code> and findings go to <code>stdout</code> as structured JSON &mdash; adapters never eval or shell-interpolate model output.</li>
       </ul>
 
+      <h2>Secret masking in prompts</h2>
+      <p>Before any model call, <code>mask_secrets</code> in <code>src/groundtruth_review/redact.py</code> replaces recognized secrets in the diff, context, rules and findings with <code>[redacted]</code>:</p>
+      <ul>
+        <li><b>Known formats:</b> keys and tokens from Anthropic, OpenAI, AWS, Google, GitHub, GitLab, Slack, Stripe, SendGrid, npm, PyPI, Hugging Face, Groq and NVIDIA, plus JWTs, bearer tokens, PEM private keys and passwords in URLs.</li>
+        <li><b>Secret-looking names:</b> values that mix letters and digits, assigned to names containing <code>password</code>, <code>secret</code>, <code>token</code>, <code>api_key</code>, <code>private_key</code> or <code>credential</code>.</li>
+        <li><b>Findings still work:</b> line numbers never move, and quotes are matched against the same masked code. A hard-coded secret is reported on its line without its value, and any suggested fix containing the placeholder is removed.</li>
+      </ul>
+      <p>Masking matches patterns, so keep a dedicated secret scanner in your pipeline for formats it doesn&rsquo;t know.</p>
+
       <h2>Secret redaction in logs</h2>
       <p>Public repositories expose CI logs to the world, and upstream HTTP errors occasionally echo authentication headers or partial keys. Two layers protect logs:</p>
       <ul>
@@ -1197,7 +1208,7 @@ PAGES["faq"] = (
       <p>Yes. Set <code>model: ollama/&lt;model&gt;</code> and run Ollama locally. Every call stays on your machine with no API key and zero spend; review quality then depends on the local model you run.</p>
 
       <h2>Why no vector database?</h2>
-      <p>Similarity retrieval guesses at relevance and pulls plausible-looking unrelated snippets that lead models into confident false positives. Parsing enclosing functions with Tree-sitter and searching exact callers/callees is deterministic, debuggable with <code>--dry-run</code>, and free.</p>
+      <p>Similarity retrieval guesses at relevance and pulls plausible-looking unrelated snippets that lead models into confident false positives. Parsing enclosing functions with Tree-sitter and searching exact callers/callees is deterministic, debuggable with <code>--dry-run</code>, and free. It also means Groundtruth never uploads your repository to a remote index.</p>
 
       <h2>Which model and verifier should I use?</h2>
       <p>Put your strongest reasoning/coding model on stage 4 (<code>model</code>), because a bug never proposed cannot be recovered downstream. Once you see your bill, split <code>verify_model</code> and <code>summary_model</code> onto a fast, cheap model from a <i>different</i> provider (for example, Claude proposing and GPT-4o-mini verifying) so the skeptic does not share the proposer&rsquo;s training blind spots.</p>
@@ -1387,8 +1398,7 @@ def index_reference_rows(body: str, search_index: list[dict]) -> str:
 def landing_search_entries() -> list[dict]:
     """Keep legacy landing page links discoverable alongside the full guide."""
     sections = [
-        ("conversation", "GitHub review example", "See how concurrent retries cause duplicate stock reservations and compare the PostgreSQL fix."),
-        ("example", "Cross-model review", "See Claude Opus 5.6 paired with Gemini Helium on real code from a finance app, where corrected payments go missing from spending."),
+        ("demo", "Product demo video", "Watch a pull request written by Gemini Helium, reviewed by Claude Opus 5.6 and checked by Groundtruth."),
         ("stages", "How it works", "Trace the seven stages from a pull request to a verified comment."),
         ("why", "Confidence simulator", "Adjust proposer and skeptic confidence to see which findings clear min_confidence."),
         ("compared", "Compare review approaches", "How Groundtruth, CodeRabbit, Qodo and Open Code Review select context and check claims."),

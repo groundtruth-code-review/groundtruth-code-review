@@ -19,8 +19,8 @@
 <meta property="og:description" content="Untrusted PR threat model, --base config loading, env-only secrets and endpoints, zero code execution, log redaction, and non-root runtime.">
 <meta property="og:type" content="article">
 <link rel="icon" href="../assets/mark.svg">
-<link rel="stylesheet" href="../assets/site.css?v=739003d83fc9">
-<script src="../assets/docs.js?v=9a71ed42c145" data-index="../assets/search-index.js?v=4635ba330b5e"></script>
+<link rel="stylesheet" href="../assets/site.css?v=45e3b5819de5">
+<script src="../assets/docs.js?v=9ba14ed8b974" data-index="../assets/search-index.js?v=d57835fbf9c6"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -119,6 +119,15 @@
         <li>Logs go to <code>stderr</code> and findings go to <code>stdout</code> as structured JSON &mdash; adapters never eval or shell-interpolate model output.</li>
       </ul>
 
+      <h2 id="secret-masking-in-prompts">Secret masking in prompts<a class="h-anchor" href="#secret-masking-in-prompts" aria-label="Link to this section">#</a></h2>
+      <p>Before any model call, <code>mask_secrets</code> in <code>src/groundtruth_review/redact.py</code> replaces recognized secrets in the diff, context, rules and findings with <code>[redacted]</code>:</p>
+      <ul>
+        <li><b>Known formats:</b> keys and tokens from Anthropic, OpenAI, AWS, Google, GitHub, GitLab, Slack, Stripe, SendGrid, npm, PyPI, Hugging Face, Groq and NVIDIA, plus JWTs, bearer tokens, PEM private keys and passwords in URLs.</li>
+        <li><b>Secret-looking names:</b> values that mix letters and digits, assigned to names containing <code>password</code>, <code>secret</code>, <code>token</code>, <code>api_key</code>, <code>private_key</code> or <code>credential</code>.</li>
+        <li><b>Findings still work:</b> line numbers never move, and quotes are matched against the same masked code. A hard-coded secret is reported on its line without its value, and any suggested fix containing the placeholder is removed.</li>
+      </ul>
+      <p>Masking matches patterns, so keep a dedicated secret scanner in your pipeline for formats it doesn&rsquo;t know.</p>
+
       <h2 id="secret-redaction-in-logs">Secret redaction in logs<a class="h-anchor" href="#secret-redaction-in-logs" aria-label="Link to this section">#</a></h2>
       <p>Public repositories expose CI logs to the world, and upstream HTTP errors occasionally echo authentication headers or partial keys. Two layers protect logs:</p>
       <ul>
@@ -141,6 +150,7 @@
           <li><a href="#api-keys-and-endpoints-are-env-only">API keys and endpoints are env-only</a></li>
           <li><a href="#zero-execution-of-pr-code">Zero execution of PR code</a></li>
           <li><a href="#prompt-injection-and-output-boundaries">Prompt-injection and output boundaries</a></li>
+          <li><a href="#secret-masking-in-prompts">Secret masking in prompts</a></li>
           <li><a href="#secret-redaction-in-logs">Secret redaction in logs</a></li>
           <li><a href="#non-root-container-server-auth">Non-root container &amp; server auth</a></li>
       </ul>

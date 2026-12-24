@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Groundtruth product video</title>
+<style>
+@font-face { font-family: Geist; src: url(../docs/assets/fonts/geist.woff2); font-weight: 100 900; }
+@font-face { font-family: "Geist Mono"; src: url(../docs/assets/fonts/geist-mono.woff2); font-weight: 100 900; }
+* { box-sizing: border-box; margin: 0; }
+:root { --card:#16181c; --soft:#1d1f24; --line:#30323a; --text:#f6f5f2; --body:#cdcdcb; --muted:#a3a4a8; --orange:#ff7a45; --green:#77d4a6; --red:#ff948d; }
+body { width:1280px; height:720px; overflow:hidden; background:radial-gradient(900px 520px at 88% -12%, #3a1f1480, transparent 70%), radial-gradient(800px 500px at -5% 110%, #1b2a3a66, transparent 70%), #0c0d10; color:var(--body); font:18px/1.45 Geist; -webkit-font-smoothing:antialiased; }
+code, pre, .mono { font-family:"Geist Mono"; }
+#rail { position:absolute; left:56px; right:56px; top:28px; display:flex; align-items:center; gap:24px; font-size:14.5px; color:#74767d; }
+#rail img { width:24px; } #rail b { color:var(--text); font-size:19px; letter-spacing:-.04em; margin:0 auto 0 -15px; }
+#rail span { padding-bottom:3px; border-bottom:2px solid transparent; } #rail span.on { color:var(--text); border-color:var(--orange); } #rail span.done { color:#a9aab0; }
+#title { position:absolute; left:56px; right:56px; top:82px; } #title h2 { font-size:38px; line-height:1.15; letter-spacing:-.035em; font-weight:640; color:var(--text); } #title p { margin-top:8px; font-size:20px; color:var(--muted); }
+mark { background:none; color:var(--orange); }
+#note { position:absolute; left:56px; right:56px; bottom:17px; font-size:13px; color:#85878d; }
+#bar { position:absolute; left:0; bottom:0; height:3px; background:var(--orange); }
+.scene { position:absolute; left:56px; right:56px; top:182px; bottom:54px; display:flex; justify-content:center; align-items:center; gap:28px; } .scene.full { top:0; bottom:0; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:0 18px 44px -20px #000c, inset 0 1px 0 #ffffff0a; }
+.head { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; font-size:16px; color:var(--muted); }
+.head strong { color:var(--text); font-size:20px; letter-spacing:-.02em; } .r { margin-left:auto; }
+.pill { font-size:14.5px; padding:3px 12px; border-radius:20px; border:1px solid var(--line); color:var(--body); white-space:nowrap; font-style:normal; }
+.pill.open { background:#1f6f43; border-color:#1f6f43; color:#fff; } .pill.o { color:var(--orange); border-color:#7a4028; background:#ff7a4512; } .pill.g { color:var(--green); border-color:#2f6349; background:#77d4a612; } .pill.x { color:var(--red); border-color:#74413f; background:#ff948d12; }
+pre { font-size:15px; line-height:1.6; padding:10px 0; }
+pre div { padding:0 20px; white-space:pre; } pre .a { background:#14301f; color:#a5e8c5; } pre .d { background:#3a2022; color:#ffb9b4; } pre .hit { background:#4a2a1c; color:#ffc9b0; } pre .ok { background:#14301f; color:#a5e8c5; }
+.file { padding:8px 20px; background:var(--soft); font-family:"Geist Mono"; font-size:14px; color:var(--muted); display:flex; } .file i { margin-left:auto; font-style:normal; font-family:Geist; }
+.big { text-align:center; } .big img { width:78px; margin-bottom:24px; } .big h1 { font-size:68px; line-height:1.06; letter-spacing:-.05em; color:var(--text); font-weight:660; } .big p { font-size:25px; margin-top:22px; color:var(--muted); }
+.chips { display:flex; gap:14px; justify-content:center; margin-top:36px; } .chips span { padding:10px 20px; border:1px solid var(--line); border-radius:30px; background:var(--card); color:var(--text); font-size:18px; }
+.col { display:flex; flex-direction:column; gap:12px; }
+.model { width:264px; padding:26px 20px; text-align:center; border-color:#7a4028; } .model small { display:block; color:var(--muted); font-size:15px; } .model b { color:var(--text); font-size:22px; }
+.item { padding:13px 18px; font-size:17px; color:var(--text); } .item small { display:block; font-size:14.5px; color:var(--muted); }
+.row { display:grid; grid-template-columns:500px 1fr 112px; gap:24px; align-items:center; padding:0 22px; height:83px; border-top:1px solid var(--line); } .row:first-child { border:0; }
+.row h4 { font-size:17.5px; line-height:1.3; color:var(--text); font-weight:580; } .row code { display:block; margin-top:4px; font-size:13.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .row p { font-size:16.5px; line-height:1.4; } .row .pill { justify-self:end; }
+.inline { border-top:1px solid var(--line); padding:9px 20px 12px; background:#191b20; } .inline h4 { color:var(--text); font-size:17.5px; line-height:1.35; margin:3px 0; font-weight:580; } .inline p { font-size:15px; line-height:1.4; color:var(--muted); }
+.pay { display:grid; grid-template-columns:170px 1fr 120px 250px; align-items:center; padding:25px 24px; border-top:1px solid var(--line); font-size:19px; } .pay b { color:var(--text); font-weight:580; }
+.pay:first-of-type { border:0; }
+.bar { padding:17px 20px; display:grid; grid-template-columns:1fr auto; gap:9px; font-size:18px; } .bar b { font-size:21px; } .bar i { grid-column:1/-1; height:10px; border-radius:6px; background:#2a2b30; overflow:hidden; } .bar u { display:block; height:100%; background:var(--green); }
+.stack { position:relative; } .stack > .alt { position:absolute; right:0; top:0; }
+.spin { display:inline-block; width:17px; height:17px; border:3px solid #54443b; border-top-color:var(--orange); border-radius:50%; }
+.tight .file { padding:6px 20px; } .tight pre { font-size:14px; line-height:1.5; padding:7px 0; }
+.runner { position:relative; width:760px; height:270px; border:1.5px dashed #5a5c66; border-radius:18px; display:flex; align-items:center; justify-content:center; gap:70px; } .runner > em { position:absolute; left:22px; top:-13px; padding:0 10px; background:#0f1013; font-style:normal; color:var(--muted); font-size:16px; }
+.box { width:270px; padding:22px; } .box b { display:block; color:var(--text); font-size:20px; } .box small { font-size:15.5px; color:var(--muted); }
+.arrow { position:absolute; height:2px; background:var(--orange); transform-origin:left; } .arrow::after { content:""; position:absolute; right:-1px; top:-5px; border-left:10px solid var(--orange); border-top:6px solid transparent; border-bottom:6px solid transparent; }
+.no { font-size:18px; color:var(--text); display:flex; align-items:center; gap:10px; } .no::before { content:"✓"; color:var(--green); font-size:15px; font-weight:700; }
+.step { display:grid; grid-template-columns:34px 1fr auto; gap:2px 14px; align-items:center; padding:13px 18px; border:1px solid var(--line); border-radius:12px; background:var(--card); } .step > i { grid-row:1/3; width:32px; height:32px; border-radius:50%; background:#ff7a4520; color:var(--orange); display:grid; place-items:center; font-style:normal; font-weight:650; font-size:16px; } .step b { color:var(--text); font-size:18px; font-weight:600; } .step small { grid-column:2; font-size:15px; color:var(--muted); } .step span { font:500 14.5px "Geist Mono"; color:var(--muted); }
+.meter { height:12px; border-radius:8px; background:#2a2b30; overflow:hidden; } .meter u { display:block; height:100%; background:var(--orange); }
+.layer { position:absolute; inset:0; }
+</style>
+<div id="rail"><img src="../docs/assets/mark.svg" alt=""><b>Groundtruth</b></div>
+<div id="title"><h2></h2><p></p></div>
+<div id="film"></div><div id="note">Simulated demo, based on real app code. The pull request is reconstructed and the model replies are made up.</div><div id="bar"></div>
+<script src="run.js"></script>
+<script>
+// Every element with data-at="s" appears s seconds into its scene; data-to="s"
+// makes it leave. seek(t) is a pure function of time, so any frame can be
+// drawn on its own. Findings, scores, token counts and totals are read from
+// run.js, and check() stops the film if the recorded run no longer fits it.
+const R = window.RUN, F = R.files, [first, second] = R.runs;
+const check = (ok, what) => { if (!ok) throw Error("the recorded run no longer matches the film: " + what); };
+const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const tidy = s => esc(s).replace(/`/g,"");
+const find = (list, words) => { const f = list.find(x => x.title.includes(words)); check(f, words); return f; };
+const V = "app/vault_api.py", found = first.outcome.findings, lost = first.outcome.dropped;
+const stuck = find(found, "never clears"), siblings = find(found, "same merchant"), broke = find(found, "changed its signature");
+const unquoted = find(lost, "silently"), unreal = find(lost, "SQL injection");
+const { before, first_bug_only: half, after } = R.result, usd = n => "$" + n.toLocaleString("en-US");
+check(found.length === 3 && lost.length === 2 && unquoted.dropped_at === "hallucination" && unreal.dropped_at === "low_confidence" && second.resolved_threads === 3, "review");
+check(before.confirmed === 3 && before.spending.every(n => n === 0) && before.assistant_error && !after.assistant_error, "before");
+check(half.spending.join() === "1850,0,0" && after.spending.every(n => n === 1850), "after");
+check(R.sent_config.includes("[redacted]"), "masking");
+const brokeTitle = "The assistant’s call is missing the new source argument";
+const lines = (file, stage, from, to) => { const all = F[stage][file].split("\n"), a = all.findIndex(l => l.includes(from)), b = all.findIndex((l, n) => n >= a && l.includes(to)); check(a >= 0 && b >= a, from); return all.slice(a, b + 1); };
+const code = (ls, mark, cls = "hit") => { const pad = Math.min(...ls.filter(l => l.trim()).map(l => l.search(/\S/))); return ls.map(l => `<div class="${mark && l.includes(mark) ? cls : ""}">${esc(l.slice(pad)) || " "}</div>`).join(""); };
+const patch = ls => ls.map(l => `<div class="${l[0] === "+" ? "a" : "d"}">${l[0]} ${esc(l.slice(1).trim())}</div>`).join("");
+const changed = (diff, file, re) => diff.split("diff --git ").find(p => p.startsWith(`a/${file} `)).split("\n").filter(l => /^[+-](?![+-])/.test(l) && re.test(l));
+const long = first.diff.split("diff --git ").find(p => p.startsWith(`a/${V} `)).split("\n").slice(3);
+const added = first.diff.split("\n").filter(l => /^\+(?!\+)/.test(l)).length, removed = first.diff.split("\n").filter(l => /^-(?!-)/.test(l)).length;
+const months = ["September", "October", "November"];
+const bars = (label, r, at) => `<div class="card" style="width:360px" data-at="${at}"><div class="head"><strong style="font-size:18px">${label}</strong></div>${months.map((m, i) => `<div class="bar"><span>${m}</span><b style="color:var(--${r.spending[i] ? "green" : "red"})">${usd(r.spending[i])}</b><i><u data-grow="${at + .5 + i * .25}" data-w="${r.spending[i] / 1850}"></u></i></div>`).join("")}</div>`;
+const tokens = tier => first.context.filter(b => b.tier === tier).reduce((n, b) => n + b.tokens, 0), num = n => n.toLocaleString("en-US");
+const total = first.context.reduce((n, b) => n + b.tokens, 0), caller = first.context.find(b => b.tier === 1);
+check(caller && caller.label.startsWith("app/assistant.py") && first.context.some(b => b.tier === 2 && b.label.startsWith("app/db.py")), "context");
+const panel = (at, to, file, tag, body, size = 14.5) => `<div class="card layer" style="height:${body.h}px" data-at="${at}" ${to ? `data-to="${to}"` : ""}><div class="file">${file}<i>${tag}</i></div><pre style="font-size:${size}px">${body.html}</pre></div>`;
+const step = (n, at, name, detail, count) => `<div class="step" data-at="${at}"><i>${n}</i><b>${name}</b><span>${count} tokens</span><small>${detail}</small></div>`;
+
+const SCENES = [
+ { len:4.5, step:-1, html:`<div class="big"><img src="../docs/assets/mark.svg" data-at="0"><h1 data-at=".2">AI code review,<br><mark>backed by evidence</mark></h1><p data-at="1">Written by one model. Reviewed by another.</p></div>` },
+ { len:8, step:0, h:"Three rent payments were filed as transfers", p:"Transfers don’t count as spending, so you correct them on the app’s review screen.", html:`
+  <div class="card" style="width:1000px" data-at=".2">${months.map((m, i) => `<div class="pay"><span>${m} 1</span><b>Oak Street Properties</b><span>${usd(1850)}</span><span class="stack" style="height:30px"><em class="pill x alt" data-at="0" data-to="${3.4 + i * .4}">Transfers &amp; CC Payments</em><em class="pill g alt" data-at="${3.6 + i * .4}">${esc(before.categories[i])}</em></span></div>`).join("")}</div>` },
+ { len:9.5, step:0, h:"Gemini Helium writes the code that saves them", p:"The pull request looks fine at a glance.", html:`
+  <div class="card tight" style="width:1080px;height:452px" data-at="0"><div class="head"><span class="pill open">Open</span><strong>Save corrections from the review screen</strong><span class="r mono" style="color:var(--green)">+${added}</span><span class="mono" style="color:var(--red)">−${removed}</span><span class="pill o">Written with Gemini Helium</span></div>
+  <div class="file">${V}</div><div style="height:364px;overflow:hidden"><pre data-scroll="1.2" data-over="7" data-view="364">${long.map(l => `<div class="${l[0] === "+" ? "a" : l[0] === "-" ? "d" : ""}">${esc(l) || " "}</div>`).join("")}</pre></div></div>` },
+ { len:12, step:1, h:"Groundtruth <mark>never indexes your code in a remote cloud</mark>", p:"It runs in your own CI. Only the change and its related code go to the model you choose.", html:`
+  <div class="layer"><div class="runner" style="position:absolute;left:0;top:34px" data-at="0"><em>Your CI runner</em><div class="card box" data-at=".5"><b>Your repository</b><small>Read from the local checkout</small></div><div class="card box" style="border-color:#7a4028" data-at="1.1"><b>Groundtruth</b><small>Finds the code that matters, then checks every finding</small></div></div>
+  <div class="arrow" style="left:346px;top:169px;width:68px" data-line="1.5"></div><div class="arrow" style="left:686px;top:169px;width:212px" data-line="3"></div><small style="position:absolute;left:774px;top:112px;width:120px;text-align:center;font-size:15px;line-height:1.3;color:var(--body)" data-at="3.4">Change and related code</small>
+  <div class="card model" style="position:absolute;right:0;top:119px;width:268px" data-at="3.6"><small>The model you choose</small><b>Claude Opus 5.6</b></div>
+  <div style="position:absolute;left:0;right:0;top:364px;display:flex;justify-content:center;gap:52px"><span class="no" data-at="5.2">No code index</span><span class="no" data-at="5.9">No embeddings or vector database</span><span class="no" data-at="6.6">No Groundtruth cloud</span></div></div>` },
+ { len:18, step:2, h:"How the <mark>context</mark> is built", p:"Fixed rules choose the code, so the same change always gets the same context.", html:`
+  <div class="layer"><div class="col" style="position:absolute;left:0;top:14px;width:500px">
+   ${step(1,.3,"The changed functions, in full","Parsed with Tree-sitter, not cut at the diff",num(tokens(0)))}
+   ${step(2,4.4,"The code that calls them","Found even outside the pull request",num(tokens(1)))}
+   ${step(3,8.4,"What the new code uses","The functions it calls and the types it needs",num(tokens(2)))}
+   ${step(4,12.2,"A token budget","The least important code is cut first",num(R.budget))}
+   <div data-at="13" style="padding:6px 4px 0"><div class="meter"><u data-grow="13.2" data-w="${total / R.budget}"></u></div><p style="margin-top:8px;font-size:16px">This review: <b style="color:var(--text)">${num(total)}</b> of ${num(R.budget)} tokens</p></div></div>
+  <div style="position:absolute;right:0;top:14px;width:632px;height:400px">
+   ${panel(.8,4.1,"categorize_transaction_and_compile_rule()","Changed function",{h:396,html:code(lines(V,"change","def categorize_transaction","    source: str,"),"source: str")+"<div>    ...</div>"+code([...lines(V,"change","            UPDATE transactions","            SET category_id"),"                ...",...lines(V,"change","                is_transfer = CASE","            WHERE id = ?")])})}
+   ${panel(4.8,8.1,"app/assistant.py",'<span style="color:var(--orange)">Not in this pull request</span>',{h:250,html:code(F.base["app/assistant.py"].trim().split("\n").slice(3),"return categorize")})}
+   ${panel(8.8,0,"app/db.py",'<span style="color:var(--orange)">Not in this pull request</span>',{h:340,html:code([...lines("app/db.py","base","class FinanceDatabase","self.conn.row_factory"),"    ...",...lines("app/db.py","base","    def monthly_spending","FROM transactions GROUP BY"),"        ).fetchall()"],"is_transfer = 0")},12.8)}
+  </div></div>` },
+ { len:9.5, step:3, h:"<mark>Secrets are masked</mark> before any model call", p:"Keys, tokens and passwords that Groundtruth recognizes are replaced on your runner.", html:`
+  <div class="layer"><div class="card" style="position:absolute;left:0;top:78px;width:530px" data-at=".2"><div class="file">app/config.py<i>On your runner</i></div><pre style="padding:18px 0">${code(lines("app/config.py","base","@dataclass","bank_api_key"),"bank_api_key")}</pre></div>
+  <div class="arrow" style="left:546px;top:170px;width:76px" data-line="2.2"></div>
+  <div class="card" style="position:absolute;right:0;top:78px;width:530px;border-color:#2f6349" data-at="2.8"><div class="file">app/config.py<i>What the model receives</i></div><pre style="padding:18px 0">${code([...lines("app/config.py","base","@dataclass","rules_path"),R.sent_config],"[redacted]","ok")}</pre></div>
+  <p style="position:absolute;left:0;right:0;top:322px;text-align:center;font-size:19px" data-at="4.8">A key hard-coded in a pull request is still reported, without repeating it in the comment.</p></div>` },
+ { len:10, step:4, h:"One model reviews what another wrote", p:"Claude Opus 5.6 suggests four findings. A parser adds one it can prove.", html:`
+  <div class="col" style="width:250px"><div class="card item" data-at="0">The change<small>+${added} −${removed} lines</small></div><div class="card item" data-at=".3">Its context<small>${num(total)} tokens, secrets masked</small></div></div>
+  <div class="col"><div class="card model" data-at=".9"><small>Reviews the change</small><b>Claude Opus 5.6</b></div><div class="card model" style="border-color:#2f6349" data-at="4.6"><small>Checks calls, no model</small><b>Parser</b></div></div>
+  <div class="col" style="width:580px">${[[stuck,1.8],[siblings,2.4],[unreal,3],[unquoted,3.6]].map(([f,a]) => `<div class="card item" data-at="${a}">${tidy(f.title)}</div>`).join("")}<div class="card item" style="border-color:#2f6349" data-at="5.4">${brokeTitle}</div></div>` },
+ { len:18, step:5, h:"Every finding must be <mark>backed by evidence</mark>", p:"Its quote has to match your code. Then a second pass tries to prove it wrong.", html:`
+  <div class="card" style="width:1168px" data-at="0">
+  ${[[unquoted.title,unquoted.quoted_code,1.4,"This code isn’t in the pull request.","Dropped"],
+     [unreal.title,unreal.quoted_code,4.4,tidy(unreal.reason),"Dropped"],
+     [stuck.title,stuck.quoted_code,7.6,`Confirmed. ${tidy(R.verdicts[stuck.title])}`,"Kept "+stuck.confidence.toFixed(2)],
+     [siblings.title,siblings.quoted_code,10.4,`Confirmed. ${tidy(R.verdicts[siblings.title])}`,"Kept "+siblings.confidence.toFixed(2)],
+     [brokeTitle,broke.quoted_code,13.2,"Proven by parsing, so no second pass is needed.","Kept "+broke.confidence.toFixed(2)]]
+   .map(([t,q,a,why,res]) => `<div class="row"><div ${res==="Dropped"?`data-dim="${a+.9}"`:""}><h4>${tidy(t)}</h4><code>${esc(q.trim())}</code></div><p data-at="${a}">${why}</p><span class="pill ${res==="Dropped"?"x":"g"}" data-at="${a+.9}">${res}</span></div>`).join("")}</div>` },
+ { len:11, step:6, h:"Only verified findings reach the pull request", p:"Each comment gives the line, the reason and a confidence score.", html:`
+  <div class="card tight" style="width:1080px" data-at="0"><div class="head"><strong>Groundtruth review</strong><span class="r">${found.length} verified findings</span></div>
+  ${[[stuck,tidy(stuck.title),tidy(stuck.explanation),.8],[siblings,tidy(siblings.title),tidy(siblings.explanation),3.6],[broke,brokeTitle,"",6.2]].map(([f,t,why,a]) => `<div data-at="${a}"><div class="file">${f.file}:${f.line}<i><b style="color:var(--red)">HIGH</b> · confidence ${f.confidence.toFixed(2)}</i></div><pre><div class="a">+ ${esc(f.quoted_code.trim())}</div></pre><div class="inline"><h4>${t}</h4>${why ? `<p>${why}</p>` : ""}</div></div>`).join("")}</div>` },
+ { len:9, step:7, h:"Push a fix, and the threads resolve", p:"Groundtruth reviews the pull request again and closes what’s fixed.", html:`
+  <div class="card tight" style="width:690px" data-at="0"><div class="head"><strong>Clear the transfer flag</strong><span class="r">New commit</span></div>
+  <div class="file">${V} <i>Both updates</i></div><pre style="font-size:13px">${patch(changed(second.diff,V,/^\+\s+is_transfer = CASE/))}</pre>
+  <div class="file">app/assistant.py</div><pre style="font-size:13px">${patch(changed(second.diff,"app/assistant.py",/create_rule=/))}</pre></div>
+  <div class="col" style="width:450px"><div class="card item" data-at="1.2" style="display:flex;gap:14px;align-items:center;height:62px">Groundtruth review<span class="stack" style="margin-left:auto;width:90px;height:28px"><i class="spin alt" data-spin data-at="1.2" data-to="2.8"></i><span class="pill g alt" data-at="3">Passed</span></span></div>
+  ${[tidy(stuck.title),tidy(siblings.title),brokeTitle].map((t,i) => `<div class="card item" data-at="${3.7+i*.5}" style="display:flex;gap:12px;align-items:center;font-size:16px"><div>${t}</div><span class="pill g r">Resolved</span></div>`).join("")}</div>` },
+ { len:9.5, step:7, h:"The rent is back in monthly spending", p:"Fixing only the first bug would have left two months at $0.", html:`${bars("As first written",before,0)}${bars("First bug fixed",half,1.8)}${bars("After the full fix",after,3.6)}` },
+ { len:6, step:8, html:`<div class="big"><img src="../docs/assets/mark.svg" data-at="0"><h1 data-at=".2">AI code review,<br><mark>backed by evidence</mark></h1><div class="chips"><span data-at="1">Evidence for every finding</span><span data-at="1.3">Secrets masked</span><span data-at="1.6">No remote code index</span><span data-at="1.9">Your choice of model</span></div></div>` },
+];
+const STEPS = ["Pull request","Privacy","Context","Secrets","Review","Evidence","Comments","Fix"];
+const $ = id => document.getElementById(id), rail = $("rail"), film = $("film"), title = $("title");
+STEPS.forEach(s => rail.insertAdjacentHTML("beforeend", `<span>${s}</span>`));
+let clock = 0;
+for (const s of SCENES) { s.at = clock; clock += s.len; s.el = document.createElement("div"); s.el.className = s.h ? "scene" : "scene full"; s.el.innerHTML = s.html; film.append(s.el); }
+window.DURATION = clock;
+window.STARTS = SCENES.map(s => s.at);
+const ease = x => { x = Math.min(1, Math.max(0, x)); return 1 - (1 - x) ** 3; };
+window.seek = t => {
+  $("bar").style.width = 100 * t / DURATION + "%";
+  for (const s of SCENES) {
+    const x = t - s.at, last = s === SCENES.at(-1), on = x >= 0 && (x < s.len || last), each = (name, fn) => s.el.querySelectorAll(`[data-${name}]`).forEach(fn);
+    s.el.style.display = on ? "flex" : "none";
+    if (!on) continue;
+    const fade = last ? 1 : ease((s.len - x) / .3);
+    s.el.style.opacity = fade;
+    each("at", e => { const p = ease((x - e.dataset.at) / .6); e.style.opacity = p * ("to" in e.dataset ? 1 - ease((x - e.dataset.to) / .25) : 1); e.style.transform = `translateY(${(1 - p) * 16}px)`; });
+    each("dim", e => { e.style.opacity = 1 - .45 * ease((x - e.dataset.dim) / .5); });
+    each("line", e => { const p = ease((x - e.dataset.line) / .7); e.style.transform = `scaleX(${p})`; e.style.opacity = p ? 1 : 0; });
+    each("spin", e => { e.style.rotate = `${x * 360}deg`; });
+    each("grow", e => { e.style.width = 100 * e.dataset.w * ease((x - e.dataset.grow) / .8) + "%"; });
+    each("scroll", e => { const p = Math.min(1, Math.max(0, (x - e.dataset.scroll) / e.dataset.over)); e.style.transform = `translateY(${-(p * p * (3 - 2 * p)) * (e.offsetHeight - e.dataset.view)}px)`; });
+    title.querySelector("h2").innerHTML = s.h || ""; title.querySelector("p").textContent = s.p || "";
+    title.style.opacity = Math.min(fade, ease(x / .5)); title.style.transform = `translateY(${(1 - ease(x / .6)) * 10}px)`;
+    rail.style.opacity = s.h ? 1 : 0;
+    [...rail.querySelectorAll("span")].forEach((e, i) => { e.className = i === s.step ? "on" : i < s.step ? "done" : ""; });
+  }
+};
+seek(+(new URLSearchParams(location.search).get("t") || 0));
+if (!location.search) { const t0 = performance.now(); (function play() { seek(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(play); })(); }
+</script>
+</html>
