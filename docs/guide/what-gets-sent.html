@@ -20,7 +20,7 @@
 <meta property="og:type" content="article">
 <link rel="icon" href="../assets/mark.svg">
 <link rel="stylesheet" href="../assets/site.css?v=45e3b5819de5">
-<script src="../assets/docs.js?v=9ba14ed8b974" data-index="../assets/search-index.js?v=f38cf8e36a82"></script>
+<script src="../assets/docs.js?v=9ba14ed8b974" data-index="../assets/search-index.js?v=d57835fbf9c6"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -117,6 +117,8 @@
       <h2 id="what-never-leaves">What never leaves<a class="h-anchor" href="#what-never-leaves" aria-label="Link to this section">#</a></h2>
       <ul>
         <li><b>Files outside the diff and assembled context.</b> Unrelated files in the repository are never read into a prompt. Setting <code>caller_depth: 1</code> and <code>include_callees: false</code> narrows context further to direct callers only, and <code>--dry-run</code> previews the exact context before any network call.</li>
+        <li><b>Secrets Groundtruth recognizes in your code.</b> Every model call goes through <code>LlmClient.complete_json</code>, which first replaces known key formats, private keys, passwords in URLs, and values assigned to names like <code>password</code> or <code>api_key</code> with <code>[redacted]</code>. A secret hard-coded on a changed line is still reported, without its value.</li>
+        <li><b>A copy of your code for indexing.</b> Context is found by parsing and text search on the runner&rsquo;s own checkout. There are no embeddings, no vector database and no remote index.</li>
         <li><b>Your API key, anywhere except the provider header.</b> Keys are read only from environment variables, scrubbed from error logs by <code>redact.py</code>, and banned from <code>.groundtruth.yml</code>.</li>
         <li><b>To an endpoint chosen by the pull request.</b> Endpoints cannot live in <code>.groundtruth.yml</code>; only environment variables and CLI flags set by the runner owner decide where requests go.</li>
         <li><b>Telemetry.</b> Groundtruth has no telemetry, no analytics ping, and no project-operated backend.</li>

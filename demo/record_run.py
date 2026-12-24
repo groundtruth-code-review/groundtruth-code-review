@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -23,6 +24,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+
+import httpx  # noqa: E402
 
 from adapters.github import publish  # noqa: E402
 from groundtruth_review import cli  # noqa: E402
@@ -141,19 +144,42 @@ def try_it(*layers: dict[str, str]) -> dict:
     return json.loads(done.stdout)
 
 
-class MockModel(LlmClient):
-    """The real client, with its network call replaced by the replies above."""
+class MockModel:
+    """Answers the real client's HTTP requests with the replies above."""
 
     fixed = False
+    sent: list[str] = []
 
-    def complete_json(self, system: str, user: str, *args, **kwargs) -> dict:
-        if "writing the summary comment" in system:
+    @classmethod
+    def client(cls) -> LlmClient:
+        return LlmClient(model=MODEL, api_key="demo", transport=httpx.MockTransport(cls.answer))
+
+    @classmethod
+    def answer(cls, request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        prompt = "\n".join(cls._texts([body["system"], body["messages"]]))
+        cls.sent.append(prompt)
+        return httpx.Response(
+            200, json={"content": [{"type": "text", "text": json.dumps(cls._reply(prompt))}], "usage": {}}
+        )
+
+    @classmethod
+    def _texts(cls, part) -> list[str]:
+        if isinstance(part, str):
+            return [part]
+        values = part if isinstance(part, list) else [part.get("content"), part.get("text")]
+        return [text for value in values if value for text in cls._texts(value)]
+
+    @classmethod
+    def _reply(cls, prompt: str) -> dict:
+        if "writing the summary comment" in prompt:
             return {"summary": SUMMARY}
-        if "skeptical staff engineer" in system:
-            real, confidence, reason = next(v for title, v in VERDICTS.items() if title in user)
+        if "skeptical staff engineer" in prompt:
+            real, confidence, reason = next(
+                verdict for title, verdict in VERDICTS.items() if f"Finding: {title}" in prompt
+            )
             return {"is_real": real, "is_actionable": real, "confidence": confidence, "reason": reason}
-        diff = user.split("</diff>")[0]
-        return {"findings": [f for f in FINDINGS if not self.fixed and f"+++ b/{f['file']}" in diff]}
+        return {"findings": [] if cls.fixed or f"+++ b/{VAULT}" not in prompt else FINDINGS}
 
 
 class MemoryGitHub:
@@ -226,7 +252,9 @@ def main() -> None:
 
     def spy(*args, **kwargs):
         context = real_build(*args, **kwargs)
-        blocks[:] = [b.label for b in context.blocks]
+        blocks[:] = [
+            {"label": b.label, "tier": b.tier, "tokens": b.tokens, "text": b.text} for b in context.blocks
+        ]
         return context
 
     cli.build_context = spy
@@ -234,7 +262,7 @@ def main() -> None:
     def review(workspace, base, head, _model, seen, **_):
         outcome = cli.run_review(
             Path(workspace), base, head, config=config,
-            llm=MockModel(model=MODEL), seen_fingerprints=set(seen),
+            llm=MockModel.client(), seen_fingerprints=set(seen),
         )
         return json.loads(cli.render_json(outcome))
 
@@ -270,6 +298,12 @@ def main() -> None:
                 "resolved_threads": len(github.resolved),
                 "outcome": last_outcome.copy(),
             })
+    secret = re.search(r'bank_api_key: str = "(.+)"', BASE["app/config.py"])[1]
+    assert MockModel.sent and not any(secret in prompt for prompt in MockModel.sent)
+    recorded["sent_config"] = next(
+        line for prompt in MockModel.sent for line in prompt.splitlines() if "bank_api_key" in line
+    )
+    recorded["budget"] = config.context_token_budget
     (HERE / "run.js").write_text("window.RUN = " + json.dumps(recorded, indent=2) + ";\n")
 
 

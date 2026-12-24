@@ -20,7 +20,7 @@
 <meta property="og:type" content="website">
 <link rel="icon" href="assets/mark.svg">
 <link rel="stylesheet" href="assets/site.css?v=45e3b5819de5">
-<script src="assets/docs.js?v=9ba14ed8b974" data-index="assets/search-index.js?v=f38cf8e36a82"></script>
+<script src="assets/docs.js?v=9ba14ed8b974" data-index="assets/search-index.js?v=d57835fbf9c6"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -120,7 +120,7 @@
     <div class="intro">
       <div class="overline">Product demo</div>
       <h2>Watch a review from start to finish</h2>
-      <p>One model writes the code, another reviews it, and Groundtruth checks each finding before it reaches the pull request. The video has captions and no sound.</p>
+      <p>See how context is built, how secrets are masked, and how each finding is backed by evidence before it reaches the pull request. Your code is never indexed in a remote cloud. The video has no sound.</p>
     </div>
     <video class="film" controls muted playsinline preload="none" width="1920" height="1080" poster="assets/how-it-works.jpg" src="assets/how-it-works.mp4" aria-label="Demo of a Groundtruth review, from pull request to fix" aria-describedby="demo-text"></video>
     <p class="preview-note">Simulated demo, based on real app code. The pull request is reconstructed and the model replies are made up. <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/tree/main/demo">See the source ↗</a> <a href="guide/configuration.html#review-with-a-different-model">Set up cross-model review →</a></p>
@@ -128,10 +128,11 @@
       <summary>Read what happens in the video</summary>
       <ol id="demo-text">
         <li><b>Pull request.</b> A finance app filed three rent payments as transfers, which don’t count as spending. Gemini Helium writes the code that saves your corrections.</li>
-        <li><b>CI.</b> Opening the pull request starts Groundtruth in your own CI, with your own API key.</li>
-        <li><b>Context.</b> Groundtruth gathers the function the new code calls, and an assistant file that calls it too but isn’t in the pull request.</li>
-        <li><b>Review.</b> Claude Opus 5.6 suggests four findings. The parser proves a fifth: the assistant’s call is missing a new required argument.</li>
-        <li><b>Evidence.</b> Two findings are dropped. One quotes code that isn’t in the change. The other claims SQL injection, but every value is passed as a parameter.</li>
+        <li><b>Privacy.</b> Groundtruth runs in your own CI. It has no code index, embeddings, vector database or cloud of its own. Only the change and its related code go to the model you choose.</li>
+        <li><b>Context.</b> Fixed rules gather the changed functions in full, the code that calls them, and the functions and types the new code uses. A token budget cuts the least important code first.</li>
+        <li><b>Secrets.</b> An API key in the app’s settings is masked before any model call.</li>
+        <li><b>Review.</b> Claude Opus 5.6 suggests four findings. The parser proves a fifth: an assistant file outside the pull request is missing a new required argument.</li>
+        <li><b>Evidence.</b> Two findings are dropped. One quotes code that isn’t in the pull request. The other claims SQL injection, but every value is passed as a parameter.</li>
         <li><b>Comments.</b> Three verified findings are posted. Two separate updates leave corrected payments marked as transfers, and the assistant’s call would fail.</li>
         <li><b>Fix.</b> The author pushes a fix, and Groundtruth resolves all three threads. Monthly spending goes from $0 to $1,850. Fixing only the first bug would have corrected one month of three.</li>
       </ol>

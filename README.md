@@ -84,8 +84,8 @@ Two decisions follow from that:
 | **Context** | Tree-sitter finds the changed function; text search finds its callers and what the new code calls. | The same diff gives the same context, and `--dry-run` shows it. |
 | **Verification** | Quotes are matched to the code, locations to the diff, and a second model, optionally from another provider, can veto a claim. | Every posted finding has evidence, and every drop has a recorded reason. |
 | **Proof** | Syntax trees establish signature breaks and calls to deleted symbols. SARIF 2.1.0 reports from `ruff`, `semgrep`, `golangci-lint` and others join the same review. | Deterministic findings beside AI findings, deduplicated and ranked. |
-| **Security** | Code from the pull request is parsed, never executed. Config loads from the base branch, and keys come from the environment. | A pull request cannot change its own review rules. |
-| **Ownership** | Runs in your CI with your model and key, or offline with Ollama. | You choose the model, the spend limit and where code goes. |
+| **Security** | Code from the pull request is parsed, never executed. Recognized secrets are masked before any model call. Config loads from the base branch, and keys come from the environment. | A pull request cannot change its own review rules, and keys in your code are masked before they reach the model. |
+| **Ownership** | Runs in your CI with your model and key, or offline with Ollama. Your code is never indexed in a remote cloud. | You choose the model, the spend limit and where code goes. |
 
 See how it sits beside CodeRabbit, Qodo and Open Code Review in the
 **[comparison on the site](https://groundtruth-code-review.github.io/groundtruth-code-review/#compared)**.

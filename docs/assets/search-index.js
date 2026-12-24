@@ -574,7 +574,7 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "url": "guide/what-gets-sent.html#what-never-leaves",
     "group": "Architecture",
     "snippet": "Files outside the diff and assembled context. Unrelated files in the repository are never read into a prompt. Setting caller_depth: 1 and…",
-    "content": "Files outside the diff and assembled context. Unrelated files in the repository are never read into a prompt. Setting caller_depth: 1 and include_callees: false narrows context further to direct callers only, and --dry-run previews the exact context before any network call. Your API key, anywhere except the provider header. Keys are read only from environment variables, scrubbed from error logs by redact.py , and banned from .groundtruth.yml . To an endpoint chosen by the pull request. Endpoints cannot live in .groundtruth.yml ; only environment variables and CLI flags set by the runner owner decide where requests go. Telemetry. Groundtruth has no telemetry, no analytics ping, and no project-operated backend."
+    "content": "Files outside the diff and assembled context. Unrelated files in the repository are never read into a prompt. Setting caller_depth: 1 and include_callees: false narrows context further to direct callers only, and --dry-run previews the exact context before any network call. Secrets Groundtruth recognizes in your code. Every model call goes through LlmClient.complete_json , which first replaces known key formats, private keys, passwords in URLs, and values assigned to names like password or api_key with [redacted] . A secret hard-coded on a changed line is still reported, without its value. A copy of your code for indexing. Context is found by parsing and text search on the runner’s own checkout. There are no embeddings, no vector database and no remote index. Your API key, anywhere except the provider header. Keys are read only from environment variables, scrubbed from error logs by redact.py , and banned from .groundtruth.yml . To an endpoint chosen by the pull request. Endpoints cannot live in .groundtruth.yml ; only environment variables and CLI flags set by the runner owner decide where requests go. Telemetry. Groundtruth has no telemetry, no analytics ping, and no project-operated backend."
   },
   {
     "title": "Where requests go",
@@ -767,6 +767,14 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "group": "Production",
     "snippet": "Even if malicious comments or strings in a diff attempt prompt injection against stage 4, structural guards constrain what can reach a…",
     "content": "Even if malicious comments or strings in a diff attempt prompt injection against stage 4, structural guards constrain what can reach a pull request: Stage 4 findings must quote verbatim code inside <diff> and resolve to a line inside a changed hunk (enforced deterministically by hallucination.py ). Stage 6 ( summary.py ) uses a whitelist check ( mentions_only_verified_files ) so summary text naming any file outside the verified set is discarded. Logs go to stderr and findings go to stdout as structured JSON — adapters never eval or shell-interpolate model output."
+  },
+  {
+    "title": "Secret masking in prompts",
+    "section": "Security & trust model",
+    "url": "guide/security.html#secret-masking-in-prompts",
+    "group": "Production",
+    "snippet": "Before any model call, mask_secrets in src/groundtruth_review/redact.py replaces recognized secrets in the diff, context, rules and…",
+    "content": "Before any model call, mask_secrets in src/groundtruth_review/redact.py replaces recognized secrets in the diff, context, rules and findings with [redacted] : Known formats: keys and tokens from Anthropic, OpenAI, AWS, Google, GitHub, GitLab, Slack, Stripe, SendGrid, npm, PyPI, Hugging Face, Groq and NVIDIA, plus JWTs, bearer tokens, PEM private keys and passwords in URLs. Secret-looking names: values that mix letters and digits, assigned to names containing password , secret , token , api_key , private_key or credential . Findings still work: line numbers never move, and quotes are matched against the same masked code. A hard-coded secret is reported on its line without its value, and any suggested fix containing the placeholder is removed. Masking matches patterns, so keep a dedicated secret scanner in your pipeline for formats it doesn’t know."
   },
   {
     "title": "Secret redaction in logs",
@@ -1078,7 +1086,7 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "url": "guide/faq.html#why-no-vector-database",
     "group": "Reference",
     "snippet": "Similarity retrieval guesses at relevance and pulls plausible-looking unrelated snippets that lead models into confident false positives.…",
-    "content": "Similarity retrieval guesses at relevance and pulls plausible-looking unrelated snippets that lead models into confident false positives. Parsing enclosing functions with Tree-sitter and searching exact callers/callees is deterministic, debuggable with --dry-run , and free."
+    "content": "Similarity retrieval guesses at relevance and pulls plausible-looking unrelated snippets that lead models into confident false positives. Parsing enclosing functions with Tree-sitter and searching exact callers/callees is deterministic, debuggable with --dry-run , and free. It also means Groundtruth never uploads your repository to a remote index."
   },
   {
     "title": "Which model and verifier should I use?",

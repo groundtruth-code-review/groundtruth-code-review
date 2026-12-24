@@ -18,7 +18,7 @@ from playwright.sync_api import sync_playwright
 
 HERE = Path(__file__).resolve().parent
 ASSETS = HERE.parent / "docs/assets"
-FPS, WORKERS = 30, 4
+FPS, WORKERS = 30, 6
 
 
 def shoot(folder: str, times: list[tuple[int, float]]) -> None:
@@ -41,15 +41,15 @@ def film_info() -> tuple[float, list]:
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto((HERE / "film.html").as_uri() + "?t=0")
         assert not errors, errors
-        info = page.evaluate("[DURATION, CAPTIONS]")
+        info = page.evaluate("[DURATION, STARTS]")
         browser.close()
     return info[0], info[1]
 
 
 def main() -> None:
-    duration, captions = film_info()
+    duration, starts = film_info()
     if "--stills" in sys.argv:
-        ends = [at for at, _ in captions[1:]] + [duration]
+        ends = [*starts[1:], duration]
         shoot(sys.argv[-1], [(i, end - 0.6) for i, end in enumerate(ends)])
         return
     frames = [(i, i / FPS) for i in range(int(duration * FPS))]
