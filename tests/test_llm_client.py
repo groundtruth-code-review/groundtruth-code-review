@@ -680,3 +680,21 @@ def test_retries_on_connect_error_and_http_date_retry_after():
     assert attempts == 3
     assert len(sleeps) == 2
     assert 1.0 <= sleeps[1] <= 4.0
+
+
+def test_no_part_of_a_prompt_carries_a_secret_to_the_provider():
+    secret = "demo-4f9a81c2d7e6"
+    line = f'bank_api_key = "{secret}"'
+    for model in ("anthropic/claude-opus-5-6", "openai/gpt-4o"):
+        sent = []
+
+        def handler(request):
+            sent.append(request.content.decode())
+            if "anthropic" in str(request.url):
+                return httpx.Response(200, json={"content": [{"type": "text", "text": "{}"}], "usage": {}})
+            return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}], "usage": {}})
+
+        with LlmClient(model=model, api_key="k", transport=httpx.MockTransport(handler)) as client:
+            client.complete_json(f"rules {line}", f"diff {line}", cache_context=f"context {line}")
+        assert len(sent) == 1 and secret not in sent[0]
+        assert sent[0].count("[redacted]") == 3

@@ -17,6 +17,7 @@ from typing import Any, Callable, Mapping
 
 import httpx
 
+from ..redact import mask_secrets
 from .errors import (
     LlmAuthError,
     LlmError,
@@ -324,7 +325,12 @@ class LlmClient:
 
         Raises `LlmAuthError`, `LlmRateLimitError`, `LlmResponseError`, or
         `LlmError` on failure; messages never contain API keys.
+
+        Every model call goes through here, so this is where secrets in the
+        reviewed code are masked: none of the prompts can skip it.
         """
+        system, user = mask_secrets(system), mask_secrets(user)
+        cache_context = mask_secrets(cache_context) if cache_context else cache_context
         target = resolve_provider(self.model, api_base=self.api_base, api_key=self.api_key)
         temperature = self.params.get("temperature", 0.1)
         max_tokens = self.params.get("max_tokens", self.max_output_tokens)

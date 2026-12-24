@@ -1196,3 +1196,43 @@ def test_deleted_symbol_proof_surfaces_in_run_review(tmp_path):
     assert len(proven) == 1
     assert "obsolete_helper" in proven[0].finding.title
 
+
+
+def test_a_hard_coded_secret_is_reported_without_leaving_the_runner(repo):
+    """The model sees a masked line, quotes the masked line, and the finding
+    still has to match the real file, land on the real line, and post."""
+    import httpx
+
+    from groundtruth_review.llm import LlmClient
+
+    path, base = repo
+    secret = "demo-4f9a81c2d7e6"
+    (path / "bank.py").write_text(f'import os\n\nBANK_API_KEY = "{secret}"\n')
+    _git(path, "add", ".")
+    _git(path, "commit", "-q", "-m", "bank")
+    sent = []
+
+    def handler(request):
+        sent.append(request.content.decode())
+        prompt = json.loads(sent[-1])["messages"]
+        role = _role_of(prompt[0]["content"])
+        reply = {"summary": "One key is hard-coded."} if role == "summary" else {"findings": []}
+        if role == "skeptic":
+            reply = {"is_real": True, "is_actionable": True, "confidence": 0.95, "reason": "It is."}
+        elif role == "review" and "+++ b/bank.py" in prompt[1]["content"]:
+            reply = {"findings": [{
+                "file": "bank.py", "line": 3, "category": "security", "severity": "high",
+                "confidence": 0.95, "title": "API key is hard-coded", "explanation": "Move it.",
+                "quoted_code": 'BANK_API_KEY = "[redacted]"', "suggested_fix": 'BANK_API_KEY = "[redacted]"',
+            }]}
+        message = {"content": json.dumps(reply)}
+        return httpx.Response(200, json={"choices": [{"message": message}], "usage": {}})
+
+    client = LlmClient(model="openai/gpt-4o", api_key="k", transport=httpx.MockTransport(handler))
+    outcome = run_review(path, base, llm=client)
+
+    posted = [v.finding for v in outcome.findings if v.finding.file == "bank.py"]
+    assert [(f.line, f.title) for f in posted] == [(3, "API key is hard-coded")]
+    assert posted[0].suggested_fix is None  # one click would commit the placeholder
+    assert sent and all(secret not in body for body in sent)
+    assert secret not in render_json(outcome)

@@ -40,6 +40,9 @@ never general knowledge about what's "usually" true — decide:
 - confidence: 0.0-1.0. When genuinely uncertain, prefer a LOWER number — a
   false positive costs more trust than a missed finding.
 
+"[redacted]" in the code stands for a secret value that was removed before you
+saw it.
+
 Reply with a JSON object: {"is_real": bool, "is_actionable": bool,
 "confidence": number, "reason": string}.
 """

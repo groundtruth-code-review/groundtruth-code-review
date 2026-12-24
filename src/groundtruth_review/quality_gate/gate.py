@@ -27,6 +27,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 
+from ..redact import MASK, mask_secrets
 from .fingerprint import fingerprint as compute_fingerprint
 from .hallucination import line_in_changed_hunk, locate_quote_in_file, quote_exists
 from .models import DropStage, Finding, GateVerdict
@@ -65,6 +66,23 @@ def _run_skeptic_batch(
         with ThreadPoolExecutor(max_workers=min(max_workers, len(to_verify))) as pool:
             return list(pool.map(lambda item: cross_examine(item[1], item[3], llm), to_verify))
     return [cross_examine(finding, evidence, llm) for _, finding, _, evidence in to_verify]
+
+
+def _mask_sources(sources: dict[str, str] | None) -> dict[str, str] | None:
+    return None if sources is None else {path: mask_secrets(text) for path, text in sources.items()}
+
+
+def _mask_finding(finding: Finding) -> Finding:
+    fix = finding.suggested_fix
+    return replace(
+        finding,
+        title=mask_secrets(finding.title),
+        quoted_code=mask_secrets(finding.quoted_code),
+        explanation=mask_secrets(finding.explanation),
+        proof=mask_secrets(finding.proof),
+        # A one-click suggestion holding the placeholder would commit it.
+        suggested_fix=None if fix is not None and MASK in mask_secrets(fix) else fix,
+    )
 
 
 @dataclass
@@ -122,6 +140,13 @@ def run_gate(
     runs skeptic cross-examinations concurrently while keeping dedupe and
     ordering deterministic.
     """
+    # The model saw masked code, so its quotes are masked too. Compare like with
+    # like, and never repeat a secret in a comment.
+    findings = [_mask_finding(f) for f in findings]
+    evidence_texts = [mask_secrets(text) for text in evidence_texts]
+    file_sources = _mask_sources(file_sources)
+    base_file_sources = _mask_sources(base_file_sources)
+
     seen = set(seen_fingerprints or set())
     report = GateReport()
     posted_indexed: list[tuple[int, GateVerdict]] = []

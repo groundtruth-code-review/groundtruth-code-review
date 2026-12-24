@@ -126,6 +126,9 @@ Rules:
   issue and what could go wrong.
 - suggested_fix (optional): exact replacement code for the quoted lines if
   there is a clean drop-in fix, or null otherwise.
+- "[redacted]" stands for a secret value that was removed before you saw the
+  code. A secret hard-coded on an added line is a real finding; quote the line
+  as shown. The placeholder itself is never a bug.
 - If the code is fine, return an empty findings list. Do not invent problems
   to have something to say.
 
