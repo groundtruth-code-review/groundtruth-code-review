@@ -7,11 +7,11 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "snippet": "See how concurrent retries cause duplicate stock reservations and compare the PostgreSQL fix."
   },
   {
-    "title": "Cross-model review",
+    "title": "Product demo video",
     "section": "Overview",
-    "url": "index.html#example",
+    "url": "index.html#demo",
     "group": "Home",
-    "snippet": "See Claude Opus 5.6 paired with Gemini Helium on real code from a finance app, where corrected payments go missing from spending."
+    "snippet": "Watch a pull request written by Gemini Helium, reviewed by Claude Opus 5.6 and checked by Groundtruth."
   },
   {
     "title": "How it works",
@@ -188,7 +188,7 @@ window.GROUNDTRUTH_SEARCH_INDEX = [
     "url": "guide/configuration.html#review-with-a-different-model",
     "group": "Start",
     "snippet": "Code written by one frontier model can be reviewed by another. The review model is your choice and doesn’t depend on what wrote the code.…",
-    "content": "Code written by one frontier model can be reviewed by another. The review model is your choice and doesn’t depend on what wrote the code. If your team writes with Gemini Helium, for example, Claude Opus 5.6 can review every pull request: # Your coding assistant: Gemini Helium (or any other) # Your reviewer: model: anthropic/claude-opus-5-6 model_params: {max_tokens: 16384} # room for the model to reason Set ANTHROPIC_API_KEY in your CI environment and open a pull request. Swap the pair whenever you like: the same line accepts OpenAI, Gemini, Groq, OpenRouter, Azure, NVIDIA NIM or a local Ollama model. See the finance app example ."
+    "content": "Code written by one frontier model can be reviewed by another. The review model is your choice and doesn’t depend on what wrote the code. If your team writes with Gemini Helium, for example, Claude Opus 5.6 can review every pull request: # Your coding assistant: Gemini Helium (or any other) # Your reviewer: model: anthropic/claude-opus-5-6 model_params: {max_tokens: 16384} # room for the model to reason Set ANTHROPIC_API_KEY in your CI environment and open a pull request. Swap the pair whenever you like: the same line accepts OpenAI, Gemini, Groq, OpenRouter, Azure, NVIDIA NIM or a local Ollama model. Watch the demo to see a review from start to finish."
   },
   {
     "title": "Verify with a different provider",

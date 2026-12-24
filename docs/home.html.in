@@ -8,7 +8,7 @@
         <a class="btn primary" href="guide/getting-started.html">Get started
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
         </a>
-        <a class="btn" href="#conversation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z"/></svg>View example</a>
+        <a class="btn" href="#demo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 20 12 7 20Z"/></svg>Watch the demo</a>
       </div>
     </div>
     <img class="stack" src="assets/stack.svg" alt="" width="620" height="380">
@@ -40,6 +40,28 @@
       <p>Choose models, set review rules, and generate your YAML file.</p>
     </a>
   </nav>
+
+  <section id="demo" class="block">
+    <div class="intro">
+      <div class="overline">Product demo</div>
+      <h2>Watch a review from start to finish</h2>
+      <p>One model writes the code, another reviews it, and Groundtruth checks each finding before it reaches the pull request. The video has captions and no sound.</p>
+    </div>
+    <video class="film" controls muted playsinline preload="none" width="1920" height="1080" poster="assets/how-it-works.jpg" src="assets/how-it-works.mp4" aria-label="Demo of a Groundtruth review, from pull request to fix" aria-describedby="demo-text"></video>
+    <p class="preview-note">Simulated demo. The pull request and model replies are made up; the results come from Groundtruth’s own pipeline. <a href="guide/configuration.html#review-with-a-different-model">Set up cross-model review →</a></p>
+    <details class="film-text">
+      <summary>Read what happens in the video</summary>
+      <ol id="demo-text">
+        <li><b>Pull request.</b> Gemini Helium writes a change that adds guest checkout.</li>
+        <li><b>CI.</b> Opening the pull request starts Groundtruth in your own CI, with your own API key.</li>
+        <li><b>Context.</b> Groundtruth finds two callers the pull request didn’t touch: the receipt email and the reorder job.</li>
+        <li><b>Review.</b> Claude Opus 5.6 suggests three findings. The parser proves a fourth: the reorder job doesn’t pass the new required email.</li>
+        <li><b>Evidence.</b> Two findings are dropped. One quotes code that isn’t in the change. The other says an email isn’t validated, but the line above validates it.</li>
+        <li><b>Comments.</b> The two verified findings are posted on the lines that caused them.</li>
+        <li><b>Fix.</b> The author pushes a fix. Groundtruth reviews again and resolves both threads.</li>
+      </ol>
+    </details>
+  </section>
 
   <section id="conversation" class="review-preview" aria-labelledby="conversation-title">
     <div class="intro">
@@ -114,80 +136,6 @@ RETURNING available;</code></pre>
         <a href="guide/troubleshooting.html">Troubleshooting</a>
       </div>
     </div>
-  </section>
-
-  <section id="example" class="block">
-    <div class="intro">
-      <div class="overline">Cross-model review</div>
-      <h2>Written by one model. Reviewed by another.</h2>
-      <p>Say Gemini Helium writes your code. Claude Opus 5.6 can review it, so the change gets a second opinion from a model that didn’t write it. This example uses real code from a household finance app. The change saves corrections from a review screen: you mark a rent payment as housing, not a transfer. The screen says it worked, but the rent never reaches your monthly spending.</p>
-    </div>
-    <ol class="relay" aria-label="Example cross-model review">
-      <li><span>Writes the code</span><b>Gemini Helium</b></li>
-      <li><span>Reviews the change</span><b>Claude Opus 5.6</b></li>
-      <li><span>Checks the evidence</span><b>Groundtruth</b></li>
-    </ol>
-    <div class="demo" data-tabs>
-      <div class="tab-list" role="tablist" aria-label="Findings on the review screen change">
-        <button role="tab" id="stuck-tab" aria-controls="stuck" data-tab="stuck" aria-selected="true">Missing rent</button>
-        <button role="tab" id="siblings-tab" aria-controls="siblings" data-tab="siblings" aria-selected="false">Half a fix</button>
-        <button role="tab" id="rejected-tab" aria-controls="rejected" data-tab="rejected" aria-selected="false">Rejected claim</button>
-      </div>
-      <div role="tabpanel" id="stuck" aria-labelledby="stuck-tab" data-panel="stuck">
-        <div class="sample">
-          <div class="file-label">confirm_review_items() <span>Added</span></div>
-          <pre><code class="language-diff">+        result = categorize_transaction_and_compile_rule(
-+            db, config, tx_id, category=category, create_rule=create_rule
-+        )
-+        confirmed += 1</code></pre>
-          <div class="file-label">categorize_transaction_and_compile_rule() <span>Unchanged</span></div>
-          <pre><code class="language-sql">UPDATE transactions
-SET category_id = ?,
-    ...
-    is_transfer = CASE WHEN ? = 1 THEN 1 ELSE is_transfer END,</code></pre>
-        </div>
-        <div class="outcome">
-          <div class="overline">High · vault_api.py:139</div>
-          <h3>A corrected payment is still marked as a transfer</h3>
-          <p>The app leaves transfers out of spending. This <code>CASE</code> can set <code>is_transfer</code> to 1 but never back to 0, so the category changes and the mark stays.</p>
-          <p>We ran this code on three made-up rent payments of $1,850. After the correction, monthly spending still showed $0.</p>
-          <a href="REPOURL/blob/main/cases/recall_corrected_payment_keeps_transfer_flag.json">Inspect the test case ↗</a>
-        </div>
-      </div>
-      <div role="tabpanel" id="siblings" aria-labelledby="siblings-tab" data-panel="siblings">
-        <div class="sample">
-          <div class="file-label">confirm_review_items() <span>Added</span></div>
-          <pre><code class="language-diff">+                    UPDATE transactions
-+                    SET category_id = ?, categorized_by = 'user', confidence = 1.0,
-+                        needs_review = 0, review_reason = NULL,
-+                        updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-+                    WHERE id != ?</code></pre>
-        </div>
-        <div class="outcome">
-          <div class="overline">High · vault_api.py:155</div>
-          <h3>Fixing the first bug leaves a second one</h3>
-          <p>One correction also updates the merchant’s other payments. That second query sets their category and never touches <code>is_transfer</code>.</p>
-          <p>With only the first bug fixed, one month showed $1,850 and the other two still showed $0. With both fixed, all three were right.</p>
-          <a href="REPOURL/blob/main/cases/recall_corrected_payment_keeps_transfer_flag.json">Inspect the test case ↗</a>
-        </div>
-      </div>
-      <div role="tabpanel" id="rejected" aria-labelledby="rejected-tab" data-panel="rejected">
-        <div class="sample">
-          <div class="file-label">confirm_review_items() <span>Added</span></div>
-          <pre><code class="language-diff">+                placeholders = ",".join("?" for _ in REVIEW_MODEL_REASONS)
-...
-+                           OR (needs_review = 1 AND review_reason IN ({placeholders})));</code></pre>
-        </div>
-        <div class="outcome">
-          <div class="overline">Dropped before posting</div>
-          <h3>“SQL injection through the f-string”</h3>
-          <p>It looks alarming, but the f-string only inserts question marks, one per entry in a fixed list. Every value is passed as a parameter.</p>
-          <p>The verification pass rejects the claim, so it never reaches the pull request. Groundtruth records the reason.</p>
-          <a href="REPOURL/blob/main/cases/recall_corrected_payment_keeps_transfer_flag.json">Inspect the test case ↗</a>
-        </div>
-      </div>
-    </div>
-    <p class="preview-note">Real code and real bugs, with file paths renamed. The pull request is reconstructed, the model pairing is an illustration, and the model responses are written by hand and replayed through Groundtruth’s pipeline. <a href="guide/configuration.html#review-with-a-different-model">Set up cross-model review →</a></p>
   </section>
 
   <section id="quickstart" class="block try">

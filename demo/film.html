@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Groundtruth product video</title>
+<style>
+@font-face { font-family: Geist; src: url(../docs/assets/fonts/geist.woff2); font-weight: 100 900; }
+@font-face { font-family: "Geist Mono"; src: url(../docs/assets/fonts/geist-mono.woff2); font-weight: 100 900; }
+* { box-sizing: border-box; margin: 0; }
+:root { --bg:#101114; --card:#17191c; --soft:#1e2024; --line:#34353a; --text:#f6f5f2; --body:#cdcdcb; --muted:#a3a3a2; --orange:#ff753f; --green:#77d4a6; --red:#ff948d; }
+body { width:1280px; height:720px; overflow:hidden; background:var(--bg); color:var(--body); font:18px/1.45 Geist; -webkit-font-smoothing:antialiased; }
+code, pre, .mono { font-family:"Geist Mono"; }
+#rail { position:absolute; left:48px; right:48px; top:26px; display:flex; align-items:center; gap:26px; font-size:15px; color:#77787c; }
+#rail img { width:26px; } #rail b { color:var(--text); font-size:20px; letter-spacing:-.04em; margin:0 auto 0 -16px; }
+#rail span.on { color:var(--orange); } #rail span.done { color:var(--body); }
+#cap { position:absolute; left:48px; right:48px; bottom:46px; height:76px; display:flex; align-items:center; justify-content:center; text-align:center; font-size:28px; line-height:1.3; font-weight:560; letter-spacing:-.02em; color:var(--text); text-wrap:balance; }
+#note { position:absolute; left:0; right:0; bottom:16px; text-align:center; font-size:13px; color:#8a8b8f; }
+.scene { position:absolute; left:48px; right:48px; top:80px; bottom:136px; display:flex; justify-content:center; align-items:center; gap:28px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+.head { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; font-size:16px; color:var(--muted); }
+.head strong { color:var(--text); font-size:21px; letter-spacing:-.02em; } .head .r { margin-left:auto; }
+.pill { font-size:14px; padding:3px 11px; border-radius:20px; border:1px solid var(--line); color:var(--body); white-space:nowrap; }
+.pill.open { background:#1f6f43; border-color:#1f6f43; color:#fff; } .pill.o { color:var(--orange); border-color:#7a4028; } .pill.g { color:var(--green); border-color:#2f6349; } .pill.x { color:var(--red); border-color:#74413f; }
+pre { font-size:16px; line-height:1.6; padding:12px 0; }
+pre div { padding:0 20px; white-space:pre; } pre .a { background:#173225; color:#a5e8c5; } pre .d { background:#3a2022; color:#ffb9b4; } pre .hit { background:#4a2a1c; color:#ffc3a8; }
+.file { padding:9px 20px; background:var(--soft); font-family:"Geist Mono"; font-size:14.5px; color:var(--muted); display:flex; } .file i { margin-left:auto; font-style:normal; font-family:Geist; }
+.big { text-align:center; } .big img { width:84px; margin-bottom:22px; } .big h1 { font-size:58px; line-height:1.08; letter-spacing:-.045em; color:var(--text); font-weight:650; } .big p { font-size:25px; margin-top:20px; color:var(--muted); }
+.col { display:flex; flex-direction:column; gap:14px; }
+.model { width:270px; padding:26px 22px; text-align:center; border-color:#7a4028; } .model small { display:block; color:var(--muted); font-size:15px; } .model b { color:var(--text); font-size:23px; }
+.item { padding:13px 18px; font-size:17px; color:var(--text); } .item small { display:block; font-size:14px; color:var(--muted); }
+.row { position:relative; display:grid; grid-template-columns:480px 1fr 116px; gap:22px; align-items:center; padding:0 22px; height:104px; border-top:1px solid var(--line); } .row:first-child { border:0; }
+.row h4 { font-size:18px; line-height:1.3; color:var(--text); font-weight:580; } .row small { font-size:14px; color:var(--muted); } .row p { font-size:17px; line-height:1.4; } .row .pill { justify-self:end; font-size:15px; }
+.inline { border-top:1px solid var(--line); padding:14px 20px; background:#1a1c20; } .inline h4 { color:var(--text); font-size:17.5px; line-height:1.35; margin:5px 0; font-weight:580; } .inline p { font-size:15px; line-height:1.4; color:var(--muted); } .inline .m { font-size:14px; color:var(--muted); display:flex; } .inline .m b { color:var(--red); margin-right:6px; }
+.tight pre { font-size:14.5px; line-height:1.5; padding:7px 0; } .tight .file { padding:6px 20px; }
+svg.links { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; } svg.links path { fill:none; stroke:var(--orange); stroke-width:2.5; }
+.stack { position:relative; } .stack > .alt { position:absolute; right:0; top:0; }
+.spin { display:inline-block; width:17px; height:17px; border:3px solid #54443b; border-top-color:var(--orange); border-radius:50%; }
+</style>
+<div id="rail"><img src="../docs/assets/mark.svg" alt=""><b>Groundtruth</b></div>
+<div id="film"></div><div id="cap"></div><div id="note">Simulated demo. The pull request and model replies are made up; the results come from Groundtruth’s own pipeline.</div>
+<script src="run.js"></script>
+<script>
+// Every element with data-at="s" appears s seconds into its scene; data-to="s"
+// makes it leave. seek(t) is a pure function of time, so any frame can be
+// drawn on its own.
+const R = window.RUN, F = R.files, [first, second] = R.runs;
+const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const tidy = s => esc(s).replace(/`/g,"");
+const hunk = (diff, file, keep = () => true) => diff.split("diff --git ").find(p => p.startsWith(`a/${file} `))
+  .split("\n").slice(1).filter(l => /^[+-](?![+-])/.test(l) && l.trim().length > 1 && keep(l))
+  .map(l => `<div class="${l[0] === "+" ? "a" : "d"}">${esc(l)}</div>`).join("");
+const src = (text, mark) => text.trim().split("\n").filter(l => l && !/^(from|import)/.test(l))
+  .map(l => `<div class="${mark && l.includes(mark) ? "hit" : ""}">${esc(l)}</div>`).join("");
+const find = (list, words) => { const f = list.find(x => x.title.includes(words)); if (!f) throw Error(words); return f; };
+const crash = find(first.outcome.findings, "Guest orders crash"), broke = find(first.outcome.findings, "changed its signature");
+const unquoted = find(first.outcome.dropped, "session"), unreal = find(first.outcome.dropped, "validation");
+if (unquoted.dropped_at !== "hallucination" || unreal.dropped_at !== "low_confidence" || second.resolved_threads !== 2) throw Error("the recorded run no longer matches the film");
+const hasContext = p => first.context.some(c => c.startsWith(p) && c.includes("caller of"));
+if (!hasContext("shop/receipts.py") || !hasContext("jobs/reorder.py")) throw Error("missing caller");
+const brokeTitle = "create_order() needs an email, but the reorder job doesn’t pass one";
+
+const SCENES = [
+ { len:4.5, step:-1, cap:"", html:`<div class="big"><img src="../docs/assets/mark.svg" data-at="0"><h1 data-at=".2">How Groundtruth reviews<br>a pull request</h1><p data-at=".9">Written by one model. Reviewed by another.</p></div>` },
+ { len:9, step:0, cap:"A pull request adds guest checkout. Gemini Helium wrote the code.", html:`
+  <div class="card tight" style="width:900px" data-at="0"><div class="head"><span class="pill open">Open</span><strong>Add guest checkout</strong><span>#1</span><span class="r pill o" data-at=".8">Written with Gemini Helium</span></div>
+  <div data-at="1.4"><div class="file">shop/customers.py</div><pre>${hunk(first.diff,"shop/customers.py")}</pre></div>
+  <div data-at="2.6"><div class="file">shop/orders.py</div><pre>${hunk(first.diff,"shop/orders.py")}</pre></div>
+  <div data-at="3.8"><div class="file">shop/checkout.py</div><pre>${hunk(first.diff,"shop/checkout.py", l => /def checkout|validate_email\(|= create_order/.test(l))}</pre></div></div>` },
+ { len:7.5, step:1, cap:"That starts Groundtruth in your own CI, with your own API key.", html:`
+  <div class="card" style="width:560px" data-at="0"><div class="file">.github/workflows/groundtruth.yml</div><pre style="font-size:15px"><div>on: pull_request</div><div>...</div><div>- uses: groundtruth-code-review/</div><div>    groundtruth-code-review/adapters/github@main</div><div>  with:</div><div class="hit">    model: ${esc(first.outcome.model)}</div><div>  env:</div><div>    ANTHROPIC_API_KEY: \${{ secrets... }}</div></pre></div>
+  <div class="card" style="width:470px" data-at="1.2"><div class="head"><strong>Checks</strong></div><div class="item" style="display:flex;align-items:center;gap:14px;height:86px"><i class="spin" data-spin></i><div>Groundtruth review<small><span>Running on pull request #1</span></small></div></div></div>` },
+ { len:11.5, step:2, cap:"It looks up the code that depends on the change, even in files the pull request didn’t touch.", html:`
+  <svg class="links" viewBox="0 0 1184 504"><path data-draw="2.6" d="M 520 135 L 662 135"/><path data-draw="4.6" d="M 520 356 L 662 356"/></svg>
+  <div style="position:absolute;left:0;top:44px;width:520px;height:182px" class="card" data-at="0"><div class="file">shop/customers.py <i>Changed</i></div><pre>${src(F.change["shop/customers.py"],"return None")}</pre></div>
+  <div style="position:absolute;left:0;top:300px;width:520px;height:112px" class="card" data-at=".5"><div class="file">shop/orders.py <i>Changed</i></div><pre>${src(F.change["shop/orders.py"].split("\n").filter(l => !l.includes("return")).join("\n"),"def create_order")}</pre></div>
+  <div style="position:absolute;right:0;top:44px;width:522px;height:182px" class="card" data-at="3.2"><div class="file">shop/receipts.py <i style="color:var(--orange)">Not in this pull request</i></div><pre style="font-size:15px">${src(F.base["shop/receipts.py"],"customer.email")}</pre></div>
+  <div style="position:absolute;right:0;top:300px;width:522px;height:166px" class="card" data-at="5.2"><div class="file">jobs/reorder.py <i style="color:var(--orange)">Not in this pull request</i></div><pre style="font-size:15px">${src(F.base["jobs/reorder.py"],"create_order")}</pre></div>` },
+ { len:10.5, step:3, cap:"Claude Opus 5.6 reads the change with that code and suggests findings. The parser adds one it can prove.", html:`
+  <div class="col" style="width:250px"><div class="card item" data-at="0">The change<small>3 files</small></div><div class="card item" data-at=".4">Related code<small>2 callers from other files</small></div></div>
+  <div class="col"><div class="card model" data-at="1.1"><small>Reviews the change</small><b>Claude Opus 5.6</b></div><div class="card model" style="border-color:#2f6349" data-at="5.4"><small>Checks calls, no model</small><b>Parser</b></div></div>
+  <div class="col" style="width:560px">${[[crash.title,crash,2.6],[unreal.title,unreal,3.3],[unquoted.title,unquoted,4]].map(([t,f,a]) => `<div class="card item" data-at="${a}">${tidy(t)}<small class="mono">${f.file}</small></div>`).join("")}<div class="card item" style="border-color:#2f6349" data-at="6.6">${brokeTitle}<small class="mono">${broke.file}</small></div></div>` },
+ { len:17, step:4, cap:"Each finding has to hold up against the code. Here, two don’t.", html:`
+  <div class="card" style="width:1130px" data-at="0">
+  ${[[unquoted.title,unquoted,1.2,"The code it quotes isn’t in the change.","Dropped"],
+     [unreal.title,unreal,4.4,`Second pass: ${tidy(unreal.reason)}`,"Dropped"],
+     [crash.title,crash,8,`Second pass agrees: ${tidy(R.verdicts[crash.title])}`,"Kept "+crash.confidence.toFixed(2)],
+     [brokeTitle,broke,11.4,"Proven by parsing. No second pass needed.","Kept "+broke.confidence.toFixed(2)]]
+   .map(([t,f,a,why,res]) => `<div class="row"><div ${res==="Dropped"?`data-dim="${a+1}"`:""}><h4>${tidy(t)}</h4><small class="mono">${f.file}</small></div><p data-at="${a}">${why}</p><span class="pill ${res==="Dropped"?"x":"g"}" data-at="${a+1}">${res}</span></div>`).join("")}</div>` },
+ { len:11.5, step:5, cap:"Only the verified findings are posted, each on the line that caused it.", html:`
+  <div class="card" style="width:1000px" data-at="0"><div class="head"><strong>Groundtruth review</strong><span class="r">2 verified findings</span></div>
+  <div data-at="1"><div class="file">${crash.file}</div><pre><div class="a">+${esc(crash.quoted_code)}</div></pre><div class="inline" data-at="1.6"><div class="m"><b>HIGH</b> ${crash.category} · confidence ${crash.confidence.toFixed(2)}</div><h4>${tidy(crash.title)}</h4><p>${tidy(crash.explanation)}</p></div></div>
+  <div data-at="4.6"><div class="file">${broke.file}</div><pre><div class="a">+${esc(broke.quoted_code)}</div></pre><div class="inline" data-at="5.2"><div class="m"><b>HIGH</b> ${broke.category} · confidence ${broke.confidence.toFixed(2)}</div><h4>${tidy(broke.title)}</h4></div></div></div>` },
+ { len:11, step:6, cap:"Push a fix, and Groundtruth reviews again and resolves both threads.", html:`
+  <div class="card" style="width:610px" data-at="0"><div class="head"><strong>Use the order’s email</strong><span class="r">New commit</span></div><div class="file">shop/receipts.py</div><pre style="font-size:14.5px">${hunk(second.diff,"shop/receipts.py", l => /send\(|find_customer\(/.test(l))}</pre><div class="file">jobs/reorder.py</div><pre style="font-size:14.5px">${hunk(second.diff,"jobs/reorder.py")}</pre></div>
+  <div class="col" style="width:520px"><div class="card item" data-at="2" style="display:flex;gap:14px;align-items:center;height:64px">Groundtruth review<span class="stack" style="margin-left:auto;width:90px;height:28px"><i class="spin alt" data-spin data-at="2" data-to="4.2"></i><span class="pill g alt" data-at="4.4">Passed</span></span></div>
+  <div class="card item" data-at="5.2" style="display:flex;gap:12px;align-items:center"><div data-dim="5.2">${tidy(crash.title)}</div><span class="pill g" style="margin-left:auto">Resolved</span></div>
+  <div class="card item" data-at="6" style="display:flex;gap:12px;align-items:center"><div data-dim="6">${brokeTitle}</div><span class="pill g" style="margin-left:auto">Resolved</span></div></div>` },
+ { len:5.5, step:7, cap:"", html:`<div class="big"><img src="../docs/assets/mark.svg" data-at="0"><h1 data-at=".2">AI code review,<br>backed by evidence<span style="color:var(--orange)">.</span></h1><p data-at=".9">Open source. Your CI, your choice of model.</p></div>` },
+];
+const STEPS = ["Pull request","CI","Context","Review","Evidence","Comments","Fix"];
+const rail = document.getElementById("rail"), film = document.getElementById("film"), cap = document.getElementById("cap");
+STEPS.forEach(s => rail.insertAdjacentHTML("beforeend", `<span>${s}</span>`));
+let clock = 0;
+for (const s of SCENES) { s.at = clock; clock += s.len; s.el = document.createElement("div"); s.el.className = "scene"; s.el.innerHTML = s.html; film.append(s.el); }
+window.DURATION = clock;
+window.CAPTIONS = SCENES.map(s => [s.at, s.cap]);
+document.querySelectorAll("[data-draw]").forEach(p => { p.style.strokeDasharray = p.getTotalLength(); });
+const ease = x => { x = Math.min(1, Math.max(0, x)); return 1 - (1 - x) ** 3; };
+window.seek = t => {
+  for (const s of SCENES) {
+    const x = t - s.at, last = s === SCENES.at(-1), on = x >= 0 && (x < s.len || last);
+    s.el.style.display = on ? "flex" : "none";
+    if (!on) continue;
+    const fade = last ? 1 : ease((s.len - x) / .35);
+    s.el.style.opacity = fade;
+    s.el.querySelectorAll("[data-at]").forEach(e => { const p = ease((x - e.dataset.at) / .5); e.style.opacity = p * ("to" in e.dataset ? 1 - ease((x - e.dataset.to) / .2) : 1); e.style.transform = `translateY(${(1 - p) * 14}px)`; });
+    s.el.querySelectorAll("[data-dim]").forEach(e => { e.style.opacity = 1 - .5 * ease((x - e.dataset.dim) / .5); });
+    s.el.querySelectorAll("[data-draw]").forEach(e => { e.style.strokeDashoffset = e.getTotalLength() * (1 - ease((x - e.dataset.draw) / .7)); });
+    s.el.querySelectorAll("[data-spin]").forEach(e => { e.style.rotate = `${x * 360}deg`; });
+    cap.textContent = s.cap; cap.style.opacity = Math.min(fade, ease((x - .15) / .4));
+    rail.style.opacity = s.step < 0 || s.step > 6 ? 0 : 1;
+    [...rail.querySelectorAll("span")].forEach((e, i) => { e.className = i === s.step ? "on" : i < s.step ? "done" : ""; });
+  }
+};
+seek(+(new URLSearchParams(location.search).get("t") || 0));
+if (!location.search) { const t0 = performance.now(); (function play() { if (!window.HOLD) { seek(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(play); } })(); }
+</script>
+</html>
