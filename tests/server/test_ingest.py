@@ -1,4 +1,5 @@
 import os
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -30,14 +31,16 @@ DROPPED = {
 
 
 def _payload(**overrides) -> dict:
+    # Relative to now: /stats only counts reviews inside a rolling window.
+    started = datetime.now(timezone.utc) - timedelta(minutes=5)
     payload = {
         "platform": "github",
         "repo": "acme/widgets",
         "pr_number": "42",
         "base_sha": "a" * 40,
         "head_sha": "b" * 40,
-        "started_at": "2026-09-26T10:00:00Z",
-        "finished_at": "2026-09-26T10:00:05Z",
+        "started_at": started.isoformat(),
+        "finished_at": (started + timedelta(seconds=5)).isoformat(),
         "outcome": {
             "findings": [POSTED],
             "dropped": [DROPPED],
