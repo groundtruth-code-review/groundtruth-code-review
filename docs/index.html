@@ -19,8 +19,8 @@
 <meta property="og:description" content="Run open-source AI code review in your CI. See how Groundtruth checks findings against your code, configure models, and connect your first repository.">
 <meta property="og:type" content="website">
 <link rel="icon" href="assets/mark.svg">
-<link rel="stylesheet" href="assets/site.css?v=92d860197438">
-<script src="assets/docs.js?v=9a71ed42c145" data-index="assets/search-index.js?v=d4f74a0da53b"></script>
+<link rel="stylesheet" href="assets/site.css?v=739003d83fc9">
+<script src="assets/docs.js?v=9a71ed42c145" data-index="assets/search-index.js?v=4635ba330b5e"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -78,7 +78,7 @@
     <div>
       <div class="overline">Groundtruth Docs</div>
       <h1>AI code review,<br>backed by evidence<span>.</span></h1>
-      <p>Groundtruth is an open-source reviewer that runs in your CI. It checks each finding against the diff and quotes the relevant code.</p>
+      <p>Code written by one frontier model, reviewed by another. Groundtruth is an open-source reviewer that runs in your CI and backs each finding with code from your change.</p>
       <div class="actions">
         <a class="btn primary" href="guide/getting-started.html">Get started
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
@@ -193,53 +193,76 @@ RETURNING available;</code></pre>
 
   <section id="example" class="block">
     <div class="intro">
-      <div class="overline">Review walkthrough</div>
-      <h2>One change, two outcomes</h2>
-      <p>What happens when a function gains an argument? Compare two cases from Groundtruth’s offline tests. In both, the model returns zero findings.</p>
+      <div class="overline">Cross-model review</div>
+      <h2>Written by one model. Reviewed by another.</h2>
+      <p>Say Gemini Helium writes your code. Claude Opus 5.6 can review it, so the change gets a second opinion from a model that didn’t write it. This example uses real code from a household finance app. The change saves corrections from a review screen: you mark a rent payment as housing, not a transfer. The screen says it worked, but the rent never reaches your monthly spending.</p>
     </div>
+    <ol class="relay" aria-label="Example cross-model review">
+      <li><span>Writes the code</span><b>Gemini Helium</b></li>
+      <li><span>Reviews the change</span><b>Claude Opus 5.6</b></li>
+      <li><span>Checks the evidence</span><b>Groundtruth</b></li>
+    </ol>
     <div class="demo" data-tabs>
-      <div class="tab-list" role="tablist" aria-label="Change the function signature">
-        <button role="tab" id="required-tab" aria-controls="required" data-tab="required" aria-selected="true">Required argument</button>
-        <button role="tab" id="optional-tab" aria-controls="optional" data-tab="optional" aria-selected="false">Optional argument</button>
+      <div class="tab-list" role="tablist" aria-label="Findings on the review screen change">
+        <button role="tab" id="stuck-tab" aria-controls="stuck" data-tab="stuck" aria-selected="true">Missing rent</button>
+        <button role="tab" id="siblings-tab" aria-controls="siblings" data-tab="siblings" aria-selected="false">Half a fix</button>
+        <button role="tab" id="rejected-tab" aria-controls="rejected" data-tab="rejected" aria-selected="false">Rejected claim</button>
       </div>
-      <div role="tabpanel" id="required" aria-labelledby="required-tab" data-panel="required">
+      <div role="tabpanel" id="stuck" aria-labelledby="stuck-tab" data-panel="stuck">
         <div class="sample">
-          <div class="file-label">invoice.py <span>Changed</span></div>
-          <pre><code class="language-diff">-def calculate_discount(price):
--    return price * 0.9
-+def calculate_discount(price, promos):
-+    return price * (1 - sum(promos))</code></pre>
-          <div class="file-label">checkout.py <span>Unchanged</span></div>
-          <pre><code class="language-python">def checkout(price):
-    return calculate_discount(price)</code></pre>
+          <div class="file-label">confirm_review_items() <span>Added</span></div>
+          <pre><code class="language-diff">+        result = categorize_transaction_and_compile_rule(
++            db, config, tx_id, category=category, create_rule=create_rule
++        )
++        confirmed += 1</code></pre>
+          <div class="file-label">categorize_transaction_and_compile_rule() <span>Unchanged</span></div>
+          <pre><code class="language-sql">UPDATE transactions
+SET category_id = ?,
+    ...
+    is_transfer = CASE WHEN ? = 1 THEN 1 ELSE is_transfer END,</code></pre>
         </div>
         <div class="outcome">
-          <div class="overline">1 finding · invoice.py:1</div>
-          <h3>Missing argument at checkout</h3>
-          <p>The parser checks the call in <code>checkout.py</code> against both signatures. It used to work. Now Python raises a <code>TypeError</code> because <code>promos</code> is required.</p>
-          <p>The syntax trees establish the break, so this finding skips the second model check.</p>
-          <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/blob/main/cases/proof_break_found_without_the_model.json">Inspect the test case ↗</a>
+          <div class="overline">High · vault_api.py:139</div>
+          <h3>A corrected payment is still marked as a transfer</h3>
+          <p>The app leaves transfers out of spending. This <code>CASE</code> can set <code>is_transfer</code> to 1 but never back to 0, so the category changes and the mark stays.</p>
+          <p>We ran this code on three made-up rent payments of $1,850. After the correction, monthly spending still showed $0.</p>
+          <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/blob/main/cases/recall_corrected_payment_keeps_transfer_flag.json">Inspect the test case ↗</a>
         </div>
       </div>
-      <div role="tabpanel" id="optional" aria-labelledby="optional-tab" data-panel="optional">
+      <div role="tabpanel" id="siblings" aria-labelledby="siblings-tab" data-panel="siblings">
         <div class="sample">
-          <div class="file-label">invoice.py <span>Changed</span></div>
-          <pre><code class="language-diff">-def calculate_discount(price):
-+def calculate_discount(price, promos=None):
-     return price * 0.9</code></pre>
-          <div class="file-label">checkout.py <span>Unchanged</span></div>
-          <pre><code class="language-python">def checkout(price):
-    return calculate_discount(price)</code></pre>
+          <div class="file-label">confirm_review_items() <span>Added</span></div>
+          <pre><code class="language-diff">+                    UPDATE transactions
++                    SET category_id = ?, categorized_by = 'user', confidence = 1.0,
++                        needs_review = 0, review_reason = NULL,
++                        updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
++                    WHERE id != ?</code></pre>
         </div>
         <div class="outcome">
-          <div class="overline">0 findings</div>
-          <h3>The caller still works</h3>
-          <p>Here <code>promos</code> defaults to <code>None</code>. Python accepts the existing call with one argument, and the calculation is unchanged.</p>
-          <p>The parser finds no signature break. Groundtruth posts no inline comment.</p>
-          <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/blob/main/cases/proof_compatible_change_stays_silent.json">Inspect the test case ↗</a>
+          <div class="overline">High · vault_api.py:155</div>
+          <h3>Fixing the first bug leaves a second one</h3>
+          <p>One correction also updates the merchant’s other payments. That second query sets their category and never touches <code>is_transfer</code>.</p>
+          <p>With only the first bug fixed, one month showed $1,850 and the other two still showed $0. With both fixed, all three were right.</p>
+          <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/blob/main/cases/recall_corrected_payment_keeps_transfer_flag.json">Inspect the test case ↗</a>
+        </div>
+      </div>
+      <div role="tabpanel" id="rejected" aria-labelledby="rejected-tab" data-panel="rejected">
+        <div class="sample">
+          <div class="file-label">confirm_review_items() <span>Added</span></div>
+          <pre><code class="language-diff">+                placeholders = ",".join("?" for _ in REVIEW_MODEL_REASONS)
+...
++                           OR (needs_review = 1 AND review_reason IN ({placeholders})));</code></pre>
+        </div>
+        <div class="outcome">
+          <div class="overline">Dropped before posting</div>
+          <h3>“SQL injection through the f-string”</h3>
+          <p>It looks alarming, but the f-string only inserts question marks, one per entry in a fixed list. Every value is passed as a parameter.</p>
+          <p>The verification pass rejects the claim, so it never reaches the pull request. Groundtruth records the reason.</p>
+          <a href="https://github.com/groundtruth-code-review/groundtruth-code-review/blob/main/cases/recall_corrected_payment_keeps_transfer_flag.json">Inspect the test case ↗</a>
         </div>
       </div>
     </div>
+    <p class="preview-note">Real code and real bugs, with file paths renamed. The pull request is reconstructed, the model pairing is an illustration, and the model responses are written by hand and replayed through Groundtruth’s pipeline. <a href="guide/configuration.html#review-with-a-different-model">Set up cross-model review →</a></p>
   </section>
 
   <section id="quickstart" class="block try">

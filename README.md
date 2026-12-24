@@ -1,6 +1,7 @@
 # groundtruth-review
 
-**An AI code reviewer that proves what it claims.**
+**An AI code reviewer that proves what it claims.** Code written by one frontier
+model, reviewed by another.
 
 [![ci](https://github.com/groundtruth-code-review/groundtruth-code-review/actions/workflows/ci.yml/badge.svg)](https://github.com/groundtruth-code-review/groundtruth-code-review/actions/workflows/ci.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -15,6 +16,8 @@ NIM, Groq, OpenRouter, Gemini, a fully local Ollama model, or any
 OpenAI-compatible endpoint, picked by one config line. It runs in the CI you
 already have on GitHub, GitLab and Bitbucket Cloud.
 
+- **Cross-model review.** Write with Gemini Helium, review with Claude Opus 5.6, or
+  any other pair. The reviewer is one config line.
 - **Evidence with every finding.** Each one quotes real code on a changed line.
 - **Cross-file awareness.** Callers in files the pull request never touched are
   checked too.
@@ -401,7 +404,7 @@ location check never tested at all. That fails the run too.
 pip install -e ".[dev]"
 pytest                     # Postgres tests require GROUNDTRUTH_TEST_DB_URL and the server extra
 pytest adapters            # the adapters, which import no package code: 83 tests
-groundtruth eval --cases cases --min-catch 0.8 --max-fp 0.2   # 30 cases, 100% catch rate
+groundtruth eval --cases cases --min-catch 0.8 --max-fp 0.2   # 31 cases, 100% catch rate
 pytest --cov=groundtruth_review   # with coverage
 ruff check .
 ```

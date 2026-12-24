@@ -24,6 +24,11 @@ class ModelPricing:
 # Prices are in USD per 1M tokens.
 MODEL_PRICING: dict[str, ModelPricing] = {
     # Anthropic
+    "claude-opus-5-6": ModelPricing(4.0, 20.0, 0.20, 5.0),
+    "claude-opus-5.6": ModelPricing(4.0, 20.0, 0.20, 5.0),  # OpenRouter's spelling
+    "claude-opus-5-5": ModelPricing(4.0, 20.0, 0.20, 5.0),
+    "claude-opus-5.5": ModelPricing(4.0, 20.0, 0.20, 5.0),
+    "claude-opus-5": ModelPricing(5.0, 25.0, 0.50, 6.25),
     "claude-opus-4-5": ModelPricing(5.0, 25.0, 0.50, 6.25),
     "claude-opus-4-1": ModelPricing(15.0, 75.0, 1.50, 18.75),
     "claude-opus-4": ModelPricing(15.0, 75.0, 1.50, 18.75),

@@ -23,6 +23,7 @@ from groundtruth_review.llm import (
     ModelPricing,
     resolve_provider,
 )
+from groundtruth_review.llm.pricing import get_model_pricing
 
 
 def _openai_ok(content: str = '{"findings": []}', usage: dict | None = None) -> httpx.Response:
@@ -357,6 +358,36 @@ def test_anthropic_structured_json_schema_via_tool_use_and_fallback():
     assert len(attempts) == 2
     assert "tools" in attempts[0]
     assert "tools" not in attempts[1]
+
+
+def test_opus_5_6_rejecting_temperature_and_forced_tools_still_gets_a_priced_review():
+    attempts: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        payload = json.loads(request.content)
+        attempts.append(payload)
+        if "temperature" in payload:
+            return httpx.Response(400, json={"error": {"message": "temperature is not supported"}})
+        if payload.get("tool_choice", {}).get("type") in ("any", "tool"):
+            return httpx.Response(
+                400,
+                json={
+                    "error": {
+                        "message": 'tool_choice: type "tool" and "any" are not supported for this model.'
+                    }
+                },
+            )
+        return _anthropic_ok(text='{"findings": []}')
+
+    client = LlmClient(
+        model="anthropic/claude-opus-5-6", api_key="k", transport=httpx.MockTransport(handler)
+    )
+    assert client.complete_json("sys", "usr", json_schema={"type": "object"}) == {"findings": []}
+    assert attempts[-1]["model"] == "claude-opus-5-6"
+    assert "temperature" not in attempts[-1] and "tools" not in attempts[-1]
+    # an unpriced model would silently switch max_cost_per_run off
+    for name in ("anthropic/claude-opus-5-6", "openrouter/anthropic/claude-opus-5.6"):
+        assert get_model_pricing(name) == ModelPricing(4.0, 20.0, 0.20, 5.0)
 
 
 # --- Structured output, reasoning-model adaptation, fence stripping --------
